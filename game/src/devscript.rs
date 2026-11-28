@@ -803,7 +803,6 @@ fn intro() -> Vec<Step> {
         Wait(2.5),
         Shot("intro_09_main_hull"),
         AdvanceSpeech,
-        AdvanceSpeech,
         ExpectGaze { place: "The boat on the slipway".into(), within: 25.0 },
         Wait(2.5),
         Shot("intro_10_skiff"),

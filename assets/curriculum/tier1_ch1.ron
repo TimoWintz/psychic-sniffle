@@ -8,30 +8,29 @@ Chapter(
     title: "The Pale Road",
     part: "Skiff's helm",
     light: Afternoon,
-    intro: "The forward section of your ship came down across a pale stone road on an uncharted island. Across a narrow channel lies a second island, and on its north shore a stone hull rests on a slipway facing the strait. Along the road stand silent stone machines, each with its own pedestal. Only the first glows. Whoever built this place is long gone, and the machines do nothing until someone measures the world and enters the numbers.",
-    goal: "Follow the pale road north towards the strait, and work out where its machines lead.",
+    intro: "Your forward section came down across an ancient pale stone road. Silent stone machines line the way north to a stone hull on a slipway across the channel.",
+    goal: "Follow the pale road north.",
     // Lumen's words. Spoken, so no digits; `look` is a place its eye holds while it speaks.
     opening: [
-        Spoken(text: "You're awake. Good. I'm Lumen, or at least the backup that came down in the nose. My eyes are up, mostly, though I've no hands left. You'll have to be both of us for now."),
-        Spoken(text: "See that over the water? That's the main hull. My core's in there, along with everything we'd need to get off this rock. I keep calling it, and all I hear back is static.", look: Some("The main hull, across the strait")),
-        Spoken(text: "And look at the ground we landed on. Dressed pale stone, quartz set into the joints, rails sunk right into it. None of this is on any chart I have. Whoever made it left no sign of themselves."),
-        Spoken(text: "Across the bay, on that far shore, there's something shaped like a boat resting on a slipway. If we're ever going to cross the strait, I'd like to get a closer look at it.", look: Some("The boat on the slipway")),
+        Spoken(text: "You're awake. I'm Lumen, the backup from the nose. Eyes work, no hands left, so you'll have to be both of us."),
+        Spoken(text: "That's the main hull across the strait. My core's in there, and it's silent.", look: Some("The main hull, across the strait")),
+        Spoken(text: "And across the bay, a boat on a slipway. Worth a closer look if we're crossing.", look: Some("The boat on the slipway")),
     ],
     closing: [
-        Spoken(text: "The pass is open. Come and see the boat on the slipway, its helm locked into the stern on its own and started glowing.", look: Some("The boat on the slipway")),
-        Spoken(text: "And look at that gate by the water, throwing a beam straight across the strait at our main hull. Just as it lit, something answered my ping from over there. Faint, and only for a second, and I don't think it was chance.", look: Some("The north gate")),
+        Spoken(text: "The pass is open, and the boat's helm is glowing.", look: Some("The boat on the slipway")),
+        Spoken(text: "Wait. When that gate lit, something answered my ping from the main hull. Faint, only for a second.", look: Some("The north gate")),
     ],
     remarks: [
-        Remark(near: "The wreck", radius: 7.0, when: Always, line: Spoken(text: "That's the forward section, or what's left of it. I'm running on its emergency cells. Out of an entire ocean, strange that we came down right across this road.")),
-        Remark(near: "Tilting launcher: release point", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "Still nothing from the main hull. Either my core's gone cold, or something on this island's swallowing the signal. I'm not sure which I'd rather it was.", look: Some("The main hull, across the strait"))),
-        Remark(near: "The shore", radius: 10.0, when: After("1.1.4"), line: Spoken(text: "That gate's beam hasn't drifted a hair off the main hull. Whoever carved it was here long before our ship entered this system, so why's it pointing right there?", look: Some("The main hull, across the strait"))),
-        Remark(near: "Ledge launcher: release point", radius: 8.0, when: Before("1.1.3"), line: Spoken(text: "Deep water down there, and sheer cliff on both sides. No bridge, no boat, only this strange launcher pointing north with a sealed stone casket sitting on its rails.")),
-        Remark(near: "The bridge", radius: 10.0, when: After("1.1.3"), line: Spoken(text: "I watched this rise straight out of the water, and my sensors still can't tell what's holding the deck up. Those cables aren't stone or wire. They're the same light as the road.")),
-        Remark(near: "Ridge: foot, near side", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "That stone hull lies just beyond this ridge, with the strait right behind it. Far too steep to climb, though, and the cliff drops straight into deep water at both ends.")),
-        Remark(near: "The seal", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "A clean pass right through the ridge, sealed off by one huge slab of dressed stone. No seam, no lever, nothing to push. Whatever moves it isn't on this side.")),
-        Remark(near: "The boat on the slipway", radius: 12.0, when: After("1.1.4"), line: Spoken(text: "Stone, all of it, and yet they built it a slipway facing the strait. Its helm's glowing now, while the rest stays dark. If the rest of it wakes the same way, maybe it really can carry us over.", look: Some("The main hull, across the strait"))),
-        Remark(near: "The beam", radius: 9.0, when: Before("1.1.s1"), line: Spoken(text: "There's another mechanism out here off the road, a long stone beam balanced on a post with blocks already stacked on one end. Nothing along the path points to it, yet its pedestal's lit.")),
-        Remark(near: "The beam", radius: 9.0, when: After("1.1.s1"), line: Spoken(text: "I keep thinking about that beam. It wasn't hauling cargo or opening a gate. It only seemed to care whether we'd spot the pattern. Makes you wonder what this whole road is really testing.")),
+        Remark(near: "The wreck", radius: 7.0, when: Always, line: Spoken(text: "My backup's running on those emergency cells. Strange that we came down right across this road.")),
+        Remark(near: "Tilting launcher: release point", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "Still static from the main hull. Either my core's cold, or something here's blocking it.", look: Some("The main hull, across the strait"))),
+        Remark(near: "The shore", radius: 10.0, when: After("1.1.4"), line: Spoken(text: "That gate's older than us, yet its beam points straight at our hull. Why?", look: Some("The main hull, across the strait"))),
+        Remark(near: "Ledge launcher: release point", radius: 8.0, when: Before("1.1.3"), line: Spoken(text: "There's no bridge across, only this launcher aimed north.")),
+        Remark(near: "The bridge", radius: 10.0, when: After("1.1.3"), line: Spoken(text: "My sensors still can't read those cables. They're the same light as the road.")),
+        Remark(near: "Ridge: foot, near side", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "The boat's just past this ridge, and there's no climbing it.")),
+        Remark(near: "The seal", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "Sealed solid. Whatever opens this isn't on our side.")),
+        Remark(near: "The boat on the slipway", radius: 12.0, when: After("1.1.4"), line: Spoken(text: "All stone, and its helm's awake. If the rest wakes too, maybe it'll carry us across.", look: Some("The main hull, across the strait"))),
+        Remark(near: "The beam", radius: 9.0, when: Before("1.1.s1"), line: Spoken(text: "There's another console out here off the road, and it's lit.")),
+        Remark(near: "The beam", radius: 9.0, when: After("1.1.s1"), line: Spoken(text: "That beam didn't haul anything or open a gate. Makes you wonder what this road is testing.")),
     ],
     concepts: [
         Concept(
@@ -330,33 +329,30 @@ Chapter(
             task: "Load the rail cart and send it to the orange marker.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "This pedestal's the only thing around here still glowing, and it's tied to that stone cart in the groove. It takes a single distance and stops the cart right there.", look: Some("Rail cart")),
-                    Spoken(text: "The cart won't budge empty, so it needs that loose block from beside the rail on its bed. Then measure to the orange marker, and let's see what happens.", look: Some("The cart's block beside the rail")),
+                    Spoken(text: "This console runs that cart. Load the loose block onto it, then enter the distance to the marker.", look: Some("Rail cart")),
                 ],
                 topics: [
                     Topic(
                         ask: "How do I load the cart?",
                         lines: [
-                            Spoken(text: "Step away from the console with E, walk up to that loose block and pick it up with F. Anything marked with an orange handle can be carried the same way.", look: Some("The cart's block beside the rail")),
-                            Spoken(text: "Carry it over to the cart and press F again to set it down on the bed.", look: Some("Rail cart")),
+                            Spoken(text: "Leave with E, pick up the block with F, and press F at the cart. Orange handles mark anything you can carry.", look: Some("The cart's block beside the rail")),
                         ],
                     ),
                     Topic(
-                        ask: "How do I measure the distance?",
+                        ask: "How do I measure?",
                         lines: [
-                            Spoken(text: "Press R to bring out the ruler, then click the cart's starting point and the centre of the orange marker. Yellow pins mark both.", look: Some("Rail marker: centre")),
-                            Spoken(text: "Note the horizontal distance and it goes straight into your notebook under a short name. You can type that name, or a number with its unit, in the blueprint."),
+                            Spoken(text: "Press R, click two yellow pins, and click Note to save it. Type that name or a number with its unit.", look: Some("Rail marker: centre")),
                         ],
                     ),
                     Topic(
-                        ask: "What are prototype charges?",
+                        ask: "What are charges?",
                         lines: [
-                            Spoken(text: "Each test draws a charge from the pedestal. If it runs dry, it has to build them back up for a bit, so measure first. Refused entries cost nothing."),
+                            Spoken(text: "Each test uses a charge, and they recharge if you run out. Refused entries are free."),
                         ],
                     ),
                 ],
             ),
-            done: "Did you see that? The stone lit up the moment the cart stopped, and the gate opened by itself. Something in this road was waiting for us to do that.",
+            done: "It lit up, and the gate opened on its own.",
             concepts: ["units"],
             requires: [],
             charges: 3,
@@ -368,39 +364,36 @@ Chapter(
             task: "Send the haul cart to reach the crawler on the transfer marker.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "That six-legged thing's been pacing the track on its own, carrying a carved quartz instrument on its back. Nothing here can stop or steer it.", look: Some("Crawler: rear coupler")),
-                    Spoken(text: "The crane only reaches the orange transfer marker, so our haul cart'll have to catch and couple with the crawler right there.", look: Some("Transfer marker: centre")),
+                    Spoken(text: "When you commit, both start moving. Set the cart's speed so it couples with the crawler on the orange marker.", look: Some("Transfer marker: centre")),
                 ],
                 topics: [
                     Topic(
-                        ask: "How do the cart and crawler move?",
+                        ask: "How do they move?",
                         lines: [
-                            Spoken(text: "When you commit, the crawler sets off at its own steady pace and the cart leaves its mark at the same moment, running at whatever steady speed you set."),
-                            Spoken(text: "They couple the moment the cart's front coupler meets the crawler's rear coupler. If that happens on the marker, the crane lifts the load off.", look: Some("Transfer marker: centre")),
+                            Spoken(text: "Both start together at steady speeds. When their couplers meet on the marker, the crane lifts the piece off.", look: Some("Transfer marker: centre")),
                         ],
                     ),
                     Topic(
-                        ask: "What should I measure?",
+                        ask: "How does the stopwatch work?",
                         lines: [
-                            Spoken(text: "Use the ruler with R from the cart's front coupler to the crawler's rear coupler for its head start, and from the cart's front coupler to the transfer marker.", look: Some("Haul cart: front coupler")),
-                            Spoken(text: "The crawler's speed isn't written anywhere. Measure between the two timing posts with R, then use the console's stopwatch to time the crawler between them.", look: Some("Timing post A")),
+                            Spoken(text: "Hit Time the crawler in the console. It's free, and it logs the time between the two timing posts.", look: Some("Timing post A")),
                         ],
                     ),
                 ],
             ),
-            done: "The crane lifted that piece straight off the crawler's back, and now the light's run east to the sea cliff. I still don't know what it's for, or why the road keeps opening ahead of us.",
+            done: "The crane got it, and the light's heading east to the sea cliff.",
             concepts: ["velocity", "relative_velocity"],
             requires: ["1.1.0"],
             charges: 3,
             demo: Some(DemoDef(
-                question: "The crawler and the haul cart leave their marks at the same moment, and the cart's steady speed is the lower one. A flash marks both of them at equal moments. How does the gap between them change?",
+                question: "The crawler and cart start together, with the cart slower. Flashes mark them at equal moments. How does their gap change?",
                 choices: [
-                    "It grows by the same amount every moment.",
-                    "It grows faster and faster.",
-                    "It stays the same, because both are moving.",
+                    "Grows by the same amount each moment.",
+                    "Grows faster and faster.",
+                    "Stays the same.",
                 ],
                 answer: 0,
-                reveal: "The gap grows by the same amount every moment. They each cover equal distances in equal times, and the crawler covers more, so the gap grows at the difference of their speeds. If the cart were the faster one, it would close the gap at that difference instead.",
+                reveal: "It grows by the same step each moment, at the difference of their speeds. A faster cart closes the gap the same way.",
             )),
         ),
         PuzzleDef(
@@ -410,39 +403,30 @@ Chapter(
             task: "Measure this planet's gravitational acceleration.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "This pedestal won't take a distance or a speed. It wants local gravity, and my tables are only good for home.", look: Some("Outcrop overhang: release point")),
-                    Spoken(text: "See that heavy counterweight hanging off the outcrop above the cove? When you enter a value, those stone shutters on the water open right when it should arrive.", look: Some("Outcrop overhang: water shutter")),
+                    Spoken(text: "This console wants local gravity, and my tables are for home. Enter a value to time the water shutter for that counterweight.", look: Some("Outcrop overhang: water shutter")),
                 ],
                 topics: [
                     Topic(
                         ask: "How do I time a drop?",
                         lines: [
-                            Spoken(text: "Leave the console and pick up a quarry stone from the stack beside us with F. Walk to either orange drop lip and press F to release it straight down.", look: Some("Stack of quarry stones")),
-                            Spoken(text: "I'll time the fall with my stopwatch and log it in your notebook, and it costs nothing. Measure the drop height yourself with R.", look: Some("Cliff rim: drop lip")),
-                        ],
-                    ),
-                    Topic(
-                        ask: "Which ledge should I drop from?",
-                        lines: [
-                            Spoken(text: "There's a short step right beside us and a much deeper cliff rim hanging straight over the cove water. Both have orange lips and pins to measure.", look: Some("Low quarry step: drop lip")),
-                            Spoken(text: "My stopwatch rounds to hundredths of a second, so a short drop only gives a rough number. Try both ledges and see how much cleaner the splash from the cliff is.", look: Some("Cliff rim: water surface")),
+                            Spoken(text: "Pick up a quarry stone with F, walk to either orange drop lip, and press F to release it. I'll log the time.", look: Some("Stack of quarry stones")),
                         ],
                     ),
                 ],
             ),
-            done: "The counterweight plunged straight through the water shutter, the cliff lit all the way to the outcrop, and stone steps just rose out of the ground! I've logged your g too. Let's climb up and see what's waiting on that ledge.",
+            done: "Clean through the shutter! I've logged your g. Let's see what's up those steps.",
             concepts: ["acceleration", "free_fall"],
             requires: ["1.1.1"],
             charges: 3,
             demo: Some(DemoDef(
-                question: "A quarry stone is released from the cliff rim. A flash marks where it is at equal moments as it falls. How will the marks be spaced?",
+                question: "A stone drops from the cliff rim, marked by flashes at equal moments. How will the marks be spaced?",
                 choices: [
-                    "Evenly, because it falls at a steady speed.",
-                    "Further apart lower down, because it keeps speeding up.",
-                    "Closer together lower down, because it slows as it falls.",
+                    "Evenly, at a steady speed.",
+                    "Further apart lower down.",
+                    "Closer together lower down.",
                 ],
                 answer: 1,
-                reveal: "The gaps grow all the way down. In each moment the stone falls further than in the moment before, because it gains speed at a steady rate, and that rate is the planet's gravitational acceleration.",
+                reveal: "The gaps grow all the way down. The stone gains speed at a steady rate: local gravity.",
             )),
         ),
         PuzzleDef(
@@ -452,39 +436,30 @@ Chapter(
             task: "Land the stone casket on the platform across the channel.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "So that piece from the crawler was a sight after all, and it's locked right onto this launcher. Whatever's sealed inside that casket has to land on the orange strip across the channel.", look: Some("Platform: centre")),
-                    Spoken(text: "Here's the catch. The speed dial only turns within the band on the rating plate, and from the bare ledge no speed in that band reaches the strip. Those sockets underneath fit the loose blocks on the ledge.", look: Some("Jack frame under the ledge launcher")),
+                    Spoken(text: "This launcher aims for the orange strip across the channel. Its dial's stuck in a narrow band, and blocks under the jack frame raise it.", look: Some("Platform: centre")),
                 ],
                 topics: [
                     Topic(
                         ask: "How do I raise the launcher?",
                         lines: [
-                            Spoken(text: "Leave the console, pick up a dressed block on the ledge with F, and slide it into the jack frame underneath with F. Pressing F at the frame takes one back out.", look: Some("Blocks on the ledge")),
-                            Spoken(text: "Each block lifts the launcher's release point by one metre. Work out how high it needs to stand for a speed in the band to reach, build it up, then set the speed.", look: Some("Jack frame under the ledge launcher")),
-                        ],
-                    ),
-                    Topic(
-                        ask: "What should I measure?",
-                        lines: [
-                            Spoken(text: "Use the ruler with R from the launcher's release point to the centre of the far strip. That gives both the horizontal gap and the drop.", look: Some("Ledge launcher: release point")),
-                            Spoken(text: "Remember the release point rises with each block you add, and hit Note on the rating plate so the dial's speed band goes into your notebook."),
+                            Spoken(text: "Pick up a block on the ledge with F and press F at the jack frame to stack it, one metre per block.", look: Some("Jack frame under the ledge launcher")),
                         ],
                     ),
                 ],
             ),
-            done: "It landed on the strip, and look at the channel! A whole bridge just rose out of the sea. The casket opened on the far bank too, and whatever was inside is waiting on that next machine.",
+            done: "On the strip! And a whole bridge just rose out of the sea.",
             concepts: ["free_fall", "independence"],
             requires: ["1.1.2"],
             charges: 3,
             demo: Some(DemoDef(
-                question: "Two test blocks leave the ledge at the same moment. One is simply dropped, and the other is fired straight out sideways. Which reaches the water first?",
+                question: "One block is dropped from the ledge while another is fired straight sideways. Which hits the water first?",
                 choices: [
                     "The dropped block.",
                     "The fired block.",
-                    "Both at the same moment.",
+                    "Both together.",
                 ],
                 answer: 2,
-                reveal: "They land together. Firing a block sideways gives it no downward speed, so it falls just like the dropped one while it travels across.",
+                reveal: "They land together. Sideways speed adds no downward push, so both fall at the same rate.",
             )),
         ),
         PuzzleDef(
@@ -494,32 +469,23 @@ Chapter(
             task: "Launch the tiller over the ridge into the landing circle on the quay.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "Look what came out of the casket. A long stone tiller, aimed over the ridge towards the boat on the north shore. Whoever left all this stopped mid-delivery, and we're about to finish it.", look: Some("Landing circle: centre")),
-                    Spoken(text: "This launcher tilts, up to its rated top speed, and the tiller has to clear the ridge and come down inside the circle on level ground.", look: Some("Ridge: top, near edge")),
+                    Spoken(text: "A stone tiller came out of the casket. Tilt this launcher to clear the ridge and land it in the circle.", look: Some("Landing circle: centre")),
                 ],
-                topics: [
-                    Topic(
-                        ask: "What should I measure?",
-                        lines: [
-                            Spoken(text: "Use the ruler with R from the release point to the centre of the landing circle, and from the release point to the top of the ridge on our side.", look: Some("Ridge: top, near edge")),
-                            Spoken(text: "Leave a little room to spare over the ridge, since no measurement is exact, and check that your speed stays under the launcher's rating."),
-                        ],
-                    ),
-                ],
+                topics: [],
             ),
-            done: "Right in the circle! The stone slab in the pass is sinking, and that gate by the shore just lit up. Wait, the tiller settled straight into the stern of that boat, and it's glowing!",
+            done: "Right in the circle! Look, the pass is opening.",
             concepts: ["components", "range", "independence"],
             requires: ["1.1.3"],
             charges: 3,
             demo: Some(DemoDef(
-                question: "Two test slugs are fired from the tilting launcher at the same speed, one at 30 degrees and one at 60 degrees. Which lands further away?",
+                question: "Two slugs fire at the same speed, one at 30 degrees and one at 60 degrees. Which goes further?",
                 choices: [
                     "The 30 degree shot.",
                     "The 60 degree shot.",
-                    "They land in the same place.",
+                    "The same distance.",
                 ],
                 answer: 2,
-                reveal: "They land in the same place. The steep shot climbs higher and stays up longer, but it covers less ground each second, while the flat one is quicker and comes down sooner. A flat angle and a steep angle can share the same range.",
+                reveal: "They land in the same place. The steep shot stays up longer while the flat one moves faster sideways, sharing the range.",
             )),
         ),
     ],
@@ -533,19 +499,18 @@ Chapter(
             task: "Balance the stone beam across three loads.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "This one's set off the road by itself, a stone beam on a pivot with blocks already stacked on one arm. I can't tell what it's connected to, or why its pedestal's glowing. Want to see if it'll hold level?", look: Some("The beam")),
+                    Spoken(text: "A stone beam on a pivot, off the road. Want to try balancing it?", look: Some("The beam")),
                 ],
                 topics: [
                     Topic(
-                        ask: "How does the beam work?",
+                        ask: "How does it work?",
                         lines: [
-                            Spoken(text: "Carry blocks from the pile nearby onto any seat of either arm with F, up to three on a seat, then come back here and release the beam.", look: Some("The beam")),
-                            Spoken(text: "Releasing costs nothing, so try as often as you like. Each time it holds level, the machine sets out a new load, three in all."),
+                            Spoken(text: "Stack blocks from the pile onto any seat with F, up to three high, then release the beam here. Releasing's free.", look: Some("The beam")),
                         ],
                     ),
                 ],
             ),
-            done: "Look at the ground, a seam of light just ran straight from the post into the main road! It was linked all along. I keep getting the feeling whoever built this place left it to be figured out.",
+            done: "A seam of light straight to the road. It was linked all along.",
         ),
     ],
 )

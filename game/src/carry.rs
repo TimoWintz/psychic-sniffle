@@ -435,12 +435,12 @@ pub fn target_for(world: &VoxelWorld, sites: &Sites, carry: &Carry, feet: Vec3, 
             if faces(sites.stone_pile, PILE_REACH) {
                 return Some(Target::StowStone);
             }
-            return Some(Target::Blocked("Carry the quarry stone to either orange drop lip and press F, or put it back on the stack."));
+            return Some(Target::Blocked("Drop at an orange lip (F), or return to the stack."));
         }
         if let (Some(seat), Item::Block(Yard::Beam)) = (seat, item) {
             return Some(match seat {
-                _ if carry.beam_swinging => Target::Blocked("Wait for the beam to come back level."),
-                None => Target::Blocked("That's the pivot. Put the block on a seat of either arm."),
+                _ if carry.beam_swinging => Target::Blocked("Wait for the beam to level."),
+                None => Target::Blocked("Place on an arm seat, not the pivot."),
                 Some((arm, seat)) if carry.beam.get(arm, seat) >= MOST_ON_A_SEAT => Target::Blocked("That seat is full."),
                 Some((arm, seat)) => Target::PutOnBeam(arm, seat),
             });
@@ -465,16 +465,16 @@ pub fn target_for(world: &VoxelWorld, sites: &Sites, carry: &Carry, feet: Vec3, 
         let [low, high] = yard_corners(sites, yard);
         let in_yard = (low.x..=high.x).contains(&ahead.x) && (low.z..=high.z).contains(&ahead.z);
         return Some(Target::Blocked(match (in_yard, yard) {
-            (true, _) => "No room to put the block down here.",
-            (false, Yard::Ledge) => "Blocks go on the ledge, west of the launcher's rail.",
-            (false, Yard::Rail) => "The cart's block goes on the cart, or down beside the start of the rail.",
-            (false, Yard::Beam) => "The beam's blocks go on the beam, or down by their pile.",
+            (true, _) => "No room here.",
+            (false, Yard::Ledge) => "Put blocks down on the ledge.",
+            (false, Yard::Rail) => "Put on the cart, or beside the rail.",
+            (false, Yard::Beam) => "Put on the beam, or by its pile.",
         }));
     }
     if let Some(Some((arm, seat))) = seat
         && carry.beam.get(arm, seat) > 0
     {
-        return Some(if carry.beam_swinging { Target::Blocked("Wait for the beam to come back level.") } else { Target::TakeOffBeam(arm, seat) });
+        return Some(if carry.beam_swinging { Target::Blocked("Wait for the beam to level.") } else { Target::TakeOffBeam(arm, seat) });
     }
     if let Some(slot) = SLOTS.into_iter().find(|s| carry.holds(*s) > 0 && at(*s)) {
         let left = if slot.kind() == SlotKind::Stack { carry.holds(slot) - 1 } else { 0 };
@@ -727,27 +727,27 @@ fn draw_target(carry: Res<Carry>, sites: Res<Sites>, mut gizmos: Gizmos) {
 /// The beam's arms as the hints name them.
 fn arm_name(arm: Arm) -> &'static str {
     match arm {
-        Arm::Load => "load's arm (west)",
-        Arm::Far => "far arm (east)",
+        Arm::Load => "west",
+        Arm::Far => "east",
     }
 }
 
 /// The line the hints bar shows for what `F` would do.
 pub fn hint(carry: &Carry) -> Option<String> {
     Some(match carry.target? {
-        Target::Take(_) => "F: pick up the block".into(),
-        Target::Put(_) => "F: put the block down".into(),
-        Target::TakeStone => "F: pick up a quarry stone".into(),
-        Target::StowStone => "F: put the quarry stone back on the stack".into(),
-        Target::DropStone(DropLedge::Low) => "F: drop the stone off the low step (Lumen will time the fall)".into(),
-        Target::DropStone(DropLedge::Cliff) => "F: drop the stone off the cliff rim (Lumen will time the fall)".into(),
-        Target::PutIn(Slot::Frame, _) => "F: slide the block into the jack frame (the launcher goes up a metre)".into(),
-        Target::TakeOut(Slot::Frame, _) => "F: take a block out of the jack frame (the launcher comes down a metre)".into(),
-        Target::PutIn(Slot::Cart, _) => "F: load the block onto the cart".into(),
-        Target::TakeOut(Slot::Cart, _) => "F: take the block off the cart".into(),
-        Target::PutOnBeam(arm, seat) => format!("F: put the block on seat {seat} of the beam's {}", arm_name(arm)),
-        Target::TakeOffBeam(arm, seat) => format!("F: take a block off seat {seat} of the beam's {}", arm_name(arm)),
-        Target::Blocked(why) => format!("{} {why}", if carry.holding == Some(Item::QuarryStone) { "Carrying a quarry stone." } else { "Carrying a block." }),
+        Target::Take(_) => "F: pick up block".into(),
+        Target::Put(_) => "F: put down block".into(),
+        Target::TakeStone => "F: pick up stone".into(),
+        Target::StowStone => "F: stow stone".into(),
+        Target::DropStone(DropLedge::Low) => "F: drop stone (low step)".into(),
+        Target::DropStone(DropLedge::Cliff) => "F: drop stone (cliff rim)".into(),
+        Target::PutIn(Slot::Frame, _) => "F: add block to jack frame (+1 m)".into(),
+        Target::TakeOut(Slot::Frame, _) => "F: remove block from jack frame (-1 m)".into(),
+        Target::PutIn(Slot::Cart, _) => "F: load cart".into(),
+        Target::TakeOut(Slot::Cart, _) => "F: unload cart".into(),
+        Target::PutOnBeam(arm, seat) => format!("F: place on seat {seat} ({})", arm_name(arm)),
+        Target::TakeOffBeam(arm, seat) => format!("F: take from seat {seat} ({})", arm_name(arm)),
+        Target::Blocked(why) => format!("{} {why}", if carry.holding == Some(Item::QuarryStone) { "Carrying stone." } else { "Carrying block." }),
     })
 }
 

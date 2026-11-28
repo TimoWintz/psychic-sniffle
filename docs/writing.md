@@ -68,18 +68,21 @@ Lumen is warm and human. It's a friend working beside the player.
   "Nobody has complained yet." are the kind of button to avoid.
 - **Use no digits.** Lumen's scripted lines are spoken and must never give an answer away, so they
   hold no numbers.
-- **Keep lines short.** A line plays in a bubble, so keep it to about forty words. The tests reject
-  anything over sixty. Reaction lines (a miss, a refusal, a new page) are one or two short sentences.
+- **Explain game mechanics, not everything else.** Lumen makes sure the player knows how controls and
+  consoles work, then gets out of the way. Don't narrate what's already visible in the world, spoil
+  what to measure or which ledge works best, or explain patterns the player can discover themselves.
+- **Keep lines short.** A line plays in a bubble, so aim for 10 to 25 words. The tests reject
+  anything over 35. Reaction lines (a miss, a refusal, a new page) are one short sentence.
 
 ### Before and after
 
 | Before | After |
 |---|---|
-| Lumen here, the ship's computer. Some of me: a backup, on this section's cells. I can see, but I have no hands. Those are yours. | You're awake. Good. I'm Lumen, or at least the backup that came down in the nose. My eyes are up, mostly, though I've no hands left. You'll have to be both of us for now. |
-| Pale stone, quartz in the joints, machines along it, all asleep. Not ours, and older than anything I know. | And look at the ground we landed on. Dressed pale stone, quartz set into the joints, rails sunk right into it. None of this is on any chart I have. Whoever made it left no sign of themselves. |
-| We came down right across their road. Nobody has complained yet. | Out of an entire ocean, strange that we came down right across this road. |
-| Not what you expected? That is the interesting part. | Not what you expected? Don't worry, this one surprises most people. |
-| Two misses. Talk to me with T: I will not give you the number, but I can help you find it. | That's two misses. Want to talk it through? Press T. I won't give you the number, but I can help you find it. |
+| Lumen here, the ship's computer. Some of me: a backup, on this section's cells. I can see, but I have no hands. Those are yours. | You're awake. I'm Lumen, the backup from the nose. Eyes work, no hands left, so you'll have to be both of us. |
+| Pale stone, quartz in the joints, machines along it, all asleep. Not ours, and older than anything I know. | (Cut: the player can already see the stone road and silent machines.) |
+| We came down right across their road. Nobody has complained yet. | Strange that we came down right across this road. |
+| Not what you expected? That is the interesting part. | Surprised? This one catches most people. |
+| Two misses. Talk to me with T: I will not give you the number, but I can help you find it. | Two misses. Press T if you want to talk it through. |
 
 ## The handbook
 
@@ -165,7 +168,7 @@ it:
 - the uncontracted forms "I am", "do not", "does not", "is not", "cannot", "it is", "that is",
   "we are", "you are" and a few more
 - more than one colon in a line
-- a line over sixty words
+- a line over 35 words
 
 **In all text, it rejects:**
 - the stock words above

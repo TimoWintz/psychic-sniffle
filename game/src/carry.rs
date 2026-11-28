@@ -189,6 +189,8 @@ pub struct Carry {
     pub beam: Placement,
     /// Whether the beam is swinging, released, so nothing can be put on it or taken off.
     pub beam_swinging: bool,
+    /// Whether the sea-cliff quarry's puzzle is unlocked, so its quarry stones can be picked up.
+    pub quarry_open: bool,
     /// Floating world-space badge for the current placement target: `(viewport_px, label, is_put)`.
     pub badge: Option<(Vec2, String, bool)>,
 }
@@ -478,7 +480,7 @@ pub fn target_for(world: &VoxelWorld, sites: &Sites, carry: &Carry, feet: Vec3, 
         let left = if slot.kind() == SlotKind::Stack { carry.holds(slot) - 1 } else { 0 };
         return Some(Target::TakeOut(slot, left));
     }
-    if faces(sites.stone_pile, PILE_REACH) {
+    if carry.quarry_open && faces(sites.stone_pile, PILE_REACH) {
         return Some(Target::TakeStone);
     }
     // The nearest loose block in front with nothing on top of it, within reach of the hands.
@@ -547,10 +549,15 @@ fn aim(
     sites: Res<Sites>,
     ui: Res<Ui>,
     sim: Res<Sim>,
+    game: Res<Game>,
     mut carry: ResMut<Carry>,
     player: Single<&Transform, With<Player>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
 ) {
+    let open = game.unlocked(game.puzzle_of(PuzzleKind::Gravity));
+    if carry.quarry_open != open {
+        carry.quarry_open = open;
+    }
     let busy = ui.at_console() || sim.busy();
     let forward = (player.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
     let target = if busy { None } else { target_for(&world, &sites, &carry, player.translation, forward) };
@@ -888,8 +895,11 @@ mod tests {
     fn quarry_stones_are_picked_up_and_dropped_off_either_ledge() {
         for seed in [0, 7, 42, 199] {
             let (world, sites, mut carry) = laid_out(seed);
-            // Pick up from the stack beside the console.
             let at_pile = sites.stone_pile - Vec3::X * 1.1;
+            // Until the quarry's puzzle is unlocked, the stack offers nothing.
+            assert_eq!(target_for(&world, &sites, &carry, at_pile, Vec3::X), None, "seed {seed}");
+            carry.quarry_open = true;
+            // Pick up from the stack beside the console.
             assert_eq!(target_for(&world, &sites, &carry, at_pile, Vec3::X), Some(Target::TakeStone), "seed {seed}");
             carry.holding = Some(Item::QuarryStone);
             assert_eq!(target_for(&world, &sites, &carry, at_pile, Vec3::X), Some(Target::StowStone));

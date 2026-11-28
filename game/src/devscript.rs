@@ -39,6 +39,7 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, PrimaryWindow};
 use physics_core::notebook::source;
+use physics_core::puzzle::PuzzleKind;
 use physics_core::units::Quantity;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -1267,6 +1268,7 @@ fn run(
             player.1.translation = feet;
             player.1.rotation = Quat::from_rotation_y(f32::atan2(-facing.x, -facing.z));
             player.0.velocity = Vec3::ZERO;
+            carry.quarry_open = game.unlocked(game.puzzle_of(PuzzleKind::Gravity));
             let target = carry::target_for(&world, &sites, &carry, feet, facing);
             assert!(expect.matches(target), "at {feet} facing {facing}, F would do {target:?}, not {expect:?}");
             if let Some(ledge) = carry::apply(&mut world, &mut sites, &mut carry, &mut dirty, &mut game, target.expect("checked above")) {

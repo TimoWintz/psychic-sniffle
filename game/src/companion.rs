@@ -986,22 +986,22 @@ fn direct(
             }
             if now.low_drops > before.low_drops {
                 companion.feel(Mood::Neutral, 4.0);
-                if now.low_drops == 1 {
+                if sim.last_drop_new {
                     companion.say(
-                        "Timed it, and it's in your notebook. That was a very short drop, though. The stopwatch rounds to hundredths of a second, so the deeper cliff rim will give us a cleaner reading.",
+                        "I timed that one, and it's in your notebook. It was a very short drop, though. My stopwatch only reads to hundredths of a second, so the deeper cliff rim will give us a cleaner reading.",
                     );
                 } else {
-                    companion.say("Timed the low step again. Same reading.");
+                    companion.say("I timed that one too, and it matched your last drop from the low step.");
                 }
             }
             if now.cliff_drops > before.cliff_drops {
                 companion.feel(Mood::Pleased, 4.0);
-                if now.cliff_drops == 1 {
+                if sim.last_drop_new {
                     companion.say(
-                        "Timed the splash from the cliff rim, and it's in your notebook. Measure the drop down to the water with the ruler and we're ready to work out local gravity.",
+                        "I timed the splash from the cliff rim, and it's in your notebook. Measure the drop down to the water with the ruler, and then we can work out local gravity.",
                     );
                 } else {
-                    companion.say("Timed the cliff splash again. Same reading.");
+                    companion.say("That splash took just as long as your last one from the cliff rim.");
                 }
             }
             if now.beam_woken && !before.beam_woken {

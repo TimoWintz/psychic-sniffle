@@ -58,12 +58,11 @@ pub struct Ch1Layout {
     /// Puzzle 1: distance between the two timing posts the stopwatch times the crawler between.
     pub post_gap: u32,
 
-    /// Puzzle 2: step height of the quarry cliff rim (`8..=10`), placing its lip `10 - cliff_h` m
-    /// below `GROUND` (`9.4..=11.4 m` above the cove water surface; see [`Ch1Layout::cliff_drop_h`]).
+    /// Puzzle 2: seeded setting (`8..=10`) of the quarry cliff rim, whose lip lies `10 - cliff_h` m
+    /// below `GROUND`. It is not itself a drop: the drop from the lip to the cove water is
+    /// [`Ch1Layout::cliff_drop_h`] (`9.4..=11.4 m`, not a whole number of metres). The counterweight's
+    /// drop from the outcrop overhang is [`Ch1Layout::overhang_drop_h`].
     pub cliff_h: u32,
-    /// Puzzle 2: integer clearance of the outcrop overhang above `GROUND - 10` (actual drop to the
-    /// water shutter at sea level is [`Ch1Layout::overhang_drop_h`], `14.4..=16.4 m`).
-    pub overhang_h: u32,
 
     /// Puzzle 3: height of the ledge above the far plateau, before any blocks raise the launcher.
     pub ledge_h: u32,
@@ -202,7 +201,6 @@ impl Ch1Layout {
                 transfer_at: 0,
                 post_gap: 0,
                 cliff_h,
-                overhang_h: 10 + ledge_h,
                 ledge_h,
                 channel_width,
                 platform_centre,
@@ -232,8 +230,6 @@ impl Ch1Layout {
             }
         };
 
-        let overhang_h = 10 + ledge_h;
-
         Ch1Layout {
             g,
             rail_target,
@@ -242,7 +238,6 @@ impl Ch1Layout {
             transfer_at,
             post_gap,
             cliff_h,
-            overhang_h,
             ledge_h,
             channel_width,
             platform_centre,
@@ -1131,7 +1126,6 @@ mod tests {
             assert!((6.5..=13.5).contains(&l.g), "g {}", l.g);
             assert!(!(9.3..10.3).contains(&l.g), "g {} is too close to Earth's", l.g);
             assert!((8..=10).contains(&l.cliff_h), "seed {seed}: cliff {}", l.cliff_h);
-            assert_eq!(l.overhang_h, 10 + l.ledge_h, "seed {seed}");
             assert!(l.overhang_drop_h() > l.cliff_drop_h());
             assert!(l.platform_centre - l.platform_half >= l.channel_width as f64 + 2.0);
             assert!((l.ridge_x as f64) < l.pad_centre / 2.0);
@@ -1278,7 +1272,7 @@ mod tests {
 
     #[test]
     fn the_players_own_measurement_of_g_is_good_enough() {
-        // g worked out from the whole-metre cliff height and the 0.01 s stopwatch must pass, and
+        // g worked out from the cliff rim's drop to the water (9.4 to 11.4 m) and the 0.01 s stopwatch must pass, and
         // must then be accurate enough to solve the channel and ridge.
         for seed in 0..SEEDS {
             let layout = Ch1Layout::generate(seed);

@@ -172,6 +172,9 @@ pub struct Sim {
     /// Counts of completed quarry stone drops per ledge (read by Lumen to comment on each drop).
     pub low_drops: u32,
     pub cliff_drops: u32,
+    /// Whether the last quarry stone drop gave a reading the notebook did not hold yet. The notebook
+    /// is saved, so Lumen's first-drop remark is not repeated after a restart.
+    pub last_drop_new: bool,
     /// Tracks whether the rail cart and tiller have already transitioned to their post-solve places.
     relayed: Relayed,
 }
@@ -659,6 +662,10 @@ pub(crate) fn setup(
             .spawn((
                 WorldEntity,
                 ShutterLeaf(sign),
+                // Solid, so a counterweight that arrives while the leaves are shut rests on them,
+                // and falls through once they part.
+                RigidBody::Static,
+                Collider::cuboid(SHUTTER_WIDTH, SHUTTER_HEIGHT, 1.08),
                 Mesh3d(leaf_mesh.clone()),
                 MeshMaterial3d(stone.clone()),
                 Transform::from_translation(shutter_pose(sites.overhang_socket, sign, initial_open)),
@@ -797,7 +804,7 @@ fn accept(game: &mut Game, ui: &mut Ui, request: Request) -> Option<Accepted> {
             }
             Some(Accepted::Measure { puzzle, kind })
         }
-        Request::DropStone(ledge) => Some(Accepted::DropStone(ledge)),
+        Request::DropStone(ledge) => game.unlocked(game.puzzle_of(PuzzleKind::Gravity)).then_some(Accepted::DropStone(ledge)),
         Request::Commit(puzzle) => {
             let (outcome, values) = judge_commit(game, ui, puzzle)?;
             game.begin_test(puzzle, values, outcome.clone());
@@ -1230,7 +1237,7 @@ fn advance(
             }
             if *t >= fall_time {
                 let ledge = *ledge;
-                note_quarry_drop(&mut game, ledge);
+                sim.last_drop_new = note_quarry_drop(&mut game, ledge);
                 game.persist();
                 match ledge {
                     DropLedge::Low => sim.low_drops += 1,
@@ -1379,7 +1386,9 @@ fn advance(
                             assets.mass.clone(),
                             MASS_SIZE,
                             transform.translation,
-                            Vec3::new(0.4, -g * *actual * 0.4, 0.3),
+                            // It strikes the shut leaves and bounces on them, rather than
+                            // carrying its fall on into the water.
+                            Vec3::new(0.4, 1.2, 0.3),
                             material.0.clone(),
                             AfterSettling::Restore(Prop::Counterweight),
                         );
@@ -1499,8 +1508,8 @@ fn shutter_pose(socket: Vec3, sign: f32, open: f32) -> Vec3 {
 }
 
 /// How far open (`0.0` closed .. `1.0` open) the stone shutters are at `t` during a verification
-/// drop. The visual timing strictly mirrors the pass/fail verdict: on a pass they slide open to
-/// receive the counterweight; on a miss they either open after impact (too late) or snap shut
+/// drop. The visual timing strictly mirrors the pass/fail verdict: on a pass they slide open on the
+/// player's predicted arrival to receive the counterweight; on a miss they either open after impact (too late) or snap shut
 /// before impact (too early).
 fn shutter_open(t: f32, predicted: f32, actual: f32, pass: bool) -> f32 {
     let smooth = |x: f32| {
@@ -1508,7 +1517,8 @@ fn shutter_open(t: f32, predicted: f32, actual: f32, pass: bool) -> f32 {
         u * u * (3.0 - 2.0 * u)
     };
     if pass {
-        let start = (actual - 0.22).max(0.0);
+        // Timed by the player's prediction, but never so late that they are not yet open at impact.
+        let start = (predicted - 0.22).min(actual - 0.18).max(0.0);
         smooth((t - start) / 0.18)
     } else if actual < predicted {
         // Gravity stronger than predicted: shutters stay firmly closed at impact, then open late.
@@ -1565,16 +1575,18 @@ pub fn note_crawler(game: &mut Game) {
 
 /// Write Lumen's stopwatch reading of a quarry stone dropped off `ledge` into the notebook: time
 /// only (`t1`, `t2`, ...), so the player measures the drop height with the ruler. A reading
-/// already in the notebook is not noted again.
-pub fn note_quarry_drop(game: &mut Game, ledge: DropLedge) {
+/// already in the notebook is not noted again. Returns whether the reading was new.
+pub fn note_quarry_drop(game: &mut Game, ledge: DropLedge) -> bool {
     let (label, seconds) = match ledge {
         DropLedge::Low => (LOW_DROP_TIME, game.layout.low_fall_time()),
         DropLedge::Cliff => (CLIFF_DROP_TIME, game.layout.cliff_fall_time()),
     };
     let reading = Quantity::seconds(seconds);
-    if !game.save.notebook.has_reading(label, reading) {
+    let new = !game.save.notebook.has_reading(label, reading);
+    if new {
         game.save.notebook.add_numbered("t", label, reading, source::STOPWATCH);
     }
+    new
 }
 
 /// Seconds the cart takes to roll on from the tutorial's marker, through the stone gate, to the haul
@@ -1905,6 +1917,7 @@ mod tests {
         // At the sea-cliff quarry, the conceptual demo runs from the console; measurements happen
         // directly in the world via Request::DropStone (not Request::Measure).
         let gravity = game.chapter.puzzles.iter().position(|p| p.kind == PuzzleKind::Gravity).unwrap();
+        assert!(accept(&mut game, &mut ui, Request::DropStone(DropLedge::Cliff)).is_none(), "the quarry is still locked");
         solve(&mut game, PuzzleKind::Chase);
         assert!(matches!(accept(&mut game, &mut ui, Request::Demo(gravity)), Some(Accepted::Demo { .. })));
         assert!(accept(&mut game, &mut ui, Request::Measure(gravity)).is_none());
@@ -1915,14 +1928,14 @@ mod tests {
     #[test]
     fn quarry_drops_note_time_only_and_once_per_ledge() {
         let mut game = game(12);
-        note_quarry_drop(&mut game, DropLedge::Low);
-        note_quarry_drop(&mut game, DropLedge::Cliff);
+        assert!(note_quarry_drop(&mut game, DropLedge::Low));
+        assert!(note_quarry_drop(&mut game, DropLedge::Cliff));
         let nb = &game.save.notebook;
         assert!(nb.get("h1").is_none(), "height must be measured with the ruler, not logged by the drop");
         assert_eq!(nb.get("t1").unwrap().quantity, Quantity::seconds(game.layout.low_fall_time()));
         assert_eq!(nb.get("t1").unwrap().source, source::STOPWATCH);
         assert_eq!(nb.get("t2").unwrap().quantity, Quantity::seconds(game.layout.cliff_fall_time()));
-        note_quarry_drop(&mut game, DropLedge::Cliff);
+        assert!(!note_quarry_drop(&mut game, DropLedge::Cliff), "a repeat is not new");
         assert!(game.save.notebook.get("t3").is_none(), "the same drop time is noted once");
     }
 
@@ -1930,6 +1943,9 @@ mod tests {
     fn stone_shutters_match_the_verdict_at_impact() {
         // On a pass the shutters are wide open when the counterweight arrives.
         assert!(shutter_open(1.5, 1.5, 1.5, true) > 0.95);
+        // They part on the player's predicted time, so an early prediction opens them earlier.
+        assert!(shutter_open(1.3, 1.48, 1.5, true) > shutter_open(1.3, 1.5, 1.5, true));
+        assert!(shutter_open(1.5, 1.52, 1.5, true) > 0.95);
         // On a miss where gravity is stronger (arrives early), shutters are closed at impact and open later.
         assert_eq!(shutter_open(1.5, 1.7, 1.5, false), 0.0);
         assert!(shutter_open(1.85, 1.7, 1.5, false) > 0.9);

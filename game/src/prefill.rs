@@ -255,7 +255,7 @@ mod tests {
             let (_, mut sites) = crate::island::build(&game.layout);
             // The player noted other readings first, so d2 and h2 are taken.
             game.save.notebook.set("d2", "horizontal distance, somewhere else", Quantity::metres(99.0), source::RULER);
-            game.save.notebook.set("h2", crate::sim::LOW_DROP_TIME, Quantity::metres(1.0), source::RULER);
+            game.save.notebook.set("h2", "height of the low quarry step", Quantity::metres(1.0), source::RULER);
             // And two blocks stand in the jack frame, raising the launcher's pin.
             let pin = sites.channel_release_pin;
             sites.pins[pin].position.y += 2.0;

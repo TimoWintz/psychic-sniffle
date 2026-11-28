@@ -37,9 +37,9 @@ other line in the game is written, is set out in [writing.md](writing.md).
 - **Opening.** In a fresh game: who Lumen is, the main hull across the strait (its eye turns to it),
   what the chapter has to do, and the road the wreck came down across. While a line of it names a
   place, the camera turns to show it past the avatar, then turns back. The opening waits for click
-  or `Enter` between lines and is not cut short: what happens meanwhile waits its turn.
+  or `Tab` between lines and is not cut short: what happens meanwhile waits its turn.
 - **Station briefing.** When an untouched station (or side-machine) first opens, the console panel
-  stays hidden while Lumen presents it in one or two short beats that wait for click or `Enter`
+  stays hidden while Lumen presents it in one or two short beats that wait for click or `Tab`
   (pointing at key parts while speaking). At the first station (the supply rail), if nothing has
   been measured yet, the final beat leads into an action-gated walkthrough that waits for the
   player to bring out the ruler (`R`), pick both pins, note the reading, and open the notebook
@@ -56,7 +56,7 @@ other line in the game is written, is set out in [writing.md](writing.md).
   its header. A replay ends with Lumen's reveal again, without the verdict.
 - **Done.** On a pass, what the job got us and what it leads to, then the way to the next station.
 - **Closing.** When the chapter's part is installed, and what woke along the way with it (waits for
-  click or `Enter` between lines).
+  click or `Tab` between lines).
 - **Remarks.** A handful of lines about places (the wreck on the road, the shore facing the strait,
   the ledge over the channel, the bridge once it stands, the ridge, the shut seal in the pass,
   the skiff on the old quay), each

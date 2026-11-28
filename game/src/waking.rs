@@ -444,7 +444,7 @@ impl Waking {
         }
     }
 
-    fn sight_is_off(&self) -> bool {
+    pub fn sight_is_off(&self) -> bool {
         sight_lifted(self.shown) || self.play.is_some_and(|p| sight_lifted(p.timeline.stage) && self.lift().is_none())
     }
 }

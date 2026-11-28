@@ -63,13 +63,13 @@ pub struct Wheel {
     last: Option<f32>,
 }
 
-/// A leg that steps with the distance its vehicle travels along x.
+/// A leg that steps with the distance its vehicle travels forward along the ground.
 #[derive(Component)]
 pub struct Leg {
     rest: Transform,
     phase: f32,
     walked: f32,
-    last: Option<f32>,
+    last: Option<Vec3>,
 }
 
 /// How far the crawler goes in one full step of a leg, how far its legs reach below the hips, and how
@@ -335,19 +335,20 @@ pub fn step(walked: f32, phase: f32) -> (f32, f32) {
     ((ahead / LEG_H).clamp(-1.0, 1.0).asin(), lift)
 }
 
-/// Step each leg by the distance its vehicle walked along x since the last frame (a jump of more
-/// than a metre is a vehicle put back at its start). Planted feet sweep back as the body goes on, and
-/// lifted ones swing forward.
+/// Step each leg by the signed horizontal distance its hip travelled along the crawler's forward
+/// heading since the last frame (a jump of more than a few metres is a reset, not walking). Planted
+/// feet sweep back as the body goes on, and lifted ones swing forward, including around bends.
 pub fn step_legs(mut legs: Query<(&mut Leg, &mut Transform, &GlobalTransform)>) {
     for (mut leg, mut transform, global) in &mut legs {
-        let x = global.translation().x;
+        let pos = global.translation();
         if let Some(last) = leg.last {
-            let dx = x - last;
-            if dx.abs() < 1.0 {
-                leg.walked += dx;
+            let delta = (pos - last).with_y(0.0);
+            if delta.length() < 3.0 {
+                let forward = (global.rotation() * Vec3::X).with_y(0.0).normalize_or(Vec3::X);
+                leg.walked += delta.dot(forward);
             }
         }
-        leg.last = Some(x);
+        leg.last = Some(pos);
         let (swing, lift) = step(leg.walked, leg.phase);
         transform.rotation = leg.rest.rotation * Quat::from_rotation_z(swing);
         transform.translation = leg.rest.translation + Vec3::Y * lift;

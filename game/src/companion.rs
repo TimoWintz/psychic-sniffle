@@ -346,9 +346,19 @@ pub struct Companion {
     beam_rule: bool,
     /// Last frame's view of the game, stored here so world reloads reset it cleanly.
     last_seen: Option<Seen>,
+    /// Incremented whenever Lumen presents a new spoken line or dialogue beat.
+    speech_nonce: u64,
 }
 
 impl Companion {
+    pub(crate) fn is_speaking(&self) -> bool {
+        self.dialogue.is_some() || !self.lines.is_empty() || self.handbook_prompt.is_some()
+    }
+
+    pub(crate) fn speech_nonce(&self) -> u64 {
+        self.speech_nonce
+    }
+
     /// Whether a story (the opening or closing) is still being told.
     pub fn telling(&self) -> bool {
         self.lines.iter().any(|l| l.keep)
@@ -417,6 +427,7 @@ impl Companion {
     fn open_experiment(&mut self, puzzle: usize, dialogue: &Dialogue, demo: DemoDef, hide_panel: bool) {
         self.hand_over_handbook_gate();
         self.lines.retain(|l| l.keep);
+        self.speech_nonce += 1;
         self.dialogue = Some(StationDialogue {
             console: Console::Station(puzzle),
             topics: dialogue.topics.clone(),
@@ -477,6 +488,7 @@ impl Companion {
                         self.record_history(GuideStep::PressR.text());
                     }
                     NextBeat::Experiment(puzzle, demo) => {
+                        self.speech_nonce += 1;
                         dialogue.stage = DialogueStage::Experiment { puzzle, demo };
                     }
                 }
@@ -588,6 +600,7 @@ impl Companion {
     }
 
     fn record_history(&mut self, text: &str) {
+        self.speech_nonce += 1;
         if self.history.last().map(String::as_str) == Some(text) {
             return;
         }

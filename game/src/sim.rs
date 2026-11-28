@@ -250,7 +250,78 @@ pub struct Sim {
     crawler_paused: bool,
 }
 
+/// Instantaneous physical motion parameters used by continuous ambient audio loops.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct SimMotion {
+    pub cart_speed: f32,
+    pub cart_pos: Vec3,
+    pub fall_speed: f32,
+    pub fall_pos: Vec3,
+    pub shutter_active: bool,
+}
+
 impl Sim {
+    pub(crate) fn crawler_u(&self) -> f32 {
+        self.crawler_u
+    }
+
+    pub(crate) fn motion_snapshot(&self, sites: &Sites, game: &Game) -> SimMotion {
+        let g = game.layout.g as f32;
+        if let Some((t, from)) = self.relayed.rolling {
+            let u = (t / ROLL_ON).clamp(0.0, 1.0);
+            let start = rest_pose(Prop::HaulCart, sites, game);
+            let speed = (from.distance(start) / ROLL_ON) * 6.0 * u * (1.0 - u);
+            let eased = u * u * (3.0 - 2.0 * u);
+            return SimMotion { cart_speed: speed, cart_pos: from.lerp(start.with_y(from.y), eased), ..SimMotion::default() };
+        }
+        let Some(running) = &self.running else { return SimMotion::default() };
+        match running {
+            Running::Slide { t, distance, duration, .. } => {
+                let u = (*t / *duration).clamp(0.0, 1.0);
+                let speed = (distance.abs() / *duration) * 6.0 * u * (1.0 - u);
+                SimMotion { cart_speed: speed, cart_pos: self.action.unwrap_or(sites.cart), ..SimMotion::default() }
+            }
+            Running::Pace { run, approach, .. } | Running::Chase { run, approach, .. } => {
+                let speed = if approach.is_none() { run.cart_speed } else { 0.0 };
+                SimMotion { cart_speed: speed, cart_pos: self.action.unwrap_or(sites.haul_start), ..SimMotion::default() }
+            }
+            Running::QuarryDrop { ledge, t } => {
+                SimMotion { fall_speed: g * *t, fall_pos: self.action.unwrap_or_else(|| ledge.release(sites)), ..SimMotion::default() }
+            }
+            Running::OverhangDrop { t, predicted, actual, landed, verdict, .. } => {
+                let a = shutter_open((*t - 0.015).max(0.0), *predicted, *actual, verdict.outcome.pass);
+                let b = shutter_open(*t + 0.015, *predicted, *actual, verdict.outcome.pass);
+                SimMotion {
+                    fall_speed: if *landed { 0.0 } else { g * *t },
+                    fall_pos: self.action.unwrap_or(sites.overhang_release),
+                    shutter_active: (b - a).abs() > 0.02,
+                    ..SimMotion::default()
+                }
+            }
+            Running::Flight { t, projectile, flight, landed, .. } => {
+                let fall_speed = if *t >= 0.35 && !*landed {
+                    let ft = (*t - 0.35).clamp(0.0, flight.t as f32) as f64;
+                    let (vx, vy) = projectile.vel(ft);
+                    (vx * vx + vy * vy).sqrt() as f32
+                } else {
+                    0.0
+                };
+                SimMotion { fall_speed, fall_pos: self.action.unwrap_or(sites.channel_launch.origin), ..SimMotion::default() }
+            }
+            Running::Pair { t, shots, site, landed, .. } => {
+                let fall_speed = if *t >= PAIR_HOLD && (!landed[0] || !landed[1]) {
+                    let ft = (*t - PAIR_HOLD) as f64;
+                    let (_, vy) = shots[0].projectile.vel(ft);
+                    vy.abs() as f32
+                } else {
+                    0.0
+                };
+                SimMotion { fall_speed, fall_pos: self.action.unwrap_or(site.origin), ..SimMotion::default() }
+            }
+            Running::Strobe { t, .. } => SimMotion { fall_speed: g * *t, fall_pos: self.action.unwrap_or(sites.cliff_drop), ..SimMotion::default() },
+            Running::TimeCrawler { .. } => SimMotion::default(),
+        }
+    }
     pub fn busy(&self) -> bool {
         self.running.is_some()
     }
@@ -1305,7 +1376,7 @@ fn fallen(g: f32, t: f32, limit: f32) -> f32 {
     (0.5 * g * t * t).min(limit)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn advance(
     time: Res<Time>,
     mut commands: Commands,
@@ -1317,6 +1388,8 @@ fn advance(
     mut sites: ResMut<Sites>,
     mut props: Query<(&Prop, &mut Transform, &mut Visibility, &MeshMaterial3d<StandardMaterial>)>,
     mut bodies: Query<(Entity, &DemoBody, &mut Transform), Without<Prop>>,
+    camera: Single<&Transform, (With<Camera3d>, Without<Prop>, Without<DemoBody>)>,
+    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
 ) {
     let dt = time.delta_secs();
     let g = game.layout.g as f32;
@@ -1356,6 +1429,8 @@ fn advance(
                     Transform::from_translation(centre),
                 ));
                 sim.strobe.push(centre);
+                let (_, pan) = crate::audio::spatial_pan(&camera, centre, 5.0, 40.0);
+                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StrobeTick { index: *shown, pan });
                 *shown += 1;
             }
             for (prop, mut transform, mut visibility, material) in &mut props {
@@ -1367,6 +1442,8 @@ fn advance(
                 if *t >= fall_time {
                     *visibility = Visibility::Hidden;
                     splash(&mut commands, &assets, sites.cliff_landing);
+                    let (_, pan) = crate::audio::spatial_pan(&camera, sites.cliff_landing, 6.0, 45.0);
+                    crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.78, pan });
                     hand_over(
                         &mut commands,
                         assets.quarry_stone.clone(),
@@ -1401,9 +1478,16 @@ fn advance(
                 sim.action = Some(transform.translation);
                 if *t >= fall_time {
                     *visibility = Visibility::Hidden;
+                    let (_, pan) = crate::audio::spatial_pan(&camera, landing, 5.0, 40.0);
                     match ledge {
-                        DropLedge::Low => crate::particles::burst(&mut commands, crate::particles::Kind::Dust, landing, 0.9),
-                        DropLedge::Cliff => splash(&mut commands, &assets, landing),
+                        DropLedge::Low => {
+                            crate::particles::burst(&mut commands, crate::particles::Kind::Dust, landing, 0.9);
+                            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 0.55, pitch: 1.3, pan });
+                        }
+                        DropLedge::Cliff => {
+                            splash(&mut commands, &assets, landing);
+                            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.78, pan });
+                        }
                     }
                     hand_over(
                         &mut commands,
@@ -1457,6 +1541,8 @@ fn advance(
                         .spawn((StrobeMark, Mesh3d(shape.body.clone()), MeshMaterial3d(ghost.clone()), Transform::from_translation(centre)))
                         .with_children(|parts| shape.spawn_parts(parts, |_| ghost.clone(), false));
                 }
+                let (_, pan) = crate::audio::spatial_pan(&camera, haul_cart_centre(&sites, cart), 5.0, 45.0);
+                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StrobeTick { index: *shown, pan });
                 *shown += 1;
             }
             let (cart, crawler) = run.at(*t);
@@ -1541,14 +1627,27 @@ fn advance(
             if let Some((trail, _)) = sim.trails.first_mut() {
                 trail.push(sites.haul_at(cart as f64) + Vec3::Y * 0.05);
             }
-            sim.action = Some(place_haul(&sites, run, *t, &mut props));
+            let meet_at = place_haul(&sites, run, *t, &mut props);
+            sim.action = Some(meet_at);
             if *t >= run.end {
+                if *coupled {
+                    let (_, pan) = crate::audio::spatial_pan(&camera, meet_at, 6.0, 50.0);
+                    crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::CouplingLatch { pass: verdict.outcome.pass, pan });
+                }
                 sim.crawler_paused = *coupled;
                 finished = Some((*puzzle, verdict.clone()));
             }
         }
         Running::Pair { puzzle, t, shots, site, offsets, size, landed, guess } => {
+            let prev_t = *t;
             *t += dt;
+            if prev_t < PAIR_HOLD && *t >= PAIR_HOLD {
+                let speed = shots[1].projectile.vx as f32;
+                if speed > 1.0 {
+                    let (_, pan) = crate::audio::spatial_pan(&camera, site.origin, 6.0, 55.0);
+                    crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::Launch { speed_norm: (speed / 24.0).clamp(0.3, 1.1), pan });
+                }
+            }
             let flying = (*t - PAIR_HOLD).max(0.0) as f64;
             for (entity, body, mut transform) in &mut bodies {
                 let k = body.0;
@@ -1566,8 +1665,12 @@ fn advance(
                 }
                 if flying >= shot.flight.t && !landed[k] {
                     landed[k] = true;
+                    let (_, pan) = crate::audio::spatial_pan(&camera, centre, 6.0, 60.0);
                     if on_water(&shot.flight) {
                         splash(&mut commands, &assets, centre);
+                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.7, pan });
+                    } else {
+                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 0.55, pitch: 1.25, pan });
                     }
                     let (vx, vy) = shot.projectile.vel(shot.flight.t);
                     commands.entity(entity).remove::<DemoBody>().insert((
@@ -1604,8 +1707,10 @@ fn advance(
                 if *t >= *actual && !*landed {
                     *landed = true;
                     *visibility = Visibility::Hidden;
+                    let (_, pan) = crate::audio::spatial_pan(&camera, sites.overhang_socket, 6.0, 50.0);
                     if pass {
                         splash(&mut commands, &assets, sites.overhang_socket);
+                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 1.2, pan });
                         hand_over(
                             &mut commands,
                             assets.mass.clone(),
@@ -1617,6 +1722,7 @@ fn advance(
                         );
                     } else {
                         crate::particles::burst(&mut commands, crate::particles::Kind::Dust, sites.overhang_socket, 1.2);
+                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 1.2, pitch: 0.85, pan });
                         hand_over(
                             &mut commands,
                             assets.mass.clone(),
@@ -1638,8 +1744,14 @@ fn advance(
         Running::Flight { puzzle, t, projectile, flight, site, landed, verdict } => {
             // A short run-up along the rail before release, so the launch reads as a launch.
             const RUN_UP: f32 = 0.35;
+            let prev_t = *t;
             *t += dt;
             let prop = if game.def(*puzzle).kind == PuzzleKind::Channel { Prop::Casket } else { Prop::Tiller };
+            if prev_t < RUN_UP && *t >= RUN_UP {
+                let speed = (projectile.vx * projectile.vx + projectile.vy * projectile.vy).sqrt() as f32;
+                let (_, pan) = crate::audio::spatial_pan(&camera, site.origin, 6.0, 65.0);
+                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::Launch { speed_norm: (speed / 24.0).clamp(0.4, 1.25), pan });
+            }
             let half = Vec3::Y * prop_size(prop).y / 2.0;
             let flight_t = (*t - RUN_UP).clamp(0.0, flight.t as f32) as f64;
             let (x, y) = projectile.pos(flight_t);
@@ -1672,8 +1784,13 @@ fn advance(
                 if *t - RUN_UP >= flight.t as f32 {
                     *landed = true;
                     *visibility = Visibility::Hidden;
+                    let (_, pan) = crate::audio::spatial_pan(&camera, centre, 8.0, 80.0);
                     if on_water(flight) {
                         splash(&mut commands, &assets, centre);
+                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 1.3, pan });
+                    } else {
+                        let pitch = if prop == Prop::Tiller { 1.05 } else { 0.82 };
+                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 1.15, pitch, pan });
                     }
                     // A casket that lands on its target rests where it came down, beside the tilting
                     // launcher. The tiller's first pass stays in the landing circle until the skiff

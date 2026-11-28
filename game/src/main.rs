@@ -1,6 +1,7 @@
 //! First Principles: a physics game. See `docs/` for the design.
 
 mod aloft;
+mod audio;
 mod avatar;
 mod beam;
 mod carry;
@@ -71,6 +72,6 @@ fn main() {
             waking::WakingPlugin,
             devscript::DevScriptPlugin,
         ))
-        .add_plugins((session::SessionPlugin, water::WaterPlugin, particles::ParticlesPlugin, aloft::AloftPlugin, beam::BeamPlugin))
+        .add_plugins((session::SessionPlugin, water::WaterPlugin, particles::ParticlesPlugin, aloft::AloftPlugin, beam::BeamPlugin, audio::AudioPlugin))
         .run();
 }

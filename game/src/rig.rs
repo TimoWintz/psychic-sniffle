@@ -206,6 +206,7 @@ fn typed(game: &Game, ui: &Ui, puzzle: usize, key: &str, dim: Dim) -> Option<Qua
     evaluate(text, &game.save.notebook).ok().filter(|q| q.dim == dim && q.value.is_finite())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn follow_blueprint(
     time: Res<Time>,
     game: Res<Game>,
@@ -214,12 +215,15 @@ fn follow_blueprint(
     mut arms: Query<(&mut Arm, &mut Transform)>,
     mut fills: Query<(&mut GaugeFill, &mut Transform, &MeshMaterial3d<StandardMaterial>), Without<Arm>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut detents: Local<Option<[i32; 3]>>,
 ) {
     // While a test or an experiment runs, the launchers hold what was committed.
     if sim.busy() {
         return;
     }
     let ease = (time.delta_secs() * 5.0).min(1.0);
+    let mut new_detents = [0i32; 3];
     for (mut arm, mut transform) in &mut arms {
         let target = typed(&game, &ui, arm.puzzle, "angle", Dim::NONE)
             .map(|q| q.value as f32)
@@ -227,8 +231,9 @@ fn follow_blueprint(
             .unwrap_or(ARM_REST);
         arm.angle += (target - arm.angle) * ease;
         transform.rotation = Quat::from_axis_angle(arm.axis, arm.angle) * arm.base;
+        new_detents[0] = (arm.angle * 16.0).round() as i32;
     }
-    for (mut gauge, mut transform, material) in &mut fills {
+    for (idx, (mut gauge, mut transform, material)) in fills.iter_mut().enumerate() {
         let speed = typed(&game, &ui, gauge.puzzle, "speed", Dim::SPEED).map_or(0.0, |q| q.value.max(0.0));
         // Outside what the launcher accepts: too fast, or (on a banded dial) too slow.
         let over = speed > gauge.limit || (speed > 0.0 && speed < gauge.floor);
@@ -237,6 +242,9 @@ fn follow_blueprint(
         let height = (gauge.level * GAUGE_HEIGHT).max(0.001);
         transform.scale.y = height;
         transform.translation = gauge.bottom + Vec3::Y * height / 2.0;
+        if idx < 2 {
+            new_detents[1 + idx] = (gauge.level * 14.0).round() as i32;
+        }
         if let Some(mut m) = materials.get_mut(&material.0) {
             let colour = if over { OVER } else { FILL };
             if m.base_color != colour {
@@ -244,6 +252,18 @@ fn follow_blueprint(
             }
         }
     }
+    if let Some(prev) = *detents
+        && ui.at_console()
+    {
+        for (slot, (&now, &was)) in new_detents.iter().zip(prev.iter()).enumerate() {
+            if now != was {
+                let frac = if slot == 0 { now as f32 / 24.0 } else { now as f32 / 14.0 };
+                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::GaugeStep { fraction: frac, over_limit: false });
+                break;
+            }
+        }
+    }
+    *detents = Some(new_detents);
 }
 
 #[cfg(test)]

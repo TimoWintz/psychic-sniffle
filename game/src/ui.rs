@@ -194,6 +194,9 @@ pub fn draw(
     companion: Res<crate::companion::Companion>,
     mut session: ResMut<SessionControl>,
     mut exit: MessageWriter<AppExit>,
+    mut audio_settings: Option<ResMut<crate::audio::AudioSettings>>,
+    mut audio_ctrl: Option<ResMut<crate::audio::AudioControl>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
 ) -> Result {
     let ctx = contexts.ctx_mut()?.clone();
     // Reborrow once so the panels can borrow fields separately.
@@ -201,7 +204,7 @@ pub fn draw(
     ui_state.occupied.clear();
 
     if ui_state.paused {
-        pause_menu(&ctx, game, ui_state, &mut session, &mut exit);
+        pause_menu(&ctx, game, ui_state, &mut session, &mut exit, audio_settings.as_deref_mut(), audio_ctrl.as_deref_mut(), cues.as_deref_mut());
         return Ok(());
     }
 
@@ -260,8 +263,18 @@ fn approach_badge(ctx: &egui::Context, text: &str) {
     });
 }
 
-/// Centered pause overlay with Resume, Main menu, and Quit game actions.
-fn pause_menu(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mut SessionControl, exit: &mut MessageWriter<AppExit>) {
+/// Centered pause overlay with Resume, Main menu, Audio controls, and Quit game actions.
+#[allow(clippy::too_many_arguments)]
+fn pause_menu(
+    ctx: &egui::Context,
+    game: &Game,
+    ui_state: &mut Ui,
+    session: &mut SessionControl,
+    exit: &mut MessageWriter<AppExit>,
+    audio_settings: Option<&mut crate::audio::AudioSettings>,
+    audio_ctrl: Option<&mut crate::audio::AudioControl>,
+    cues: Option<&mut Messages<crate::audio::Cue>>,
+) {
     let screen = ctx.content_rect();
     egui::Area::new(egui::Id::new("pause-veil")).order(egui::Order::Middle).fixed_pos(screen.min).interactable(true).show(ctx, |ui| {
         let (rect, _) = ui.allocate_exact_size(screen.size(), egui::Sense::click());
@@ -278,7 +291,7 @@ fn pause_menu(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mut
 
     egui::Area::new(egui::Id::new("pause-menu")).order(egui::Order::Foreground).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).movable(false).show(ctx, |ui| {
         egui::Frame::window(ui.style()).inner_margin(egui::Margin::symmetric(26, 22)).show(ui, |ui| {
-            ui.set_width(260.0);
+            ui.set_width(310.0);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new("Paused").size(26.0).strong().color(Color32::from_rgb(240, 242, 245)));
                 ui.add_space(4.0);
@@ -289,17 +302,34 @@ fn pause_menu(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mut
                     ui.colored_label(BAD, problem);
                 }
                 ui.add_space(16.0);
-                let size = egui::vec2(230.0, 36.0);
+                let size = egui::vec2(260.0, 36.0);
+                let mut clicked = false;
                 if ui.add(egui::Button::new(RichText::new("Resume").size(16.0).strong()).min_size(size)).clicked() {
+                    clicked = true;
                     ui_state.paused = false;
                 }
                 ui.add_space(8.0);
                 if ui.add(egui::Button::new(RichText::new("Main menu").size(16.0)).min_size(size)).clicked() {
+                    clicked = true;
                     session.pending = Some(SessionAction::ReturnToMenu);
                 }
                 ui.add_space(8.0);
                 if ui.add(egui::Button::new(RichText::new("Quit game").size(16.0)).min_size(size)).clicked() {
+                    clicked = true;
                     exit.write(AppExit::Success);
+                }
+                if clicked {
+                    crate::audio::emit(cues, crate::audio::Cue::UiClick);
+                }
+                if let (Some(settings), Some(ctrl)) = (audio_settings, audio_ctrl) {
+                    ui.add_space(12.0);
+                    ui.separator();
+                    ui.add_space(6.0);
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("Audio").strong());
+                        ui.add_space(4.0);
+                        crate::audio::draw_audio_controls(ui, settings, ctrl);
+                    });
                 }
                 ui.add_space(10.0);
                 ui.label(RichText::new("Press Esc to resume").small().color(DIM));
@@ -494,6 +524,7 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
                     ("H", "Handbook"),
                     ("T", "Lumen"),
                     ("Enter", "Next Lumen line"),
+                    ("M", "Mute or unmute audio"),
                     ("Esc", "Close panel or pause menu"),
                     ("F1", "Show or hide controls"),
                 ] {

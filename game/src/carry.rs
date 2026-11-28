@@ -581,6 +581,8 @@ fn act(
     mut dirty: ResMut<DirtyCells>,
     mut game: ResMut<Game>,
     mut sim: ResMut<Sim>,
+    camera: Single<&Transform, With<Camera3d>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
 ) {
     if wants.wants_any_keyboard_input() || !keys.just_pressed(KeyCode::KeyF) {
         return;
@@ -594,9 +596,28 @@ fn act(
         Target::TakeOut(Slot::Frame, holds) => Some(foot(sites.channel_well + IVec3::Y * holds as i32)),
         _ => None,
     };
+    let sound_at = match target {
+        Target::Take(cell) | Target::Put(cell) => foot(cell),
+        Target::PutIn(Slot::Frame, h) | Target::TakeOut(Slot::Frame, h) => foot(sites.channel_well + IVec3::Y * h as i32),
+        Target::PutIn(Slot::Cart, _) | Target::TakeOut(Slot::Cart, _) => sites.cart,
+        Target::PutOnBeam(arm, seat) | Target::TakeOffBeam(arm, seat) => sites.beam.seat(arm, seat),
+        Target::DropStone(ledge) => ledge.release(&sites),
+        Target::TakeStone | Target::StowStone => sites.stone_pile,
+        Target::Blocked(_) => camera.translation,
+    };
+    let (_, pan) = crate::audio::spatial_pan(&camera, sound_at, 3.0, 24.0);
     if let Some(ledge) = apply(&mut world, &mut sites, &mut carry, &mut dirty, &mut game, target) {
         sim.request = Some(Request::DropStone(ledge));
     }
+    let cue = match target {
+        Target::Take(_) | Target::TakeOut(..) | Target::TakeOffBeam(..) => crate::audio::Cue::CarryPick { small: false, pan },
+        Target::TakeStone | Target::DropStone(_) => crate::audio::Cue::CarryPick { small: true, pan },
+        Target::Put(_) | Target::PutIn(Slot::Cart, _) | Target::PutOnBeam(..) => crate::audio::Cue::CarryPlace { small: false, stack_height: None, pan },
+        Target::PutIn(Slot::Frame, holds) => crate::audio::Cue::CarryPlace { small: false, stack_height: Some(holds), pan },
+        Target::StowStone => crate::audio::Cue::CarryPlace { small: true, stack_height: None, pan },
+        Target::Blocked(_) => crate::audio::Cue::CarryBlocked,
+    };
+    crate::audio::emit(cues.as_deref_mut(), cue);
     if let Some(at) = dust {
         crate::particles::burst(&mut commands, crate::particles::Kind::Dust, at, 1.0);
     }

@@ -149,6 +149,20 @@ pub struct AvatarState {
     look: Vec2,
 }
 
+impl AvatarState {
+    pub(crate) fn phase(&self) -> f32 {
+        self.phase
+    }
+
+    pub(crate) fn speed(&self) -> f32 {
+        self.speed
+    }
+
+    pub(crate) fn landing(&self) -> Option<(f32, f32)> {
+        self.landing
+    }
+}
+
 pub struct AvatarPlugin;
 
 impl Plugin for AvatarPlugin {

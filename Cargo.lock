@@ -2977,6 +2977,7 @@ dependencies = [
  "avian3d",
  "bevy",
  "bevy_egui",
+ "libloading",
  "physics_core",
  "ron",
  "serde",

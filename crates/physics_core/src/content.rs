@@ -551,7 +551,7 @@ const STOCK: [&str; 18] = [
 ];
 
 /// The longest line Lumen says, in words: its lines play in a bubble, one after another.
-const LONGEST_SPOKEN: usize = 60;
+const LONGEST_SPOKEN: usize = 35;
 
 /// The text's words, lower case, with apostrophes kept inside them.
 fn words(text: &str) -> Vec<String> {

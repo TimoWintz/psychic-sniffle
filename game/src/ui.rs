@@ -327,7 +327,7 @@ fn dock(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &mut Rul
 
         egui::Frame::window(ui.style()).show(ui, |ui| {
             ui.set_width(if ui_state.notebook_open { DOCK_WIDTH } else { DOCK_HEADER_WIDTH });
-            if dock_header(ui, "Notebook and calculator", "N", ui_state.notebook_open, None) {
+            if dock_header(ui, "Notebook", "N", ui_state.notebook_open, None) {
                 ui_state.notebook_open = !ui_state.notebook_open;
                 if !ui_state.notebook_open {
                     clear_rename(ui_state);
@@ -403,31 +403,31 @@ pub(crate) fn dock_header(ui: &mut egui::Ui, title: &str, key: &str, open: bool,
 
 fn hints(ctx: &egui::Context, game: &Game, waking: &Waking, ui_state: &mut Ui, ruler: &Ruler, carry: &Carry) {
     let prompt = if ruler.active {
-        Some("Left-click two points to measure between them. R or Esc cancels.".to_string())
+        Some("Click two points to measure. R or Esc cancels.".to_string())
     } else if ruler.in_use() && !ui_state.at_console() {
-        Some("Note the reading, or press R or Esc to put the ruler away.".to_string())
+        Some("Note a reading, or press R or Esc to close.".to_string())
     } else if let Some(line) = crate::carry::hint(carry).filter(|_| !ui_state.at_console()) {
         Some(line)
     } else if ui_state.beam_open {
-        Some("You're at the beam's console. Press E or Esc to leave.".to_string())
+        Some("E or Esc: leave console".to_string())
     } else if ui_state.near_beam {
-        Some("Press E to use the console: The beam".to_string())
+        Some("E: The beam".to_string())
     } else {
         match (ui_state.near_station, ui_state.station) {
-            (_, Some(_)) => Some("You're at the station. Press E or Esc to leave.".to_string()),
-            (Some(near), None) if crate::stations::ready(game, waking, near) => Some(format!("Press E to use the station: {}", game.def(near).title)),
-            (Some(near), None) if game.unlocked(near) => Some("This console is lighting up.".to_string()),
+            (_, Some(_)) => Some("E or Esc: leave station".to_string()),
+            (Some(near), None) if crate::stations::ready(game, waking, near) => Some(format!("E: {}", game.def(near).title)),
+            (Some(near), None) if game.unlocked(near) => Some("Console lighting up…".to_string()),
             (Some(near), None) => {
                 let needs: Vec<&str> =
                     game.def(near).requires.iter().filter_map(|id| game.chapter.puzzle(id)).map(|p| crate::stations::machine_name(p.kind)).collect();
-                Some(format!("This console is dark. Finish at {} first.", needs.join(" and ")))
+                Some(format!("Console dark. Finish {} first.", needs.join(" and ")))
             }
             _ => None,
         }
     };
     let unread = (!ui_state.unread_pages.is_empty() && !ui_state.handbook_open).then(|| match ui_state.unread_pages.as_slice() {
-        [one] => format!("New handbook page: {}. Press H to read it.", game.chapter.concept(one).map_or(one.as_str(), |c| c.title.as_str())),
-        many => format!("{} new handbook pages. Press H to read them.", many.len()),
+        [one] => format!("New handbook page: {} (H)", game.chapter.concept(one).map_or(one.as_str(), |c| c.title.as_str())),
+        many => format!("{} new handbook pages (H)", many.len()),
     });
     if prompt.is_none() && unread.is_none() {
         return;
@@ -473,7 +473,7 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
                     ("E", "Use or leave a station"),
                     ("F", "Pick up, put down or drop"),
                     ("R", "Measure with the ruler"),
-                    ("N", "Notebook and calculator"),
+                    ("N", "Notebook"),
                     ("H", "Handbook"),
                     ("T", "Lumen"),
                     ("Enter", "Next Lumen line"),
@@ -564,11 +564,11 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                 ui.label(RichText::new(&def.task).strong());
                 if def.kind == PuzzleKind::Ridge {
                     ui.add_space(4.0);
-                    ui.label(RichText::new(format!("Launcher rating: {} maximum.", Quantity::speed(game.layout.v_max).display())).color(DIM));
+                    ui.label(RichText::new(format!("Max speed: {}", Quantity::speed(game.layout.v_max).display())).color(DIM));
                 }
                 if def.kind == PuzzleKind::Chase {
                     ui.add_space(4.0);
-                    ui.label(RichText::new(format!("Haul cart rating: {} top speed.", Quantity::speed(Ch1Layout::CART_TOP_SPEED).display())).color(DIM));
+                    ui.label(RichText::new(format!("Top speed: {}", Quantity::speed(Ch1Layout::CART_TOP_SPEED).display())).color(DIM));
                 }
                 if def.kind == PuzzleKind::Channel {
                     ui.add_space(4.0);
@@ -595,7 +595,7 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                         ui.label("Cargo:");
                         ui.label(RichText::new(if loaded { "loaded" } else { "not loaded" }).strong().color(if loaded { GOOD } else { WARN }));
                     });
-                    let todo = if loaded { "" } else { " Leave the console and carry it on (F)." };
+                    let todo = if loaded { "" } else { " Carry the block onto the cart (F)." };
                     ui.label(RichText::new(format!("    {}.{todo}", capitalise(&built))).small().color(DIM));
                 }
                 let mut enter_commit = false;
@@ -608,13 +608,7 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                             ui.label(RichText::new(format!("{blocks} {}", spec.unit)).strong().color(GOOD));
                         });
                         let plural = if blocks == 1 { "" } else { "s" };
-                        ui.label(
-                            RichText::new(format!(
-                                "    {blocks} block{plural} in the jack frame (+1 m each). Leave the console and carry blocks there (F) to change it."
-                            ))
-                            .small()
-                            .color(DIM),
-                        );
+                        ui.label(RichText::new(format!("    {blocks} block{plural} (+1 m each). Stack with F outside the console.")).small().color(DIM));
                         continue;
                     }
                     let field = ui
@@ -633,15 +627,15 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                     if !text.is_empty() {
                         match evaluate(text, &game.save.notebook) {
                             Ok(q) if q.dim == spec.dim => ui.colored_label(GOOD, format!("    = {}", q.display_in(spec.unit))),
-                            Ok(q) => ui.colored_label(WARN, format!("    = {}, but this needs {}", q.display(), spec.dim.describe())),
+                            Ok(q) => ui.colored_label(WARN, format!("    = {}, needs {}", q.display(), spec.dim.describe())),
                             Err(e) => ui.colored_label(BAD, format!("    {e}")),
                         };
                     }
                 }
                 let hint = match def.kind {
-                    PuzzleKind::Rail => Some("Give every number its unit, as in 12 m. You can also type a notebook name, such as d1."),
+                    PuzzleKind::Rail => Some("Include units (12 m) or notebook names (d1)."),
                     _ if specs.iter().all(|s| s.source == InputSource::Placed) => None,
-                    _ => Some("Give every number its unit. Notebook names and functions work too, as in (d1 + d2) / 2 or sin(30 deg)."),
+                    _ => Some("Include units, notebook names, or expressions like sin(30 deg)."),
                 };
                 if let Some(hint) = hint {
                     ui.label(RichText::new(hint).small().color(DIM));
@@ -662,11 +656,11 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                     match (charges, ui_state.recharging[puzzle]) {
                         (0, Some(left)) => ui.colored_label(WARN, format!("Recharging: {:.0} s", left.ceil())),
                         (0, None) => ui.colored_label(WARN, "Recharging"),
-                        _ => ui.label(format!("Prototype charges: {charges} of {}", def.charges)),
+                        _ => ui.label(format!("Charges: {charges}/{}", def.charges)),
                     };
                 });
                 if let Some(refusal) = &ui_state.refusal {
-                    ui.colored_label(WARN, format!("Not launched, and no charge was used. {refusal}"));
+                    ui.colored_label(WARN, format!("Not launched (no charge used). {refusal}"));
                 }
 
                 if let Some(outcome) = &ui_state.results[puzzle] {
@@ -710,9 +704,9 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
 fn rating_plate(ui: &mut egui::Ui, game: &mut Game) {
     let (low, high) = (Quantity::speed(game.layout.channel_speed_min), Quantity::speed(game.layout.channel_speed_max));
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(format!("Rating plate: the damaged dial only turns from {} to {}.", low.display(), high.display())).strong());
+        ui.label(RichText::new(format!("Speed dial: {} to {}", low.display(), high.display())).strong());
         let noted = game.save.notebook.entries.iter().any(|e| e.source == source::PLATE);
-        if ui.add_enabled(!noted, egui::Button::new("Note")).on_hover_text("Write both ends in the notebook, as vmin and vmax").clicked() {
+        if ui.add_enabled(!noted, egui::Button::new("Note")).on_hover_text("Save as vmin and vmax").clicked() {
             note_plate(game);
         }
     });
@@ -742,7 +736,7 @@ fn measure_section(ui: &mut egui::Ui, game: &Game, sim: &mut Sim, puzzle: usize)
                 if ui.add_enabled(!sim.busy(), egui::Button::new(RichText::new("Time the crawler").strong())).clicked() {
                     sim.request = Some(Request::Measure(puzzle));
                 }
-                ui.label(RichText::new("Free. Times the crawler between the two posts.").small().color(DIM));
+                ui.label(RichText::new("Free. Times between posts.").small().color(DIM));
             });
             match game.save.notebook.entries.iter().rev().find(|e| e.label == CRAWLER_TIME) {
                 Some(time) => ui.label(RichText::new(format!("Post A to post B: {} = {}", time.name, time.quantity.display())).color(GOOD)),
@@ -751,11 +745,7 @@ fn measure_section(ui: &mut egui::Ui, game: &Game, sim: &mut Sim, puzzle: usize)
         }
         PuzzleKind::Gravity => {
             ui.label(RichText::new("Measure · Stopwatch").strong());
-            ui.label(
-                RichText::new("Leave the console, pick up a quarry stone (F), and drop it off either orange lip (F). Lumen times the fall and notes it here.")
-                    .small()
-                    .color(DIM),
-            );
+            ui.label(RichText::new("Drop a quarry stone off either orange lip (F) to log its fall time.").small().color(DIM));
             let mut any = false;
             for (heading, label) in [("Low step", LOW_DROP_TIME), ("Cliff rim", CLIFF_DROP_TIME)] {
                 if let Some(time) = game.save.notebook.entries.iter().rev().find(|e| e.label == label) {
@@ -886,7 +876,7 @@ fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_s
     painter.line_segment([at(0.0, head_start), at(end, head_start + crawler_speed * end)], egui::Stroke::new(2.0, crawler));
     painter.line_segment([at(0.0, 0.0), at(end, cart_speed * end)], egui::Stroke::new(2.0, cart));
     painter.circle_filled(at(end, cart_speed * end), 4.0, if pass { GOOD } else { BAD });
-    ui.label(RichText::new("Distance along the track against time. Red: the cart. Yellow: the crawler. Orange: the marker.").small().color(DIM));
+    ui.label(RichText::new("Distance vs time. Red: cart · Yellow: crawler · Orange: marker.").small().color(DIM));
 }
 
 /// Compact floating label near the hovered pin or block face while the ruler is aiming.
@@ -945,7 +935,7 @@ fn ruler_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &
                                 ui.end_row();
                             }
                         });
-                        ui.label(RichText::new("Click to lock this reading.").small().color(DIM));
+                        ui.label(RichText::new("Click to lock.").small().color(DIM));
                     }
                 }
                 (Some(first), Some(second)) => {
@@ -987,7 +977,7 @@ fn ruler_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &
                     ruler.put_away();
                 }
             });
-            ui.label(RichText::new("R or Esc puts the ruler away.").small().color(DIM));
+            ui.label(RichText::new("R or Esc to close.").small().color(DIM));
         })
     {
         record_rect(ui_state, resp.response.rect);
@@ -1031,7 +1021,7 @@ fn insert_into_target(ui_state: &mut Ui, name: &str) {
 
 fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &mut Ruler, room: f32) {
     if game.save.notebook.entries.is_empty() {
-        ui.label(RichText::new("Nothing measured yet. Readings from the ruler and the stopwatch will show up here.").color(DIM));
+        ui.label(RichText::new("No readings yet. Use the ruler (R) or stopwatch.").color(DIM));
     }
     let mut remove = None;
     let mut insert = None;
@@ -1224,9 +1214,9 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                             calc_field.request_focus();
                         }
                         let tip = if ui_state.calc_history.is_empty() {
-                            "Write  name = expression  and press Enter to keep a result."
+                            "Save with  name = expr  and Enter."
                         } else {
-                            "Write  name = expression  and press Enter to keep a result. Up and Down recall past entries."
+                            "Save with  name = expr  (Enter). Up/Down for history."
                         };
                         ui.label(RichText::new(tip).small().color(DIM));
                     }
@@ -1237,7 +1227,7 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
             }
         }
     } else if !ui_state.calc_history.is_empty() {
-        ui.label(RichText::new("Press Up and Down to recall past entries.").small().color(DIM));
+        ui.label(RichText::new("Up/Down for history.").small().color(DIM));
     }
 }
 
@@ -1269,15 +1259,11 @@ pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, lumen: &mut
         ui.separator();
         ui.colored_label(WARN, "Lumen's chat is offline.");
         ui.label(RichText::new(lumen.tutor.status()).small().color(DIM));
-        ui.label(
-            RichText::new("To ask questions in chat, add a [tutor] section to settings.toml (see docs/tutor.md). The handbook (H) works without one.")
-                .small()
-                .color(DIM),
-        );
+        ui.label(RichText::new("Add [tutor] to settings.toml for live chat (docs/tutor.md). Handbook (H) works offline.").small().color(DIM));
         return;
     }
     ui.label(RichText::new(format!("Looking at: {} · {}", game.def(puzzle).title, lumen.tutor.status())).small().color(DIM));
-    ui.label(RichText::new("Lumen can see this puzzle and explain it, but it can't do anything in the world.").small().color(DIM));
+    ui.label(RichText::new("Lumen can see this puzzle and explain it, but can't act.").small().color(DIM));
     if !history.is_empty() {
         egui::CollapsingHeader::new(RichText::new(format!("Recent lines ({})", history.len())).small().color(DIM)).id_salt("lumen-history-online").show(
             ui,

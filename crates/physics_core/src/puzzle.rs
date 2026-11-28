@@ -820,7 +820,7 @@ impl Instance {
                     (
                         "Water shutter caught it".to_string(),
                         format!(
-                            "The counterweight fell {height:.1} m from the outcrop in {} s and plunged cleanly through the open water shutter (your value predicted {} s).",
+                            "Counterweight fell {height:.1} m in {} s through the open shutter (predicted {} s).",
                             sig(actual_time, 3),
                             sig(predicted_time, 3)
                         ),
@@ -831,15 +831,12 @@ impl Instance {
                         }],
                     )
                 } else {
-                    let (shutter_line, strength_word) = if actual_time < predicted_time {
-                        ("opened too late and the counterweight struck it closed", "stronger")
-                    } else {
-                        ("opened and shut too early before the counterweight arrived", "weaker")
-                    };
+                    let (shutter_line, strength_word) =
+                        if actual_time < predicted_time { ("opened too late", "stronger") } else { ("opened and shut too early", "weaker") };
                     (
                         "Shutter missed it".to_string(),
                         format!(
-                            "Your value predicted {} s for the {height:.1} m overhang, so the water shutter {shutter_line}. Gravity here is {strength_word} than your value.",
+                            "Predicted {} s for {height:.1} m, so the shutter {shutter_line}. Gravity is {strength_word} than your value.",
                             sig(predicted_time, 3),
                         ),
                         Vec::new(),

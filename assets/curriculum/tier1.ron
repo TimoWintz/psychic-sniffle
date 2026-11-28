@@ -2,5 +2,5 @@
 Tier(
     number: 1,
     ship: "Skiff",
-    goal: "Find a way across the strait to the main hull, where the rest of Lumen lies silent.",
+    goal: "Cross the strait to the main hull.",
 )

@@ -483,7 +483,7 @@ pub(crate) fn panel(
             let done = held(&game).min(CASES as u32);
             let marks: String = (0..CASES as u32).map(|i| if i < done { "■ " } else { "□ " }).collect();
             if woken(&game) {
-                panel.label(RichText::new(format!("{marks} All three loads have held, and the beam is awake.")).color(GOOD));
+                panel.label(RichText::new(format!("{marks} Beam awake.")).color(GOOD));
             } else {
                 panel.label(format!("{marks} Loads held: {done} of {CASES}"));
             }
@@ -493,10 +493,10 @@ pub(crate) fn panel(
                 if panel.add_enabled(free, egui::Button::new(RichText::new("Release the beam").strong())).clicked() {
                     release_now(&mut beam, &game, &mut carry);
                 }
-                panel.label(RichText::new("Releasing costs nothing.").small().color(DIM));
+                panel.label(RichText::new("Free.").small().color(DIM));
             });
             if carry.holding.is_some() {
-                panel.label(RichText::new("Put down what you're carrying first.").small().color(WARN));
+                panel.label(RichText::new("Put down your block first.").small().color(WARN));
             }
             if let Some(swing) = beam.last {
                 panel.colored_label(if swing.holds() { GOOD } else { WARN }, swing.line());

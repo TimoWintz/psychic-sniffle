@@ -110,8 +110,7 @@ impl Landmarks {
 }
 
 /// What Lumen says the first time deep water stops the engineer.
-const WATER_LINE: &str =
-    "Oh, thank goodness, you scrambled back to the bank. It gets deep fast out there, and I couldn't have pulled you out. Let's keep to the shallows.";
+const WATER_LINE: &str = "Glad you made it back. It gets deep fast out there.";
 
 /// The blocks on the ledge, and the frame at its edge they go into.
 const LEDGE_BLOCKS: &str = "Blocks on the ledge";
@@ -168,20 +167,20 @@ enum GuideStep {
 impl GuideStep {
     fn text(self) -> &'static str {
         match self {
-            GuideStep::PressR => "Before we open the console, let's measure to the orange marker together. Press R to bring out the ruler.",
+            GuideStep::PressR => "Let's measure to the marker first. Press R for the ruler.",
             GuideStep::PickFirstPin => "Click the yellow pin I'm pointing at.",
             GuideStep::PickSecondPin => "And now this one.",
-            GuideStep::NoteReading => "Now click Note on the ruler card to save the horizontal distance to your notebook.",
-            GuideStep::OpenNotebook => "Saved! Press N to open your notebook and see where your readings and calculator live.",
+            GuideStep::NoteReading => "Click Note on Horizontal to save it.",
+            GuideStep::OpenNotebook => "Saved! Press N to open your notebook.",
         }
     }
 
     fn cue(self) -> &'static str {
         match self {
-            GuideStep::PressR => "Press R to bring out the ruler",
+            GuideStep::PressR => "Press R for the ruler",
             GuideStep::PickFirstPin => "Click the first yellow pin",
             GuideStep::PickSecondPin => "Click the second yellow pin",
-            GuideStep::NoteReading => "Click Note on the ruler card",
+            GuideStep::NoteReading => "Click Note on Horizontal",
             GuideStep::OpenNotebook => "Press N or click Notebook",
         }
     }
@@ -195,10 +194,10 @@ impl GuideStep {
 }
 
 /// Lumen's line under a reveal that wrote the player's first handbook pages, until they open it.
-const FIRST_PAGES_LINE: &str = "That's gone into your handbook. Press H to open it and have a look.";
+const FIRST_PAGES_LINE: &str = "That's in your handbook now. Press H to open it.";
 
 /// Spoken line Lumen says once the Station 0 ruler and notebook walkthrough is complete.
-const GUIDE_DONE_LINE: &str = "There it is. Your notebook keeps every reading with its unit, and the calculator underneath can use their names. Whenever you're ready, open the console and let's get that cart loaded.";
+const GUIDE_DONE_LINE: &str = "Your readings and calculator live here, units included. Open the console when you're ready.";
 
 /// What follows the final presentation beat of a station's initial briefing.
 #[derive(Clone, Debug)]
@@ -917,16 +916,16 @@ fn direct(
                     }
                     let first = Spoken {
                         text: if game.def(n).kind == PuzzleKind::Rail {
-                            "There's one stone pedestal still glowing by that cart in the groove. Follow my beam, and let's see what it does.".into()
+                            "That console by the cart's still glowing. Follow my beam.".into()
                         } else {
-                            format!("{} Follow my beam, and I'll show you the station.", game.def(n).task)
+                            format!("{} Follow my beam.", game.def(n).task)
                         },
                         look: None,
                     };
                     companion.say_spoken(&first, true);
                 }
                 Some(n) => companion.say(format!("You're back! Next we need to {}", lowercase_first(&game.def(n).task))),
-                None => companion.say("You're back! The skiff has its helm, and it's still glowing."),
+                None => companion.say("You're back! The skiff's helm is still glowing."),
             }
             companion.beckon_left = BECKON_SECONDS + companion.talking_for();
         }
@@ -937,7 +936,7 @@ fn direct(
                     react_to_result(companion, &game, &ui, puzzle, ask_me);
                 }
                 if now.recharging[puzzle] && !before.recharging[puzzle] && companion.nudged.insert((puzzle, Nudge::Recharge)) {
-                    companion.say("It's recharging. While we wait, let's check your readings against the handbook.");
+                    companion.say("It's recharging. Good time to check the handbook.");
                 }
             }
             if shore.fallen_in > 0 && !companion.warned_of_water {
@@ -947,7 +946,7 @@ fn direct(
             }
             if now.refusal.is_some() && now.refusal != before.refusal {
                 companion.feel(Mood::Concerned, 4.0);
-                companion.say("The console rejected that before anything moved, so it didn't spend a charge. The reason's under the button.");
+                companion.say("That didn't launch, so no charge used. Check under the button.");
             }
             let mut revealed_pages: BTreeSet<String> = BTreeSet::new();
             for puzzle in 0..PUZZLES {
@@ -987,21 +986,17 @@ fn direct(
             if now.low_drops > before.low_drops {
                 companion.feel(Mood::Neutral, 4.0);
                 if sim.last_drop_new {
-                    companion.say(
-                        "I timed that one, and it's in your notebook. It was a very short drop, though. My stopwatch only reads to hundredths of a second, so the deeper cliff rim will give us a cleaner reading.",
-                    );
+                    companion.say("Timed and logged. That was a very short drop, though.");
                 } else {
-                    companion.say("I timed that one too, and it matched your last drop from the low step.");
+                    companion.say("Same time as your last drop from there.");
                 }
             }
             if now.cliff_drops > before.cliff_drops {
                 companion.feel(Mood::Pleased, 4.0);
                 if sim.last_drop_new {
-                    companion.say(
-                        "I timed the splash from the cliff rim, and it's in your notebook. Measure the drop down to the water with the ruler, and then we can work out local gravity.",
-                    );
+                    companion.say("Timed that splash and logged it in your notebook.");
                 } else {
-                    companion.say("That splash took just as long as your last one from the cliff rim.");
+                    companion.say("Same time as your last cliff drop.");
                 }
             }
             if now.beam_woken && !before.beam_woken {
@@ -1021,14 +1016,14 @@ fn direct(
                         companion.record_history(&text);
                         companion.handbook_prompt = Some(HandbookPrompt { text, shown: 0.0 });
                     } else {
-                        companion.say(format!("There's a new page in your handbook, {}. Press H to read it.", page.title));
+                        companion.say(format!("New page in your handbook: {}. Press H.", page.title));
                     }
                 }
             }
             for id in now.quizzes.difference(&before.quizzes) {
                 if let Some(page) = game.chapter.concept(id) {
                     companion.feel(Mood::Pleased, 4.0);
-                    companion.say(format!("You got every question on {} right. I'm impressed.", page.title));
+                    companion.say(format!("Every question on {} right. Nice work.", page.title));
                 }
             }
             if now.station != before.station && now.station == next {
@@ -1037,7 +1032,7 @@ fn direct(
             if now.next != before.next {
                 companion.beckon_left = BECKON_SECONDS;
                 match now.next {
-                    Some(_) => companion.say("That woke another console further along the road. Follow my beam, let's see what it wants."),
+                    Some(_) => companion.say("Another console just woke up. Follow my beam."),
                     None => {
                         for line in &game.chapter.closing {
                             companion.say_spoken(line, true);
@@ -1264,19 +1259,19 @@ fn react_to_result(companion: &mut Companion, game: &Game, ui: &Ui, puzzle: usiz
     } else {
         companion.feel(Mood::Concerned, 5.0);
         companion.say(match kind {
-            PuzzleKind::Gravity => "Not quite. Watch whether the shutter opened too early or too late for the counterweight.",
-            PuzzleKind::Chase => "Not quite. Look at where the cart caught the crawler, and where the marker is.",
-            _ => "Not this time. Look at where it ended up, and where the target is.",
+            PuzzleKind::Gravity => "Not quite. Check whether the shutter opened early or late.",
+            PuzzleKind::Chase => "Not quite. Check where they met against the marker.",
+            _ => "Not this time. Check where it landed.",
         });
         let def = game.def(puzzle);
         // The shots after the sea cliff are worked out with the player's own g, which passed there.
         if matches!(kind, PuzzleKind::Channel | PuzzleKind::Ridge) && companion.nudged.insert((puzzle, Nudge::YourG)) {
-            companion.say("Your g worked at the sea cliff, so I'd check the other readings first.");
+            companion.say("Your g held up at the cliff, so check the other readings.");
             return;
         }
         let misses = game.save.progress(&def.id).attempts.iter().filter(|a| !a.pass).count();
         if ask_me && misses >= 2 && companion.nudged.insert((puzzle, Nudge::AskMe)) {
-            companion.say("That's two misses. Want to talk it through? Press T. I won't give you the number, but I can help you find it.");
+            companion.say("Two misses. Press T if you want to talk it through.");
             return;
         }
         // Point back to the idea the station is about: its page, or the experiment that writes it.
@@ -1284,9 +1279,9 @@ fn react_to_result(companion: &mut Companion, game: &Game, ui: &Ui, puzzle: usiz
             && let Some(page) = game.chapter.pages_found_at(&def.id).last()
         {
             if game.page_found(&page.id) {
-                companion.say(format!("It might help to reread {} in the handbook. Press H.", page.title));
+                companion.say(format!("Try rereading {} in the handbook (H).", page.title));
             } else {
-                companion.say("The experiment at this station shows what's going on here. Give it a try.");
+                companion.say("Try this station's free experiment.");
             }
         }
     }
@@ -1301,10 +1296,10 @@ fn react_to_release(companion: &mut Companion, game: &Game, beam: &crate::beam::
         companion.beam_misses = 0;
         if crate::beam::woken(game) {
             companion.feel(Mood::Pleased, 3.0);
-            companion.say("Level again. It still answers.");
+            companion.say("Level again.");
         } else if held < physics_core::beam::CASES {
             companion.feel(Mood::Pleased, 5.0);
-            companion.say("It's holding! And the machine's setting out a new load already.");
+            companion.say("It held! Next load's up.");
         }
         return;
     }
@@ -1312,12 +1307,12 @@ fn react_to_release(companion: &mut Companion, game: &Game, beam: &crate::beam::
     companion.feel(Mood::Concerned, 3.0);
     if companion.beam_misses >= 4 && held + 1 == physics_core::beam::CASES && !companion.beam_rule {
         companion.beam_rule = true;
-        companion.say("Before you carry anything else, look back at the loads that held. What did they have in common? If you can say it as a rule, it'll tell you what to try.");
+        companion.say("Look back at the loads that held. Spot the rule and test a prediction.");
         return;
     }
     companion.say(match swing {
-        physics_core::beam::Swing::LoadDown => "The load's end went down. Have a look at what's on each arm.",
-        _ => "The far end went down this time, so that side has too much.",
+        physics_core::beam::Swing::LoadDown => "Load side went down.",
+        _ => "Far side went down.",
     });
 }
 
@@ -1346,7 +1341,7 @@ fn open_demo_reveal(companion: &mut Companion, game: &Game, puzzle: usize, new_p
             }
             Some(_) => {
                 companion.feel(Mood::Concerned, 4.0);
-                Some(("Not what you expected? Don't worry, this one surprises most people.".to_string(), false))
+                Some(("Surprised? This one catches most people.".to_string(), false))
             }
             None => None,
         }
@@ -1367,7 +1362,7 @@ fn react_to_demo(companion: &mut Companion, game: &Game, puzzle: usize) {
         }
         Some(_) => {
             companion.feel(Mood::Concerned, 4.0);
-            companion.say("Not what you expected? Don't worry, this one surprises most people.");
+            companion.say("Surprised? This one catches most people.");
         }
         None => {}
     }
@@ -1376,7 +1371,7 @@ fn react_to_demo(companion: &mut Companion, game: &Game, puzzle: usize) {
 
 /// Lumen's line the first time a handbook page is written, kept up until the handbook is opened.
 fn first_page_prompt(title: &str) -> String {
-    format!("There's a new page in your handbook, {title}. Press H to open it and have a look.")
+    format!("New page in your handbook, {title}. Press H to open it.")
 }
 
 fn first_sentence(text: &str) -> &str {
@@ -1724,7 +1719,7 @@ fn draw(
         let sense = if interactive { egui::Sense::click() } else { egui::Sense::empty() };
         let (rect, response) = ui.allocate_exact_size(vec2(reach, reach) * 2.0, sense);
         paint_eye(ui.painter(), rect.center(), colour, mood, closure, a.iris, t, interactive && response.hovered());
-        if interactive { response.on_hover_text("Lumen. Click here or press T to talk to me.") } else { response }
+        if interactive { response.on_hover_text("Talk to Lumen (T)") } else { response }
     });
     if interactive && area.inner.clicked() {
         ui_state.tutor_open = !ui_state.tutor_open;
@@ -1858,9 +1853,9 @@ fn draw(
                             }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new("Pick a prediction to run it.").small().color(crate::ui::DIM));
+                                ui.label(RichText::new("Pick a prediction.").small().color(crate::ui::DIM));
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.button(RichText::new("Skip for now").small().color(crate::ui::DIM)).clicked() {
+                                    if ui.button(RichText::new("Skip").small().color(crate::ui::DIM)).clicked() {
                                         dismiss = true;
                                     }
                                 });
@@ -2413,13 +2408,11 @@ mod tests {
         let gaze = choose_gaze(&Facts { focus_kind: Some(PuzzleKind::Channel), station_open: true, dialogue_look: first_look.clone(), ..walking_to(3) });
         assert_eq!(gaze, first_look, "station dialogue points at what it names");
 
-        // Advance to the final presentation beat: still has_more because the experiment follows.
-        assert!(companion.advance_line());
-        assert!(companion.dialogue.as_ref().unwrap().has_more());
-        assert!(companion.hiding_console_panel());
-
-        // Advancing from the final beat enters the "Try it first" experiment prompt.
-        assert!(companion.advance_line());
+        // Advancing through the presentation beats enters the "Try it first" experiment prompt.
+        for _ in 0..channel.dialogue.present.len() {
+            assert!(companion.dialogue.as_ref().unwrap().has_more());
+            assert!(companion.advance_line());
+        }
         assert!(matches!(&companion.dialogue.as_ref().unwrap().stage, DialogueStage::Experiment { puzzle: 3, .. }));
         assert!(!companion.dialogue.as_ref().unwrap().has_more());
         assert!(companion.hiding_console_panel());
@@ -2506,9 +2499,10 @@ mod tests {
 
         // First open at Station 0 leads from the presentation beats into the action-gated guide.
         companion.open_dialogue(Console::Station(0), &rail.dialogue, true, true, Some(NextBeat::MeasureGuide));
-        assert!(companion.advance_line());
-        assert!(companion.dialogue.as_ref().unwrap().has_more());
-        assert!(companion.advance_line());
+        for _ in 0..rail.dialogue.present.len() {
+            assert!(companion.dialogue.as_ref().unwrap().has_more());
+            assert!(companion.advance_line());
+        }
         assert!(matches!(&companion.dialogue.as_ref().unwrap().stage, DialogueStage::Guide(GuideStep::PressR)));
         assert!(!companion.dialogue.as_ref().unwrap().has_more(), "Enter / Next cannot skip an action-gated guide step");
         assert!(companion.hiding_console_panel());

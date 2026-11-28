@@ -109,19 +109,85 @@ enum Running {
         shown: usize,
         guess: Option<usize>,
         run: Run,
+        approach: Option<Approach>,
     },
     /// Timing the crawler solo past both timing posts with the station's stopwatch.
     TimeCrawler {
         t: f32,
         run: Run,
+        approach: Option<Approach>,
     },
-    /// The haul cart sent after the crawler, until it reaches it or the crawler reaches the buffer.
+    /// The haul cart sent after the crawler, until it reaches it or the crawler rounds the east bend.
     Chase {
         puzzle: usize,
         t: f32,
         run: Run,
+        coupled: bool,
         verdict: Verdict,
+        approach: Option<Approach>,
     },
+}
+
+/// How close (in seconds at normal speed) the crawler may be to its trigger mark to walk there live
+/// at 1x speed instead of fast-forwarding around the circuit.
+const LIVE_APPROACH_SECONDS: f32 = 2.6;
+/// Duration of the smooth fast-forward burst around the return loop (seconds).
+const FAST_FORWARD_TIME: f32 = 1.6;
+/// Final metres before the trigger mark walked at true 1x speed after a fast-forward.
+const SETTLE_METRES: f32 = 1.2;
+
+/// Smoothly walking the crawler from its live position around the circuit to a trigger mark without
+/// teleporting: live 1x when already approaching, or a C1 raised-cosine fast-forward burst that
+/// settles back to exact 1x before crossing the mark.
+#[derive(Clone, Copy, Debug)]
+struct Approach {
+    start_u: f32,
+    distance: f32,
+    boost_dist: f32,
+    boost_time: f32,
+    total_time: f32,
+    base_speed: f32,
+    elapsed: f32,
+}
+
+impl Approach {
+    fn new(from_u: f32, target_u: f32, perimeter: f32, base_speed: f32) -> Self {
+        let distance = (target_u - from_u).rem_euclid(perimeter);
+        if distance < 1e-3 {
+            return Approach { start_u: from_u, distance: 0.0, boost_dist: 0.0, boost_time: 0.0, total_time: 0.0, base_speed, elapsed: 0.0 };
+        }
+        if distance <= LIVE_APPROACH_SECONDS * base_speed {
+            return Approach { start_u: from_u, distance, boost_dist: 0.0, boost_time: 0.0, total_time: distance / base_speed, base_speed, elapsed: 0.0 };
+        }
+        let settle_dist = SETTLE_METRES.min(distance);
+        let boost_dist = distance - settle_dist;
+        let boost_time = (boost_dist / base_speed).min(FAST_FORWARD_TIME);
+        let total_time = boost_time + settle_dist / base_speed;
+        Approach { start_u: from_u, distance, boost_dist, boost_time, total_time, base_speed, elapsed: 0.0 }
+    }
+
+    /// Advance by `dt`, returning the crawler's new arc length `u` and, if the approach finished
+    /// during this step, the remaining time to carry into the active run.
+    fn advance(&mut self, dt: f32, perimeter: f32) -> (f32, Option<f32>) {
+        self.elapsed += dt;
+        if self.elapsed >= self.total_time {
+            let leftover = (self.elapsed - self.total_time).max(0.0);
+            return ((self.start_u + self.distance).rem_euclid(perimeter), Some(leftover));
+        }
+        let s = if self.boost_time > 0.0 && self.elapsed < self.boost_time {
+            let tau = self.elapsed;
+            let t_b = self.boost_time;
+            let a = 2.0 * (self.boost_dist - self.base_speed * t_b) / t_b;
+            self.base_speed * tau + a * (tau * 0.5 - t_b * (std::f32::consts::TAU * tau / t_b).sin() / (2.0 * std::f32::consts::TAU))
+        } else {
+            self.boost_dist + self.base_speed * (self.elapsed - self.boost_time)
+        };
+        ((self.start_u + s).rem_euclid(perimeter), None)
+    }
+
+    fn is_fast_forwarding(&self) -> bool {
+        self.boost_time > 0.0 && self.elapsed < self.boost_time && self.boost_dist > self.base_speed * self.boost_time + 0.1
+    }
 }
 
 /// The haul cart and the crawler on the move: both from their marks, each at its steady speed, for
@@ -177,6 +243,11 @@ pub struct Sim {
     pub last_drop_new: bool,
     /// Tracks whether the rail cart and tiller have already transitioned to their post-solve places.
     relayed: Relayed,
+    /// Live arc length (metres) of the crawler's centre along `Sites::crawler_circuit`.
+    crawler_u: f32,
+    /// Whether the crawler is momentarily held stationary (coupled to the cart after a test, or
+    /// parked under the transfer crane while it lifts the sight).
+    crawler_paused: bool,
 }
 
 impl Sim {
@@ -217,6 +288,16 @@ impl Sim {
     /// Whether a built-in measuring run (crawler stopwatch or quarry stone drop) is under way.
     pub fn measuring(&self) -> bool {
         matches!(&self.running, Some(Running::QuarryDrop { .. } | Running::TimeCrawler { .. }))
+    }
+
+    /// Short status line shown while waiting for the continuously walking crawler to reach its
+    /// trigger mark (either fast-forwarding around the loop or walking live into place).
+    pub fn approach_cue(&self) -> Option<&'static str> {
+        let approach = match &self.running {
+            Some(Running::Pace { approach, .. } | Running::TimeCrawler { approach, .. } | Running::Chase { approach, .. }) => approach.as_ref()?,
+            _ => return None,
+        };
+        Some(if approach.is_fast_forwarding() { "Fast-forwarding to next pass..." } else { "Waiting for crawler to reach its mark..." })
     }
 
     fn archive_current_test_trails(&mut self) {
@@ -417,6 +498,17 @@ fn crawler_centre(sites: &Sites, s: f32) -> Vec3 {
     sites.haul_at((s + CRAWLER_SIZE.x / 2.0) as f64) + Vec3::Y * CRAWLER_SIZE.y / 2.0
 }
 
+/// Transform of the crawler at arc length `u` around its closed stadium circuit.
+fn crawler_pose(sites: &Sites, u: f32) -> Transform {
+    let (ground, yaw) = sites.crawler_circuit.sample(u);
+    Transform::from_translation(ground + Vec3::Y * CRAWLER_SIZE.y / 2.0).with_rotation(Quat::from_rotation_y(yaw))
+}
+
+/// Circuit arc length `u` corresponding to the crawler's rear coupler at `s` along the straight.
+fn crawler_u_for_rear(sites: &Sites, s: f32) -> f32 {
+    sites.crawler_circuit.u_for_straight(s + CRAWLER_SIZE.x / 2.0)
+}
+
 fn prop_size(prop: Prop) -> Vec3 {
     match prop {
         Prop::CliffMass => STONE_SIZE,
@@ -437,7 +529,18 @@ impl Plugin for SimPlugin {
         app.init_resource::<Sim>().init_resource::<TerrainReshaped>().add_systems(BuildWorld, setup).add_systems(
             Update,
             (
-                (handle_requests, advance, pose_shutters, settle, recharge, props::spin_wheels, props::step_legs, splash_the_avatar, spread_splashes)
+                (
+                    handle_requests,
+                    advance,
+                    walk_crawler,
+                    pose_shutters,
+                    settle,
+                    recharge,
+                    props::spin_wheels,
+                    props::step_legs,
+                    splash_the_avatar,
+                    spread_splashes,
+                )
                     .chain()
                     .run_if(in_state(Mode::Playing))
                     .run_if(not_paused),
@@ -514,6 +617,7 @@ fn launch_pose(prop: Prop, sites: &Sites) -> Vec3 {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -522,7 +626,10 @@ pub(crate) fn setup(
     sites: Res<Sites>,
     game: Res<Game>,
     trim: Res<crate::waking::MachineTrim>,
+    mut sim: ResMut<Sim>,
 ) {
+    sim.crawler_u = crawler_u_for_rear(&sites, sites.crawler_start);
+    sim.crawler_paused = false;
     let solid = |materials: &mut Assets<StandardMaterial>, c: [f32; 3]| {
         materials.add(StandardMaterial { base_color: Color::srgb(c[0], c[1], c[2]), perceptual_roughness: 0.6, ..default() })
     };
@@ -841,7 +948,7 @@ fn handle_requests(
         }
     }
     for (prop, mut transform, mut visibility) in &mut props {
-        if *prop != Prop::Cargo {
+        if *prop != Prop::Cargo && *prop != Prop::Crawler {
             *transform = rest_transform(*prop, &sites, &game);
             *visibility = if shown(*prop, &game) { Visibility::Visible } else { Visibility::Hidden };
         }
@@ -872,11 +979,22 @@ fn handle_requests(
                     commands.entity(mark).despawn();
                 }
                 sim.strobe.clear();
+                sim.crawler_paused = false;
                 let run = Run { cart_speed: cart_speed as f32, crawler_speed: crawler_speed as f32, head_start: head_start as f32, end: duration as f32 };
                 let (_, crawler_end) = run.at(run.end);
                 frame_track(&mut orbit, &sites, crawler_end + CRAWLER_SIZE.x);
                 sim.start_demo_trails(PAIR_COLOURS.iter().map(|c| (Vec::new(), *c)).collect());
-                Running::Pace { puzzle, t: 0.0, flashes: playback.flash_times(), shown: 0, guess, run }
+                let target_u = crawler_u_for_rear(&sites, run.head_start);
+                let approach = Approach::new(sim.crawler_u, target_u, sites.crawler_circuit.perimeter(), run.crawler_speed);
+                Running::Pace {
+                    puzzle,
+                    t: 0.0,
+                    flashes: playback.flash_times(),
+                    shown: 0,
+                    guess,
+                    run,
+                    approach: (approach.distance > 1e-3).then_some(approach),
+                }
             }
             DemoPlayback::DropAndFire { dropped, fired } => {
                 let site = sites.channel_launch;
@@ -899,16 +1017,29 @@ fn handle_requests(
                     commands.entity(mark).despawn();
                 }
                 sim.strobe.clear();
+                sim.crawler_paused = false;
                 let l = &game.layout;
-                let (_, post_b) = l.posts();
+                let (post_a, post_b) = l.posts();
                 let head_start = l.head_start as f32;
                 let crawler_speed = l.crawler_speed as f32;
-                let end = (post_b as f32 + physics_core::demo::PACE_OVERRUN as f32 - head_start) / crawler_speed;
-                let run = Run { cart_speed: 0.0, crawler_speed, head_start, end };
+                let perimeter = sites.crawler_circuit.perimeter();
+                let u_post_a = crawler_u_for_rear(&sites, post_a as f32);
+                let dist_to_a = (u_post_a - sim.crawler_u).rem_euclid(perimeter);
+                // If the crawler is already on the straight between its mark and Post A, time it
+                // live right away without looping around the circuit first.
+                let (run_start, approach) = if dist_to_a <= (post_a - l.head_start) as f32 {
+                    (post_a as f32 - dist_to_a, None)
+                } else {
+                    let target_u = crawler_u_for_rear(&sites, head_start);
+                    let a = Approach::new(sim.crawler_u, target_u, perimeter, crawler_speed);
+                    (head_start, (a.distance > 1e-3).then_some(a))
+                };
+                let end = (post_b as f32 + physics_core::demo::PACE_OVERRUN as f32 - run_start) / crawler_speed;
+                let run = Run { cart_speed: 0.0, crawler_speed, head_start: run_start, end };
                 let (_, crawler_end) = run.at(run.end);
                 frame_track(&mut orbit, &sites, crawler_end + CRAWLER_SIZE.x);
                 sim.start_measure_trails(puzzle, vec![(Vec::new(), PAIR_COLOURS[1])]);
-                Running::TimeCrawler { t: 0.0, run }
+                Running::TimeCrawler { t: 0.0, run, approach }
             }
             _ => unreachable!("only Chase accepts Request::Measure"),
         },
@@ -976,10 +1107,14 @@ fn handle_requests(
                     for mark in &marks {
                         commands.entity(mark).despawn();
                     }
+                    sim.crawler_paused = false;
                     let run = Run { cart_speed: cart_speed as f32, crawler_speed: crawler_speed as f32, head_start: head_start as f32, end: t as f32 };
                     let (_, crawler_end) = run.at(run.end);
                     frame_track(&mut orbit, &sites, crawler_end.max(game.layout.transfer_at as f32) + CRAWLER_SIZE.x);
-                    Running::Chase { puzzle, t: 0.0, run, verdict }
+                    let coupled = verdict.outcome.headline != "Never caught it";
+                    let target_u = crawler_u_for_rear(&sites, run.head_start);
+                    let approach = Approach::new(sim.crawler_u, target_u, sites.crawler_circuit.perimeter(), run.crawler_speed);
+                    Running::Chase { puzzle, t: 0.0, run, coupled, verdict, approach: (approach.distance > 1e-3).then_some(approach) }
                 }
                 Playback::Slide { distance } => {
                     let reach = distance.max(game.layout.rail_target as f64) as f32;
@@ -1005,12 +1140,58 @@ fn place_haul(sites: &Sites, run: &Run, t: f32, props: &mut Query<(&Prop, &mut T
     let (cart, crawler) = (haul_cart_centre(sites, cart), crawler_centre(sites, crawler));
     for (prop, mut transform, _, _) in props.iter_mut() {
         match prop {
-            Prop::HaulCart => transform.translation = cart,
-            Prop::Crawler => transform.translation = crawler,
+            Prop::HaulCart => *transform = Transform::from_translation(cart),
+            Prop::Crawler => *transform = Transform::from_translation(crawler),
             _ => {}
         }
     }
     (cart + crawler) / 2.0
+}
+
+/// Place only the crawler along its closed circuit at arc length `u` (used during approach and
+/// ambient walking). Returns its centre.
+fn place_crawler_on_circuit(sites: &Sites, u: f32, props: &mut Query<(&Prop, &mut Transform, &mut Visibility, &MeshMaterial3d<StandardMaterial>)>) -> Vec3 {
+    let pose = crawler_pose(sites, u);
+    for (prop, mut transform, _, _) in props.iter_mut() {
+        if *prop == Prop::Crawler {
+            *transform = pose;
+        }
+    }
+    pose.translation
+}
+
+/// Keep the survey crawler walking its stadium circuit continuously whenever no haul-track run is
+/// driving it. It pauses briefly when coupled to the haul cart after a test, and stays under the
+/// transfer crane until the crane lifts the sight off its back; otherwise it walks indefinitely.
+fn walk_crawler(
+    time: Res<Time>,
+    game: Res<Game>,
+    sites: Res<Sites>,
+    waking: Res<crate::waking::Waking>,
+    mut sim: ResMut<Sim>,
+    mut props: Query<(&Prop, &mut Transform)>,
+) {
+    if matches!(sim.running, Some(Running::Pace { .. } | Running::TimeCrawler { .. } | Running::Chase { .. })) {
+        return;
+    }
+    let waiting_for_crane = game.kind_solved(PuzzleKind::Chase) && !waking.sight_is_off();
+    if sim.crawler_paused {
+        if !sim.watching() && !waiting_for_crane {
+            sim.crawler_paused = false;
+        } else {
+            return;
+        }
+    }
+    let dt = time.delta_secs();
+    let speed = game.layout.crawler_speed as f32;
+    let perimeter = sites.crawler_circuit.perimeter();
+    sim.crawler_u = (sim.crawler_u + speed * dt).rem_euclid(perimeter);
+    let pose = crawler_pose(&sites, sim.crawler_u);
+    for (prop, mut transform) in &mut props {
+        if *prop == Prop::Crawler {
+            *transform = pose;
+        }
+    }
 }
 
 /// A commit at a station, up to the verdict: refused for free (the reason goes to `ui.refusal`), or
@@ -1248,8 +1429,24 @@ fn advance(
                 return;
             }
         }
-        Running::Pace { puzzle, t, flashes, shown, guess, run } => {
-            *t += dt;
+        Running::Pace { puzzle, t, flashes, shown, guess, run, approach } => {
+            let mut active_dt = dt;
+            if let Some(a) = approach.as_mut() {
+                let (u, leftover) = a.advance(dt, sites.crawler_circuit.perimeter());
+                sim.crawler_u = u;
+                sim.action = Some(place_crawler_on_circuit(&sites, u, &mut props));
+                match leftover {
+                    Some(rem) => {
+                        *approach = None;
+                        active_dt = rem;
+                    }
+                    None => {
+                        sim.running = Some(running);
+                        return;
+                    }
+                }
+            }
+            *t += active_dt;
             // Each flash leaves an afterimage of both, side by side in time along the track.
             while *shown < flashes.len() && *t >= flashes[*shown] as f32 {
                 let (cart, crawler) = run.at(flashes[*shown] as f32);
@@ -1263,6 +1460,7 @@ fn advance(
                 *shown += 1;
             }
             let (cart, crawler) = run.at(*t);
+            sim.crawler_u = crawler_u_for_rear(&sites, crawler);
             for (k, s) in [cart, crawler].into_iter().enumerate() {
                 if let Some((trail, _)) = sim.trails.get_mut(k) {
                     trail.push(sites.haul_at(s as f64) + Vec3::Y * 0.05);
@@ -1272,42 +1470,80 @@ fn advance(
             if *t >= run.end {
                 let (puzzle, guess) = (*puzzle, *guess);
                 finish_demo(&mut game, &mut ui, puzzle, guess);
+                sim.crawler_paused = false;
                 sim.running = None;
                 sim.watch_left = 2.5;
                 return;
             }
         }
-        Running::TimeCrawler { t, run, .. } => {
-            *t += dt;
+        Running::TimeCrawler { t, run, approach } => {
+            let mut active_dt = dt;
+            if let Some(a) = approach.as_mut() {
+                let (u, leftover) = a.advance(dt, sites.crawler_circuit.perimeter());
+                sim.crawler_u = u;
+                sim.action = Some(place_crawler_on_circuit(&sites, u, &mut props));
+                match leftover {
+                    Some(rem) => {
+                        *approach = None;
+                        active_dt = rem;
+                    }
+                    None => {
+                        sim.running = Some(running);
+                        return;
+                    }
+                }
+            }
+            *t += active_dt;
             let (_, crawler) = run.at(*t);
+            sim.crawler_u = crawler_u_for_rear(&sites, crawler);
             if let Some((trail, _)) = sim.trails.first_mut() {
                 trail.push(sites.haul_at(crawler as f64) + Vec3::Y * 0.05);
             }
             let pos = crawler_centre(&sites, crawler);
             for (prop, mut transform, _, _) in props.iter_mut() {
                 if *prop == Prop::Crawler {
-                    transform.translation = pos;
+                    *transform = Transform::from_translation(pos);
                 }
             }
             sim.action = Some(pos);
             if *t >= run.end {
                 note_crawler(&mut game);
                 game.persist();
+                sim.crawler_paused = false;
                 sim.running = None;
                 sim.watch_left = 2.0;
                 return;
             }
         }
-        Running::Chase { puzzle, t, run, verdict } => {
-            // Both run at their steady speeds from the moment they start: no easing. They stay where
-            // the run ended, so a miss can be looked at, until the next run.
-            *t += dt;
-            let (cart, _) = run.at(*t);
+        Running::Chase { puzzle, t, run, coupled, verdict, approach } => {
+            let mut active_dt = dt;
+            if let Some(a) = approach.as_mut() {
+                let (u, leftover) = a.advance(dt, sites.crawler_circuit.perimeter());
+                sim.crawler_u = u;
+                sim.action = Some(place_crawler_on_circuit(&sites, u, &mut props));
+                match leftover {
+                    Some(rem) => {
+                        *approach = None;
+                        active_dt = rem;
+                    }
+                    None => {
+                        sim.running = Some(running);
+                        return;
+                    }
+                }
+            }
+            // Both run at their steady speeds from the moment the crawler crosses its mark: no
+            // easing. When coupled, both hold briefly so the meeting point can be seen; when the
+            // cart never catches it, the crawler keeps walking right round the east bend.
+            *t += active_dt;
+            let (cart, crawler) = run.at(*t);
+            sim.crawler_u = crawler_u_for_rear(&sites, crawler);
             if let Some((trail, _)) = sim.trails.first_mut() {
                 trail.push(sites.haul_at(cart as f64) + Vec3::Y * 0.05);
             }
             sim.action = Some(place_haul(&sites, run, *t, &mut props));
             if *t >= run.end {
+                sim.crawler_paused = *coupled;
                 finished = Some((*puzzle, verdict.clone()));
             }
         }
@@ -1998,5 +2234,89 @@ mod tests {
         let l_dense = total_len(&dashed_segments(&dense, 0.45, 0.30));
         assert!((l_coarse - l_dense).abs() < 1e-3, "coarse={l_coarse}, dense={l_dense}");
         assert!((l_coarse - 1.8).abs() < 1e-3, "4 dashes of 0.45 m across 3.0 m = 1.8 m, got {l_coarse}");
+    }
+
+    #[test]
+    fn crawler_circuit_is_smooth_and_matches_the_straight_haul_track() {
+        let layout = Ch1Layout::generate(7);
+        let (_, sites) = crate::island::build(&layout);
+        let c = &sites.crawler_circuit;
+        let p = c.perimeter();
+        // Continuous and unit-speed everywhere around the closed loop, with yaw matching tangent.
+        let n = 400;
+        let du = p / n as f32;
+        for i in 0..n {
+            let u = i as f32 * du;
+            let (a, yaw) = c.sample(u);
+            let (b, _) = c.sample(u + du);
+            let step_vec = b - a;
+            let speed = step_vec.length() / du;
+            assert!((speed - 1.0).abs() < 0.02, "non-unit speed {speed} at u={u}");
+            let heading = Quat::from_rotation_y(yaw) * Vec3::X;
+            assert!(heading.dot(step_vec.normalize()) > 0.99, "heading mismatch at u={u}");
+            assert!(c.distance_to_centreline(a.xz()) < 1e-4, "sample off centreline at u={u}");
+        }
+        // On the entire chase straight, the circuit matches `crawler_centre` with identity rotation.
+        for s in layout.head_start..=Ch1Layout::HAUL_LENGTH {
+            let u = crawler_u_for_rear(&sites, s as f32);
+            let pose = crawler_pose(&sites, u);
+            assert!(pose.translation.distance(crawler_centre(&sites, s as f32)) < 1e-4, "straight mismatch at s={s}");
+            assert!(pose.rotation.angle_between(Quat::IDENTITY) < 1e-4, "rotation mismatch at s={s}");
+        }
+    }
+
+    #[test]
+    fn crawler_approach_walks_live_when_close_and_fast_forwards_smoothly_when_far() {
+        let p = 89.7_f32;
+        let target = 5.0_f32;
+        let speed = 1.5_f32;
+
+        // Close: pure 1x live walk, never fast-forwards.
+        let mut close = Approach::new(target - 2.0, target, p, speed);
+        assert!(!close.is_fast_forwarding());
+        let dt = 0.02;
+        let mut last = target - 2.0;
+        let mut steps = 0;
+        loop {
+            steps += 1;
+            let (u, done) = close.advance(dt, p);
+            let step_d = (u - last).rem_euclid(p);
+            if done.is_none() {
+                assert!(!close.is_fast_forwarding());
+                assert!((step_d / dt - speed).abs() < 1e-3, "live approach drifted from 1x");
+            } else {
+                assert!((u - target).abs() < 1e-4);
+                break;
+            }
+            last = u;
+            assert!(steps < 500);
+        }
+
+        // Far (just past the mark, almost a full lap away): fast-forwards smoothly, never goes
+        // backwards, finishes promptly, and settles to exact 1x before crossing the mark.
+        let mut far = Approach::new(target + 1.0, target, p, speed);
+        let mut saw_ff = false;
+        let mut saw_settle = false;
+        let mut last = target + 1.0;
+        let mut total_t = 0.0;
+        loop {
+            total_t += dt;
+            let (u, done) = far.advance(dt, p);
+            let step_d = (u - last).rem_euclid(p);
+            assert!((-1e-4..3.0).contains(&step_d), "step {step_d} out of range at t={total_t}");
+            if done.is_some() {
+                assert!((u - target).abs() < 1e-4, "ended at {u}, expected {target}");
+                break;
+            }
+            if far.is_fast_forwarding() {
+                saw_ff = true;
+            } else if saw_ff && far.elapsed > far.boost_time + dt {
+                saw_settle = true;
+                assert!((step_d / dt - speed).abs() < 1e-3, "settle segment not 1x: {}", step_d / dt);
+            }
+            last = u;
+            assert!(total_t < 4.0, "fast-forward took too long ({total_t} s)");
+        }
+        assert!(saw_ff && saw_settle, "expected both fast-forward and 1x settle phases");
     }
 }

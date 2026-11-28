@@ -783,7 +783,7 @@ impl Instance {
                     (
                         "Never caught it".to_string(),
                         format!(
-                            "The crawler reached the buffer at the end of the track after {} s, still {} m ahead of the cart.",
+                            "The crawler reached the bend at the end of the straight after {} s, still {} m ahead of the cart.",
                             sig(run.t, 3),
                             sig(run.crawler - run.cart, 3)
                         ),
@@ -797,7 +797,7 @@ impl Instance {
                     }]
                 } else {
                     vec![Comparison {
-                        label: "Gap left when the crawler stopped".into(),
+                        label: "Gap left at the end of the straight".into(),
                         expected: Quantity::metres(0.0),
                         observed: Quantity::metres(run.crawler - run.cart),
                     }]

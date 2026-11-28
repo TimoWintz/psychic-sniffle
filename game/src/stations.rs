@@ -596,7 +596,17 @@ mod tests {
                             ("Timing post A", pin(&sites, "Timing post A")),
                             ("Timing post B", pin(&sites, "Timing post B")),
                         ];
-                        check_view(&world, &sites, &[], &pins, &mut note);
+                        // Also check that the crawler never occludes any pin at sample spots all
+                        // around its stadium circuit (bends and backstretch).
+                        let p = sites.crawler_circuit.perimeter();
+                        let extra: Vec<_> = (0..8)
+                            .map(|k| {
+                                let (ground, _) = sites.crawler_circuit.sample(p * k as f32 / 8.0);
+                                let (lo, hi) = aabb(ground + Vec3::Y * 0.65, Vec3::new(1.4, 1.3, 1.4));
+                                (format!("crawler_circuit_{k}"), lo, hi)
+                            })
+                            .collect();
+                        check_view(&world, &sites, &extra, &pins, &mut note);
                     }
                     PuzzleKind::Gravity => {
                         let pins = [

@@ -364,13 +364,13 @@ Chapter(
             task: "Send the haul cart to reach the crawler on the transfer marker.",
             dialogue: Dialogue(
                 present: [
-                    Spoken(text: "When you commit, both start moving. Set the cart's speed so it couples with the crawler on the orange marker.", look: Some("Transfer marker: centre")),
+                    Spoken(text: "The crawler keeps looping at its steady pace. Set the cart's speed so it couples with it on the orange marker.", look: Some("Transfer marker: centre")),
                 ],
                 topics: [
                     Topic(
                         ask: "How do they move?",
                         lines: [
-                            Spoken(text: "Both start together at steady speeds. When their couplers meet on the marker, the crane lifts the piece off.", look: Some("Transfer marker: centre")),
+                            Spoken(text: "When you commit, the cart launches as the crawler crosses its concrete mark. Couple them on the marker and the crane lifts the piece off.", look: Some("Transfer marker: centre")),
                         ],
                     ),
                     Topic(

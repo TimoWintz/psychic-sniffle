@@ -208,6 +208,9 @@ pub fn draw(
     // While a wake plays behind letterbox bars, or while a station run (experiment, measurement,
     // committed test, or beam release) plays out, hide the HUD panels for a clear view.
     if hud_hidden(&waking, sim, &beam) {
+        if let Some(cue) = sim.approach_cue() {
+            approach_badge(&ctx, cue);
+        }
         return Ok(());
     }
 
@@ -241,6 +244,20 @@ pub fn draw(
         ui_state.unread_pages.clear();
     }
     Ok(())
+}
+
+/// Small bottom pill shown while the continuously walking crawler approaches its trigger mark.
+fn approach_badge(ctx: &egui::Context, text: &str) {
+    egui::Area::new(egui::Id::new("crawler-approach")).anchor(egui::Align2::CENTER_BOTTOM, egui::vec2(0.0, -24.0)).interactable(false).show(ctx, |ui| {
+        egui::Frame::NONE
+            .fill(Color32::from_rgba_unmultiplied(16, 20, 28, 200))
+            .stroke(egui::Stroke::new(1.0, Color32::from_rgb(70, 86, 108)))
+            .corner_radius(6.0)
+            .inner_margin(egui::Margin::symmetric(14, 7))
+            .show(ui, |ui| {
+                ui.label(RichText::new(text).color(Color32::from_rgb(225, 232, 240)));
+            });
+    });
 }
 
 /// Centered pause overlay with Resume, Main menu, and Quit game actions.

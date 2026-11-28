@@ -91,8 +91,10 @@ pub struct Sites {
     /// past the stone gate: once its block is at the marker, the same cart waits here.
     pub haul_start: Vec3,
     pub haul_direction: Vec3,
-    /// Where the crawler's rear coupler starts, in metres along the track (its head start).
+    /// Where the crawler's rear coupler triggers the haul cart, in metres along the track (its head start).
     pub crawler_start: f32,
+    /// The closed stadium circuit the crawler walks continuously around the haul track.
+    pub crawler_circuit: CrawlerCircuit,
     /// Puzzle 2 (sea-cliff quarry): underside of a stone dropped from the 1 m low step, and the
     /// bench directly below it.
     pub low_drop: Vec3,
@@ -333,6 +335,68 @@ impl Inlay {
     }
 }
 
+/// The closed stadium circuit the survey crawler walks around indefinitely: east along the haul
+/// track's straight, round a semicircular bend north at the far end, west along the return track
+/// behind the timing posts and crane, and round a west bend back onto the straight ahead of the
+/// haul cart.
+#[derive(Clone, Copy, Debug)]
+pub struct CrawlerCircuit {
+    /// World point (at ground level) where the straight front stretch begins (west tangent point).
+    pub front_start: Vec3,
+    /// Distance along the haul track from `haul_start` to `front_start` (metres).
+    pub west_offset: f32,
+    /// Length of each straight stretch (metres).
+    pub straight: f32,
+    /// Radius of each semicircular end bend (metres); the return track runs `2 * radius` north.
+    pub radius: f32,
+}
+
+impl CrawlerCircuit {
+    /// Total arc length of one full lap around the circuit (metres).
+    pub fn perimeter(&self) -> f32 {
+        2.0 * self.straight + std::f32::consts::TAU * self.radius
+    }
+
+    /// Circuit arc length `u` corresponding to a point `centre_s` metres along the front straight
+    /// (measured from `haul_start`). Valid for `centre_s` in `[west_offset, west_offset + straight]`.
+    pub fn u_for_straight(&self, centre_s: f32) -> f32 {
+        (centre_s - self.west_offset).rem_euclid(self.perimeter())
+    }
+
+    /// Ground-level world position and heading yaw (radians about +Y, 0 facing +X) at arc length `u`.
+    pub fn sample(&self, u: f32) -> (Vec3, f32) {
+        let u = u.rem_euclid(self.perimeter());
+        let arc = std::f32::consts::PI * self.radius;
+        let r = self.radius;
+        let x0 = self.front_start.x;
+        let x1 = x0 + self.straight;
+        let z_front = self.front_start.z;
+        let z_mid = z_front - r;
+        let y = self.front_start.y;
+        if u < self.straight {
+            (Vec3::new(x0 + u, y, z_front), 0.0)
+        } else if u < self.straight + arc {
+            let theta = (u - self.straight) / r;
+            (Vec3::new(x1 + r * theta.sin(), y, z_mid + r * theta.cos()), theta)
+        } else if u < 2.0 * self.straight + arc {
+            let d = u - (self.straight + arc);
+            (Vec3::new(x1 - d, y, z_front - 2.0 * r), std::f32::consts::PI)
+        } else {
+            let theta = (u - (2.0 * self.straight + arc)) / r;
+            (Vec3::new(x0 - r * theta.sin(), y, z_mid - r * theta.cos()), std::f32::consts::PI + theta)
+        }
+    }
+
+    /// Shortest horizontal distance from a 2D point `(x, z)` to the stadium centreline.
+    pub fn distance_to_centreline(&self, p: Vec2) -> f32 {
+        let x0 = self.front_start.x;
+        let x1 = x0 + self.straight;
+        let z_mid = self.front_start.z - self.radius;
+        let cx = p.x.clamp(x0, x1);
+        (p.distance(Vec2::new(cx, z_mid)) - self.radius).abs()
+    }
+}
+
 impl Sites {
     /// A point on the haul track's centre line, `s` metres along it from the haul cart's start.
     pub fn haul_at(&self, s: f64) -> Vec3 {
@@ -521,14 +585,14 @@ impl Plan {
     fn new(layout: &Ch1Layout, route: &Route) -> Self {
         let (channel, ridge) = (&route.channel, &route.ridge);
         let line = route.line_z;
-        let line_end = route.haul_x + Ch1Layout::HAUL_LENGTH as i32 + 4;
+        let line_end = route.haul_x + Ch1Layout::HAUL_LENGTH as i32 + 6;
         let pad = layout.pad_centre.floor() as i32;
         let width = layout.channel_width as i32;
         let zones = vec![
             // Landing site: wreck, spawn, the rail's start and its station.
             Rect::new(route.rail_x - 22, line - 14, route.rail_x + 4, line + 3),
-            // The railway, from the wreck to the buffer past the crane.
-            Rect::new(route.rail_x - 3, line - 6, line_end, line + 4),
+            // The railway and the crawler's stadium loop behind the haul track.
+            Rect::new(route.rail_x - 3, line - 7, line_end, line + 4),
             // Sea-cliff quarry: console, stone pile, low step, cliff rim and outcrop spur.
             Rect::new(route.quarry.x - 10, channel.origin.y + 8, route.quarry.x + 12, route.quarry.y + 6),
             // Ramp foot, outcrop, and the ledge launcher's line out past the channel to the end of its
@@ -686,18 +750,34 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
     let station0 = IVec3::new(rail_x - 1, GROUND, row - 3);
     stakes.extend(corners(Rect::new(marker_x, row - 1, marker_x, row + 1), ground));
 
-    // --- Puzzle 1: the haul track ---------------------------------------------------------------
-    // The line past the stone gate, east to a buffer. The haul cart's front coupler and the crawler's
-    // rear coupler start on concrete marks; the transfer marker crosses the track. The two timing
-    // posts stand on the far (north) side from the test's camera, with the transfer crane's mast. The
-    // survey pins sit on the near side of the track, where the cart and the crawler do not hide them.
+    // --- Puzzle 1: the haul track and crawler circuit -------------------------------------------
+    // The line past the stone gate, east along the haul straight, then curving north into a closed
+    // stadium circuit behind the timing posts and crane so the crawler walks indefinitely. The haul
+    // cart's front coupler and the crawler's trigger mark sit on concrete marks; the transfer marker
+    // crosses the straight. The two timing posts and the transfer crane's mast stand inside the loop
+    // on the far (north) side from the test's camera. The survey pins sit on the near side of the
+    // track, where the cart and the crawler do not hide them.
     // Block whose centre is `s` metres along the track (the track runs towards +x).
     let haul_block = |s: u32| hx + s as i32;
-    // The crawler stops with its rear coupler at the track's length; its body reaches a metre and a
-    // half further, to the buffer.
-    world.set(IVec3::new(hx + haul_len + 2, GROUND, row), Material::Limestone);
+    let haul_start = Vec3::new(hx as f32 + 0.5, ground, row as f32 + 0.5);
+    let haul_direction = Vec3::X;
+    let crawler_circuit = CrawlerCircuit { front_start: haul_start + Vec3::X * 4.0, west_offset: 4.0, straight: haul_len as f32 + 1.0 - 4.0, radius: 2.5 };
+    // Carve the stadium circuit's groove and limestone verge flush into the ground behind the haul
+    // straight (the front straight is already laid above).
+    for z in (row - 6)..=(row + 1) {
+        for x in (hx + 1)..=(hx + haul_len + 5) {
+            let d = crawler_circuit.distance_to_centreline(Vec2::new(x as f32 + 0.5, z as f32 + 0.5));
+            let cell = IVec3::new(x, GROUND - 1, z);
+            if d <= 0.55 {
+                world.set(cell, Material::Groove);
+            } else if d <= 1.55 && world.get(cell) != Material::Groove {
+                world.set(cell, Material::Limestone);
+            }
+        }
+    }
     world.set(IVec3::new(hx, GROUND - 1, row + 1), Material::Concrete);
     world.set(IVec3::new(haul_block(layout.head_start), GROUND - 1, row + 1), Material::Concrete);
+    world.set(IVec3::new(haul_block(layout.head_start), GROUND - 1, row - 1), Material::Concrete);
     let transfer_x = haul_block(layout.transfer_at);
     world.fill(IVec3::new(transfer_x, GROUND - 1, row - 1), IVec3::new(transfer_x, GROUND - 1, row + 1), Material::Marker);
     stakes.extend(corners(Rect::new(transfer_x, row - 1, transfer_x, row + 1), ground));
@@ -715,8 +795,6 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
         world.fill(IVec3::new(haul_block(post), GROUND, row - 1), IVec3::new(haul_block(post), GROUND + 1, row - 1), Material::Steel);
         world.set(IVec3::new(haul_block(post), GROUND + 2, row - 1), Material::Marker);
     }
-    let haul_start = Vec3::new(hx as f32 + 0.5, ground, row as f32 + 0.5);
-    let haul_direction = Vec3::X;
     let along = |s: u32| haul_start + haul_direction * s as f32;
     let near = Vec3::Z;
     let haul_pins = [
@@ -1056,6 +1134,7 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
         haul_start,
         haul_direction,
         crawler_start: layout.head_start as f32,
+        crawler_circuit,
         low_drop,
         low_landing,
         cliff_drop,
@@ -2201,8 +2280,9 @@ mod tests {
                 assert_eq!(world.get((edge - Vec3::Y * 0.5).floor().as_ivec3()), Material::Marker, "seed {seed}");
             }
 
-            // Nothing stands in the way of the cart or the crawler over the whole track, up to the buffer.
-            let end = Ch1Layout::HAUL_LENGTH as f64 + 1.4;
+            // Nothing stands in the way of the cart along the haul straight, or of the crawler
+            // anywhere around its closed stadium circuit.
+            let end = Ch1Layout::HAUL_LENGTH as f64 + 1.0;
             for k in -2..=(end * 2.0) as i32 {
                 let p = sites.haul_at(k as f64 / 2.0);
                 assert_eq!(world.surface(p.x.floor() as i32, p.z.floor() as i32), GROUND, "seed {seed}: track blocked at {} m", k as f64 / 2.0);
@@ -2212,8 +2292,20 @@ mod tests {
                     k as f64 / 2.0
                 );
             }
-            let buffer = sites.haul_at(end + 0.6).floor().as_ivec3();
-            assert!(world.is_solid(buffer), "seed {seed}: no buffer at the track's end");
+            let circuit = &sites.crawler_circuit;
+            let samples = 180;
+            for i in 0..samples {
+                let u = circuit.perimeter() * i as f32 / samples as f32;
+                let (p, _) = circuit.sample(u);
+                let col = IVec2::new(p.x.floor() as i32, p.z.floor() as i32);
+                assert_eq!(world.surface(col.x, col.y), GROUND, "seed {seed}: circuit blocked at u={u:.1} ({col})");
+                let mat = world.get(IVec3::new(col.x, GROUND - 1, col.y));
+                assert!(matches!(mat, Material::Groove | Material::Marker), "seed {seed}: circuit not grooved at u={u:.1} ({col}: {mat:?})");
+                assert!(
+                    !world.box_collides(p + Vec3::new(-0.45, 0.01, -0.45), p + Vec3::new(0.45, 1.0, 0.45)),
+                    "seed {seed}: something on the circuit at u={u:.1} ({p})"
+                );
+            }
         }
     }
 

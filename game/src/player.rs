@@ -95,9 +95,18 @@ impl Default for OrbitCamera {
 const STORY_PAN_CANCEL_PX: f32 = 18.0;
 
 /// Whether button-free mouse look may engage: focused window, exploring with no panel, ruler,
-/// hidden HUD (wake/test/swing), or pause menu active.
-pub fn can_free_look(window_focused: bool, at_console: bool, panel_open: bool, ruler_in_use: bool, hud_hidden: bool, paused: bool) -> bool {
-    window_focused && !at_console && !panel_open && !ruler_in_use && !hud_hidden && !paused
+/// hidden HUD (wake/test/swing), pause menu, or Lumen line waiting to be advanced. While a line
+/// waits the cursor is free, so the player can click the bubble as well as press Tab.
+pub fn can_free_look(
+    window_focused: bool,
+    at_console: bool,
+    panel_open: bool,
+    ruler_in_use: bool,
+    hud_hidden: bool,
+    paused: bool,
+    lumen_waiting: bool,
+) -> bool {
+    window_focused && !at_console && !panel_open && !ruler_in_use && !hud_hidden && !paused && !lumen_waiting
 }
 
 /// Automated screenshot/test scripts drive the camera themselves and should not lock the OS cursor.
@@ -581,7 +590,7 @@ fn orbit_camera(
     sim: Res<crate::sim::Sim>,
     beam: Res<crate::beam::Beam>,
     ruler: Res<Ruler>,
-    waking: Res<Waking>,
+    (waking, companion): (Res<Waking>, Res<crate::companion::Companion>),
     mut orbit: ResMut<OrbitCamera>,
     window: Single<(&mut Window, &mut CursorOptions), With<PrimaryWindow>>,
     player: Single<(&Player, &Transform), Without<Camera3d>>,
@@ -592,7 +601,8 @@ fn orbit_camera(
     let (mut win, mut cursor) = window.into_inner();
     let panel_open = ui.notebook_open || ui.handbook_open || ui.tutor_open || ui.controls_open;
     let hidden = crate::ui::hud_hidden(&waking, &sim, &beam);
-    let want_free_look = !scripted_run() && can_free_look(win.focused, ui.at_console(), panel_open, ruler.in_use(), hidden, ui.paused);
+    let want_free_look =
+        !scripted_run() && can_free_look(win.focused, ui.at_console(), panel_open, ruler.in_use(), hidden, ui.paused, companion.waiting_line());
     let entering = want_free_look && !orbit.free_look;
     if entering {
         orbit.lock_settle = 2;
@@ -778,13 +788,14 @@ mod tests {
 
     #[test]
     fn free_look_engages_only_when_exploring_with_focus() {
-        assert!(can_free_look(true, false, false, false, false, false));
-        assert!(!can_free_look(false, false, false, false, false, false), "unfocused window releases cursor");
-        assert!(!can_free_look(true, true, false, false, false, false), "open station releases cursor");
-        assert!(!can_free_look(true, false, true, false, false, false), "open dock panel releases cursor");
-        assert!(!can_free_look(true, false, false, true, false, false), "ruler in use releases cursor");
-        assert!(!can_free_look(true, false, false, false, true, false), "hidden HUD (wake/run/swing) releases cursor");
-        assert!(!can_free_look(true, false, false, false, false, true), "pause menu releases cursor");
+        assert!(can_free_look(true, false, false, false, false, false, false));
+        assert!(!can_free_look(false, false, false, false, false, false, false), "unfocused window releases cursor");
+        assert!(!can_free_look(true, true, false, false, false, false, false), "open station releases cursor");
+        assert!(!can_free_look(true, false, true, false, false, false, false), "open dock panel releases cursor");
+        assert!(!can_free_look(true, false, false, true, false, false, false), "ruler in use releases cursor");
+        assert!(!can_free_look(true, false, false, false, true, false, false), "hidden HUD (wake/run/swing) releases cursor");
+        assert!(!can_free_look(true, false, false, false, false, true, false), "pause menu releases cursor");
+        assert!(!can_free_look(true, false, false, false, false, false, true), "a waiting Lumen line releases cursor");
     }
 
     #[test]

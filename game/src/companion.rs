@@ -354,8 +354,8 @@ impl Companion {
         self.lines.iter().any(|l| l.keep)
     }
 
-    /// Whether the current bubble is waiting for the player to advance it.
-    #[cfg(test)]
+    /// Whether the current bubble is waiting for the player to advance it (the cursor is freed
+    /// meanwhile, see `player::can_free_look`).
     pub fn waiting_line(&self) -> bool {
         self.dialogue.is_some() || self.lines.first().is_some_and(|l| l.wait)
     }

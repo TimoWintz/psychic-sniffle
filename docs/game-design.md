@@ -37,7 +37,8 @@ other line in the game is written, is set out in [writing.md](writing.md).
 - **Opening.** In a fresh game: who Lumen is, the main hull across the strait (its eye turns to it),
   what the chapter has to do, and the road the wreck came down across. While a line of it names a
   place, the camera turns to show it past the avatar, then turns back. The opening waits for click
-  or `Tab` between lines and is not cut short: what happens meanwhile waits its turn.
+  or `Tab` between lines and is not cut short: what happens meanwhile waits its turn. While a
+  line waits, the mouse cursor is free to click it.
 - **Station briefing.** When an untouched station (or side-machine) first opens, the console panel
   stays hidden while Lumen presents it in one or two short beats that wait for click or `Tab`
   (pointing at key parts while speaking). At the first station (the supply rail), if nothing has

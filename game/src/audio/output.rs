@@ -226,7 +226,7 @@ mod windows_wave {
 mod linux_audio {
     use super::{AudioRender, FRAMES_PER_BUFFER};
     use crate::audio::synth::SAMPLE_RATE;
-    use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
+    use std::ffi::{c_char, c_int, c_uint, c_void};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::Receiver;
 
@@ -340,7 +340,7 @@ mod linux_audio {
         let Ok(recover) = (unsafe { lib.get::<RecoverFn>(b"snd_pcm_recover\0") }) else { return false };
         let Ok(close) = (unsafe { lib.get::<CloseFn>(b"snd_pcm_close\0") }) else { return false };
 
-        let dev = CStr::from_bytes_with_nul(b"default\0").expect("valid cstr");
+        let dev = c"default";
         let mut pcm: *mut c_void = std::ptr::null_mut();
         if unsafe { open(&mut pcm, dev.as_ptr(), 0, 0) } < 0 || pcm.is_null() {
             return false;

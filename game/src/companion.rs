@@ -244,7 +244,7 @@ struct StationDialogue {
 }
 
 impl StationDialogue {
-    /// Whether Enter / Next advances to another beat (or into the pending guide / experiment).
+    /// Whether Tab / Next advances to another beat (or into the pending guide / experiment).
     fn has_more(&self) -> bool {
         match &self.stage {
             DialogueStage::Lines(lines) => lines.len() > 1 || self.pending.is_some(),
@@ -292,7 +292,7 @@ struct Line {
     look: Option<String>,
     /// Part of a story (the opening or closing): what is said meanwhile waits its turn instead of cutting it.
     keep: bool,
-    /// Waits for the player to click or press Enter instead of fading out automatically.
+    /// Waits for the player to click or press Tab instead of fading out automatically.
     wait: bool,
     /// The frame it was said in.
     said: u64,
@@ -354,8 +354,8 @@ impl Companion {
         self.lines.iter().any(|l| l.keep)
     }
 
-    /// Whether the current bubble is waiting for the player to advance it.
-    #[cfg(test)]
+    /// Whether the current bubble is waiting for the player to advance it (the cursor is freed
+    /// meanwhile, see `player::can_free_look`).
     pub fn waiting_line(&self) -> bool {
         self.dialogue.is_some() || self.lines.first().is_some_and(|l| l.wait)
     }
@@ -377,7 +377,7 @@ impl Companion {
     }
 
     /// Say one of the chapter's lines, holding the eye on its place, if it names one.
-    /// Story lines (`keep == true`, opening and closing) wait for click / Enter.
+    /// Story lines (`keep == true`, opening and closing) wait for click / Tab.
     fn say_spoken(&mut self, line: &Spoken, keep: bool) {
         self.speak(line.text.clone(), line.look.clone(), keep, keep);
     }
@@ -813,8 +813,9 @@ fn reset(sites: Res<Sites>, game: Res<Game>, mut landmarks: ResMut<Landmarks>, m
     *companion = Companion::default();
 }
 
-/// Pressing Enter advances or dismisses Lumen's current speech bubble or station dialogue
-/// whenever no text field has keyboard focus.
+/// Pressing Tab (beside the movement keys) advances or dismisses Lumen's current speech bubble or
+/// station dialogue whenever no text field has keyboard focus. Enter does the same, for players who
+/// reach for it. `ui::keep_tab_from_egui` keeps egui from taking Tab for widget focus.
 fn advance_speech(
     keys: Res<ButtonInput<KeyCode>>,
     wants: Res<EguiWantsInput>,
@@ -825,9 +826,9 @@ fn advance_speech(
     if wants.wants_any_keyboard_input() || ui.tutor_open || waking.playing() {
         return;
     }
-    if keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter]) {
+    if keys.any_just_pressed([KeyCode::Tab, KeyCode::Enter, KeyCode::NumpadEnter]) {
         if let Some(dialogue) = &companion.dialogue {
-            // Enter steps through presentation beats (and into the experiment prompt); once choices
+            // Tab steps through presentation beats (and into the experiment prompt); once choices
             // or topic chips are showing, the player clicks one or dismisses explicitly.
             if dialogue.has_more() {
                 companion.advance_dialogue();
@@ -1796,7 +1797,7 @@ fn draw(
                             ui.add_space(8.0);
                             if has_more {
                                 ui.horizontal(|ui| {
-                                    ui.label(RichText::new("Click or press Enter").small().color(crate::ui::DIM));
+                                    ui.label(RichText::new("Click or press Tab").small().color(crate::ui::DIM));
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         if ui.button(RichText::new(next_label).strong().color(crate::ui::LUMEN)).clicked() {
                                             advance = true;
@@ -1962,14 +1963,14 @@ fn draw(
             painter.circle_stroke(centre, EYE + 10.0 + 46.0 * k, Stroke::new(2.5 * (1.0 - k) + 0.5, tint(colour, 0.8 * (1.0 - k))));
         }
         let galley = painter.layout(line.text.clone(), egui::FontId::proportional(LINE_FONT), tint([235.0, 245.0, 255.0], alpha), LINE_WRAP);
-        let enter_advances = (!ui_state.at_console() || panel_hidden) && !waking.playing();
-        let hint_text = match (orbit.free_look, enter_advances, more, line.wait) {
-            (true, _, true, _) => "Press Enter for next",
-            (true, _, false, true) => "Press Enter to continue",
-            (true, _, false, false) => "Press Enter to dismiss",
-            (false, true, true, _) => "Click or press Enter for next",
-            (false, true, false, true) => "Click or press Enter to continue",
-            (false, true, false, false) => "Click or press Enter to dismiss",
+        let key_advances = (!ui_state.at_console() || panel_hidden) && !waking.playing();
+        let hint_text = match (orbit.free_look, key_advances, more, line.wait) {
+            (true, _, true, _) => "Press Tab for next",
+            (true, _, false, true) => "Press Tab to continue",
+            (true, _, false, false) => "Press Tab to dismiss",
+            (false, true, true, _) => "Click or press Tab for next",
+            (false, true, false, true) => "Click or press Tab to continue",
+            (false, true, false, false) => "Click or press Tab to dismiss",
             (false, false, true, _) => "Click for next",
             (false, false, false, true) => "Click to continue",
             (false, false, false, false) => "Click to dismiss",
@@ -2504,7 +2505,7 @@ mod tests {
             assert!(companion.advance_line());
         }
         assert!(matches!(&companion.dialogue.as_ref().unwrap().stage, DialogueStage::Guide(GuideStep::PressR)));
-        assert!(!companion.dialogue.as_ref().unwrap().has_more(), "Enter / Next cannot skip an action-gated guide step");
+        assert!(!companion.dialogue.as_ref().unwrap().has_more(), "Tab / Next cannot skip an action-gated guide step");
         assert!(companion.hiding_console_panel());
 
         // Pressing R moves to PickFirstPin; cancelling steps smoothly back to PressR.

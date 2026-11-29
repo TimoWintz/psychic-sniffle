@@ -170,7 +170,7 @@ enum Step {
     /// Wait until Lumen has finished telling a story (the opening or closing), advancing each
     /// waiting line once it has been up as long as a timed line would be; fail if it has not in time.
     UntilStoryEnds(f32),
-    /// Advance Lumen's current speech line (as pressing Enter or clicking the bubble would).
+    /// Advance Lumen's current speech line (as pressing Tab or clicking the bubble would).
     AdvanceSpeech,
     /// Wait until the way shows this stage; fail if it has not happened in time.
     UntilWoken {

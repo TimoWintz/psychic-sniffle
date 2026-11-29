@@ -18,7 +18,7 @@ use avian3d::prelude::{Physics, PhysicsTime};
 use bevy::app::AppExit;
 use bevy::prelude::*;
 use bevy_egui::input::EguiWantsInput;
-use bevy_egui::{EguiContexts, EguiPrimaryContextPass, egui};
+use bevy_egui::{EguiContext, EguiContexts, EguiInput, EguiInputSet, EguiPreUpdateSet, EguiPrimaryContextPass, egui};
 use egui::{Align2, Color32, RichText};
 use physics_core::ballistics::FlightEnd;
 use physics_core::content::PuzzleDef;
@@ -41,8 +41,21 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Ui>()
+            .add_systems(PreUpdate, keep_tab_from_egui.after(EguiInputSet::WriteEguiEvents).before(EguiPreUpdateSet::BeginPass))
             .add_systems(Update, (hotkeys, sync_pause_physics).chain().run_if(in_state(Mode::Playing)))
             .add_systems(EguiPrimaryContextPass, (style, draw.after(style).run_if(in_state(Mode::Playing))));
+    }
+}
+
+/// Tab advances Lumen's lines (see `companion::advance_speech`), so egui only sees it while a text
+/// field has focus. Otherwise egui would use it to give keyboard focus to the first button on
+/// screen, and while a button holds focus the game ignores the keyboard: the player could not walk
+/// until Esc cleared it.
+fn keep_tab_from_egui(mut contexts: Query<(&mut EguiContext, &mut EguiInput)>) {
+    for (mut ctx, mut input) in &mut contexts {
+        if !ctx.get_mut().text_edit_focused() {
+            input.events.retain(|event| !matches!(event, egui::Event::Key { key: egui::Key::Tab, .. }));
+        }
     }
 }
 
@@ -493,7 +506,7 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
                     ("N", "Notebook"),
                     ("H", "Handbook"),
                     ("T", "Lumen"),
-                    ("Enter", "Next Lumen line"),
+                    ("Tab", "Next Lumen line"),
                     ("Esc", "Close panel or pause menu"),
                     ("F1", "Show or hide controls"),
                 ] {

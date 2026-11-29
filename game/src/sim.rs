@@ -1270,6 +1270,7 @@ fn walk_crawler(
 /// out in the world.
 pub fn judge_commit(game: &mut Game, ui: &mut Ui, puzzle: usize) -> Option<(Outcome, Vec<CommittedValue>)> {
     ui.refusal = None;
+    ui.commits_tried = ui.commits_tried.wrapping_add(1);
     if !game.unlocked(puzzle) {
         return None;
     }
@@ -1389,7 +1390,7 @@ fn advance(
     mut props: Query<(&Prop, &mut Transform, &mut Visibility, &MeshMaterial3d<StandardMaterial>)>,
     mut bodies: Query<(Entity, &DemoBody, &mut Transform), Without<Prop>>,
     camera: Single<&Transform, (With<Camera3d>, Without<Prop>, Without<DemoBody>)>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) {
     let dt = time.delta_secs();
     let g = game.layout.g as f32;
@@ -1429,8 +1430,8 @@ fn advance(
                     Transform::from_translation(centre),
                 ));
                 sim.strobe.push(centre);
-                let (_, pan) = crate::audio::spatial_pan(&camera, centre, 5.0, 40.0);
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StrobeTick { index: *shown, pan });
+                let (gain, pan) = crate::audio::spatial_pan(&camera, centre, 5.0, 40.0);
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::StrobeTick { index: *shown, pan }, gain);
                 *shown += 1;
             }
             for (prop, mut transform, mut visibility, material) in &mut props {
@@ -1442,8 +1443,8 @@ fn advance(
                 if *t >= fall_time {
                     *visibility = Visibility::Hidden;
                     splash(&mut commands, &assets, sites.cliff_landing);
-                    let (_, pan) = crate::audio::spatial_pan(&camera, sites.cliff_landing, 6.0, 45.0);
-                    crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.78, pan });
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, sites.cliff_landing, 6.0, 45.0);
+                    crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.78, pan }, gain);
                     hand_over(
                         &mut commands,
                         assets.quarry_stone.clone(),
@@ -1478,15 +1479,15 @@ fn advance(
                 sim.action = Some(transform.translation);
                 if *t >= fall_time {
                     *visibility = Visibility::Hidden;
-                    let (_, pan) = crate::audio::spatial_pan(&camera, landing, 5.0, 40.0);
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, landing, 5.0, 40.0);
                     match ledge {
                         DropLedge::Low => {
                             crate::particles::burst(&mut commands, crate::particles::Kind::Dust, landing, 0.9);
-                            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 0.55, pitch: 1.3, pan });
+                            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 0.55, pitch: 1.3, pan }, gain);
                         }
                         DropLedge::Cliff => {
                             splash(&mut commands, &assets, landing);
-                            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.78, pan });
+                            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.78, pan }, gain);
                         }
                     }
                     hand_over(
@@ -1541,8 +1542,8 @@ fn advance(
                         .spawn((StrobeMark, Mesh3d(shape.body.clone()), MeshMaterial3d(ghost.clone()), Transform::from_translation(centre)))
                         .with_children(|parts| shape.spawn_parts(parts, |_| ghost.clone(), false));
                 }
-                let (_, pan) = crate::audio::spatial_pan(&camera, haul_cart_centre(&sites, cart), 5.0, 45.0);
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StrobeTick { index: *shown, pan });
+                let (gain, pan) = crate::audio::spatial_pan(&camera, haul_cart_centre(&sites, cart), 5.0, 45.0);
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::StrobeTick { index: *shown, pan }, gain);
                 *shown += 1;
             }
             let (cart, crawler) = run.at(*t);
@@ -1631,8 +1632,8 @@ fn advance(
             sim.action = Some(meet_at);
             if *t >= run.end {
                 if *coupled {
-                    let (_, pan) = crate::audio::spatial_pan(&camera, meet_at, 6.0, 50.0);
-                    crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::CouplingLatch { pass: verdict.outcome.pass, pan });
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, meet_at, 6.0, 50.0);
+                    crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::CouplingLatch { pass: verdict.outcome.pass, pan }, gain);
                 }
                 sim.crawler_paused = *coupled;
                 finished = Some((*puzzle, verdict.clone()));
@@ -1644,8 +1645,8 @@ fn advance(
             if prev_t < PAIR_HOLD && *t >= PAIR_HOLD {
                 let speed = shots[1].projectile.vx as f32;
                 if speed > 1.0 {
-                    let (_, pan) = crate::audio::spatial_pan(&camera, site.origin, 6.0, 55.0);
-                    crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::Launch { speed_norm: (speed / 24.0).clamp(0.3, 1.1), pan });
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, site.origin, 6.0, 55.0);
+                    crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::Launch { speed_norm: (speed / 24.0).clamp(0.3, 1.1), pan }, gain);
                 }
             }
             let flying = (*t - PAIR_HOLD).max(0.0) as f64;
@@ -1665,12 +1666,12 @@ fn advance(
                 }
                 if flying >= shot.flight.t && !landed[k] {
                     landed[k] = true;
-                    let (_, pan) = crate::audio::spatial_pan(&camera, centre, 6.0, 60.0);
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, centre, 6.0, 60.0);
                     if on_water(&shot.flight) {
                         splash(&mut commands, &assets, centre);
-                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.7, pan });
+                        crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 0.7, pan }, gain);
                     } else {
-                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 0.55, pitch: 1.25, pan });
+                        crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 0.55, pitch: 1.25, pan }, gain);
                     }
                     let (vx, vy) = shot.projectile.vel(shot.flight.t);
                     commands.entity(entity).remove::<DemoBody>().insert((
@@ -1707,10 +1708,10 @@ fn advance(
                 if *t >= *actual && !*landed {
                     *landed = true;
                     *visibility = Visibility::Hidden;
-                    let (_, pan) = crate::audio::spatial_pan(&camera, sites.overhang_socket, 6.0, 50.0);
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, sites.overhang_socket, 6.0, 50.0);
                     if pass {
                         splash(&mut commands, &assets, sites.overhang_socket);
-                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 1.2, pan });
+                        crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 1.2, pan }, gain);
                         hand_over(
                             &mut commands,
                             assets.mass.clone(),
@@ -1722,7 +1723,7 @@ fn advance(
                         );
                     } else {
                         crate::particles::burst(&mut commands, crate::particles::Kind::Dust, sites.overhang_socket, 1.2);
-                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 1.2, pitch: 0.85, pan });
+                        crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 1.2, pitch: 0.85, pan }, gain);
                         hand_over(
                             &mut commands,
                             assets.mass.clone(),
@@ -1749,8 +1750,8 @@ fn advance(
             let prop = if game.def(*puzzle).kind == PuzzleKind::Channel { Prop::Casket } else { Prop::Tiller };
             if prev_t < RUN_UP && *t >= RUN_UP {
                 let speed = (projectile.vx * projectile.vx + projectile.vy * projectile.vy).sqrt() as f32;
-                let (_, pan) = crate::audio::spatial_pan(&camera, site.origin, 6.0, 65.0);
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::Launch { speed_norm: (speed / 24.0).clamp(0.4, 1.25), pan });
+                let (gain, pan) = crate::audio::spatial_pan(&camera, site.origin, 6.0, 65.0);
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::Launch { speed_norm: (speed / 24.0).clamp(0.4, 1.25), pan }, gain);
             }
             let half = Vec3::Y * prop_size(prop).y / 2.0;
             let flight_t = (*t - RUN_UP).clamp(0.0, flight.t as f32) as f64;
@@ -1784,13 +1785,13 @@ fn advance(
                 if *t - RUN_UP >= flight.t as f32 {
                     *landed = true;
                     *visibility = Visibility::Hidden;
-                    let (_, pan) = crate::audio::spatial_pan(&camera, centre, 8.0, 80.0);
+                    let (gain, pan) = crate::audio::spatial_pan(&camera, centre, 8.0, 80.0);
                     if on_water(flight) {
                         splash(&mut commands, &assets, centre);
-                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 1.3, pan });
+                        crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WaterPlunge { strength: 1.3, pan }, gain);
                     } else {
                         let pitch = if prop == Prop::Tiller { 1.05 } else { 0.82 };
-                        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 1.15, pitch, pan });
+                        crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::StoneImpact { strength: 1.15, pitch, pan }, gain);
                     }
                     // A casket that lands on its target rests where it came down, beside the tilting
                     // launcher. The tiller's first pass stays in the landing circle until the skiff

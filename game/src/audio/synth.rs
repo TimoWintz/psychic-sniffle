@@ -172,7 +172,8 @@ impl ReverbBus {
 /// Smooth soft limiter to prevent harsh digital clipping while keeping dynamics intact.
 #[inline]
 pub fn soft_clip(x: f32) -> f32 {
-    let x = x.clamp(-4.0, 4.0);
+    // The approximation peaks at exactly 1.0 at |x| = 3 and folds back beyond it.
+    let x = x.clamp(-3.0, 3.0);
     // Padé-style fast tanh approximation, exact near 0.
     let x2 = x * x;
     x * (27.0 + x2) / (27.0 + 9.0 * x2)
@@ -277,6 +278,8 @@ struct Voice {
     bubble_freq: f32,
     bubble_env: f32,
     level_est: f32,
+    /// Distance gain the voice was spawned with.
+    gain: f32,
     spec: VoiceSpec,
 }
 
@@ -296,6 +299,7 @@ impl Default for Voice {
             bubble_freq: 600.0,
             bubble_env: 0.0,
             level_est: 0.0,
+            gain: 1.0,
             spec: VoiceSpec::Tone {
                 wave: Wave::Sine,
                 freq_start: 440.0,
@@ -397,6 +401,7 @@ impl Voice {
                 sig
             }
         };
+        let mono = mono * self.gain;
         self.level_est = self.level_est * 0.999 + mono.abs() * 0.001;
         let (gl, gr) = pan_gains(self.pan);
         (mono * gl, mono * gr)
@@ -406,11 +411,13 @@ impl Voice {
 /// Polyphonic voice pool (steals quietest voice when full).
 pub struct VoicePool {
     voices: Vec<Voice>,
+    /// Gain given to voices spawned from now on (a cue's distance from the listener).
+    pub gain: f32,
 }
 
 impl Default for VoicePool {
     fn default() -> Self {
-        Self { voices: vec![Voice::default(); 56] }
+        Self { voices: vec![Voice::default(); 56], gain: 1.0 }
     }
 }
 
@@ -454,7 +461,8 @@ impl VoicePool {
             bubble_phase: 0.0,
             bubble_freq: 600.0,
             bubble_env: 0.0,
-            level_est: 0.25,
+            level_est: 0.25 * self.gain,
+            gain: self.gain,
             spec,
         };
     }

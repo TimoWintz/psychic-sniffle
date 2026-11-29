@@ -22,8 +22,15 @@ pub enum LumenMood {
     Thinking,
 }
 
-/// Every instantaneous sound effect cue in the game.
+/// A cue to play, and how loud for its distance from the listener (1.0 for sounds without a place).
 #[derive(Clone, Copy, Debug, Message)]
+pub struct Sound {
+    pub cue: Cue,
+    pub gain: f32,
+}
+
+/// Every instantaneous sound effect cue in the game.
+#[derive(Clone, Copy, Debug)]
 pub enum Cue {
     Footstep { surface: FootstepSurface, running: bool, pan: f32 },
     Jump { pan: f32 },
@@ -66,6 +73,13 @@ pub enum Cue {
     QuizAnswer { right: bool, completed_page: bool },
     UiToggle { open: bool },
     UiClick,
+}
+
+/// Spawn voices for `cue` scaled by a distance `gain`.
+pub fn spawn_cue_at(pool: &mut VoicePool, rng: &mut Rng, cue: Cue, gain: f32) {
+    pool.gain = gain.clamp(0.0, 1.0);
+    spawn_cue(pool, rng, cue);
+    pool.gain = 1.0;
 }
 
 /// Spawn voices for `cue` into `pool` with subtle organic pitch/level jitter.

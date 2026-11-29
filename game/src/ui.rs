@@ -196,7 +196,7 @@ pub fn draw(
     mut exit: MessageWriter<AppExit>,
     mut audio_settings: Option<ResMut<crate::audio::AudioSettings>>,
     mut audio_ctrl: Option<ResMut<crate::audio::AudioControl>>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) -> Result {
     let ctx = contexts.ctx_mut()?.clone();
     // Reborrow once so the panels can borrow fields separately.
@@ -273,7 +273,7 @@ fn pause_menu(
     exit: &mut MessageWriter<AppExit>,
     audio_settings: Option<&mut crate::audio::AudioSettings>,
     audio_ctrl: Option<&mut crate::audio::AudioControl>,
-    cues: Option<&mut Messages<crate::audio::Cue>>,
+    cues: Option<&mut Messages<crate::audio::Sound>>,
 ) {
     let screen = ctx.content_rect();
     egui::Area::new(egui::Id::new("pause-veil")).order(egui::Order::Middle).fixed_pos(screen.min).interactable(true).show(ctx, |ui| {
@@ -304,8 +304,8 @@ fn pause_menu(
                 ui.add_space(16.0);
                 let size = egui::vec2(260.0, 36.0);
                 let mut clicked = false;
+                // No click for Resume: lifting the pause already plays the close toggle.
                 if ui.add(egui::Button::new(RichText::new("Resume").size(16.0).strong()).min_size(size)).clicked() {
-                    clicked = true;
                     ui_state.paused = false;
                 }
                 ui.add_space(8.0);

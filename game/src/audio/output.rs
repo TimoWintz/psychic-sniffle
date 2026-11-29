@@ -237,6 +237,16 @@ mod linux_audio {
         channels: u8,
     }
 
+    /// `pa_buffer_attr`: byte counts, where `u32::MAX` asks for the server's default.
+    #[repr(C)]
+    struct PaBufferAttr {
+        maxlength: u32,
+        tlength: u32,
+        prebuf: u32,
+        minreq: u32,
+        fragsize: u32,
+    }
+
     const PA_STREAM_PLAYBACK: c_int = 1;
     const PA_SAMPLE_S16LE: c_int = 3;
 
@@ -256,7 +266,7 @@ mod linux_audio {
             *const c_char,
             *const PaSampleSpec,
             *const c_void,
-            *const c_void,
+            *const PaBufferAttr,
             *mut c_int,
         ) -> *mut c_void;
         type WriteFn = unsafe extern "C" fn(*mut c_void, *const c_void, usize, *mut c_int) -> c_int;
@@ -272,22 +282,42 @@ mod linux_audio {
         let name = c"First Principles";
         let stream = c"game";
         let spec = PaSampleSpec { format: PA_SAMPLE_S16LE, rate: SAMPLE_RATE as u32, channels: 2 };
-        let mut err: c_int = 0;
-        let handle = unsafe {
-            pa_new(std::ptr::null(), name.as_ptr(), PA_STREAM_PLAYBACK, std::ptr::null(), stream.as_ptr(), &spec, std::ptr::null(), std::ptr::null(), &mut err)
+        // Without a target length the server buffers about two seconds, and every sound comes that
+        // late. Four of our buffers (about 43 ms) keeps it responsive.
+        let attr = PaBufferAttr { maxlength: u32::MAX, tlength: (FRAMES_PER_BUFFER * 4 * 4) as u32, prebuf: u32::MAX, minreq: u32::MAX, fragsize: u32::MAX };
+        let connect = || {
+            let mut err: c_int = 0;
+            let handle = unsafe {
+                pa_new(std::ptr::null(), name.as_ptr(), PA_STREAM_PLAYBACK, std::ptr::null(), stream.as_ptr(), &spec, std::ptr::null(), &attr, &mut err)
+            };
+            (!handle.is_null()).then_some(handle)
         };
-        if handle.is_null() {
-            return false;
-        }
+        let Some(mut handle) = connect() else { return false };
 
         let mut buf = vec![0i16; FRAMES_PER_BUFFER * 2];
+        let mut err: c_int = 0;
         while !stop.load(Ordering::Relaxed) {
             while let Ok(cmd) = rx.try_recv() {
                 renderer.handle(cmd);
             }
             renderer.render(&mut buf);
             if unsafe { pa_write(handle, buf.as_ptr().cast::<c_void>(), buf.len() * 2, &mut err) } < 0 {
-                break;
+                // The server went away (a restart, or the output device changed): reconnect, taking
+                // commands meanwhile so the game's state is current when the sound comes back.
+                unsafe { pa_free(handle) };
+                loop {
+                    if stop.load(Ordering::Relaxed) {
+                        return true;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                    while let Ok(cmd) = rx.try_recv() {
+                        renderer.handle(cmd);
+                    }
+                    if let Some(again) = connect() {
+                        handle = again;
+                        break;
+                    }
+                }
             }
         }
         unsafe { pa_free(handle) };
@@ -332,8 +362,9 @@ mod linux_audio {
                 let n = unsafe { writei(pcm, buf[offset * 2..].as_ptr().cast::<c_void>(), FRAMES_PER_BUFFER - offset) };
                 if n < 0 {
                     if unsafe { recover(pcm, n as c_int, 1) } < 0 {
+                        // The device is gone: fall back to the silent loop, which keeps taking commands.
                         unsafe { close(pcm) };
-                        return true;
+                        return false;
                     }
                 } else {
                     offset += n as usize;

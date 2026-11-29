@@ -6,7 +6,7 @@
 //! the strait with the main wreck on it. The mainland stays in the world after Start, as the far
 //! shore of the strait; everything else the intro made goes when the game begins.
 
-use crate::audio::{self, AudioControl, AudioSettings, Cue};
+use crate::audio::{self, AudioControl, AudioSettings, Cue, Sound};
 use crate::cinematic::{self, Event, Frame, GLIDE, LOOP, PLANET_RADIUS, Part, Sets, Trail};
 use crate::island::{SEA_LEVEL, Sites};
 use crate::player::{OrbitCamera, Player};
@@ -510,7 +510,7 @@ fn play(
     game: Res<Game>,
     mut session: ResMut<SessionControl>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
-    mut cues: Option<ResMut<Messages<Cue>>>,
+    mut cues: Option<ResMut<Messages<Sound>>>,
 ) {
     let dt = time.delta_secs().min(0.25);
     let intro = &mut *intro;
@@ -741,7 +741,7 @@ fn menu(
     mut exit: MessageWriter<AppExit>,
     mut audio_settings: Option<ResMut<AudioSettings>>,
     mut audio_ctrl: Option<ResMut<AudioControl>>,
-    mut cues: Option<ResMut<Messages<Cue>>>,
+    mut cues: Option<ResMut<Messages<Sound>>>,
 ) -> Result {
     let ctx = contexts.ctx_mut()?.clone();
     let screen = ctx.content_rect();

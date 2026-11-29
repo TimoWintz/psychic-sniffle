@@ -515,6 +515,8 @@ pub struct Ui {
     pub drafts: [Vec<String>; PUZZLES],
     /// Why the last commit was refused (costs no charge).
     pub refusal: Option<String>,
+    /// Commits tried, refused or not, so a repeat of the same refusal can be told from one still showing.
+    pub commits_tried: u32,
     /// Result of the last finished test, per puzzle.
     pub results: [Option<Outcome>; PUZZLES],
     /// Scroll the station panel down to the result section on the next frame (set when a test ends).

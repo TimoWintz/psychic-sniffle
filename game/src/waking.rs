@@ -759,7 +759,7 @@ pub(crate) fn play(
     (mut dirty, mut reshaped): (ResMut<DirtyCells>, ResMut<TerrainReshaped>),
     (mut orbit, mut ui, mut ruler, mut landmarks): (ResMut<OrbitCamera>, ResMut<Ui>, ResMut<Ruler>, ResMut<Landmarks>),
     camera: Single<&Transform, With<Camera3d>>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
     mut wake_audio: Local<WakeAudioState>,
 ) {
     let way = &sites.way;
@@ -833,23 +833,23 @@ pub(crate) fn play(
             if lit - wake_audio.last_lit_to >= 3.2 {
                 wake_audio.last_lit_to = lit;
                 let progress = (lit / timeline.run_length.max(1.0)).clamp(0.0, 1.0);
-                let pan = waking.head(way).map_or(0.0, |h| crate::audio::spatial_pan(&camera, h, 8.0, 60.0).1);
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WakeRunStep { progress, pan });
+                let (gain, pan) = waking.head(way).map_or((1.0, 0.0), |h| crate::audio::spatial_pan(&camera, h, 8.0, 60.0));
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WakeRunStep { progress, pan }, gain);
             }
         }
         wake_audio.stone_cooldown = (wake_audio.stone_cooldown - dt).max(0.0);
         if changes.reshaped && wake_audio.stone_cooldown <= 0.0 {
             wake_audio.stone_cooldown = 0.11;
             let focus_at = waking.watch(&sites).unwrap_or(way.machines[k]);
-            let (_, pan) = crate::audio::spatial_pan(&camera, focus_at, 8.0, 60.0);
+            let (gain, pan) = crate::audio::spatial_pan(&camera, focus_at, 8.0, 60.0);
             let rises = way.stonework().into_iter().any(|w| w.stage == k && w.rises);
-            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WakeStoneStep { rises, progress: phase_prog, pan });
+            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WakeStoneStep { rises, progress: phase_prog, pan }, gain);
         }
         if !wake_audio.console_lit && waking.console_awake(k) {
             wake_audio.console_lit = true;
             let at = sites.stations.get(k).map_or(way.machines[k], |c| c.as_vec3());
-            let (_, pan) = crate::audio::spatial_pan(&camera, at, 8.0, 60.0);
-            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WakeConsoleLit { pan });
+            let (gain, pan) = crate::audio::spatial_pan(&camera, at, 8.0, 60.0);
+            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WakeConsoleLit { pan }, gain);
         }
     }
     if timeline.woke(t) && waking.shown < k {

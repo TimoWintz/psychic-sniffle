@@ -331,18 +331,18 @@ fn play(
     mut world: ResMut<VoxelWorld>,
     mut dirty: ResMut<crate::carry::DirtyCells>,
     camera: Single<&Transform, With<Camera3d>>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) {
     let dt = time.delta_secs().min(0.25);
-    let (_, pan) = crate::audio::spatial_pan(&camera, sites.beam.pivot, 4.0, 32.0);
+    let (gain, pan) = crate::audio::spatial_pan(&camera, sites.beam.pivot, 4.0, 32.0);
     if let Some(mut swinging) = beam.swinging {
         let before = swinging.t;
         if before == 0.0 {
-            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::BeamUnlatch { pan });
+            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::BeamUnlatch { pan }, gain);
         }
         swinging.t += dt;
         if before < FALL && swinging.t >= FALL && !swinging.swing.holds() {
-            crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::BeamStopThud { pan });
+            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::BeamStopThud { pan }, gain);
         }
         if before < SETTLE && swinging.t >= SETTLE {
             // It has come to rest: now it counts.
@@ -351,9 +351,9 @@ fn play(
             let progress = game.save.sides.entry(BEAM_ID.to_string()).or_default();
             if swinging.swing.holds() && (progress.held as usize) < CASES {
                 progress.held += 1;
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::BeamHold { stud: progress.held.saturating_sub(1), pan });
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::BeamHold { stud: progress.held.saturating_sub(1), pan }, gain);
             } else if swinging.swing.holds() {
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::BeamHold { stud: 0, pan });
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::BeamHold { stud: 0, pan }, gain);
             }
             game.persist();
         }

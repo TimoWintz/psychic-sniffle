@@ -169,7 +169,7 @@ fn aim(
     buttons: Res<ButtonInput<MouseButton>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) {
     if !ruler.active {
         return;

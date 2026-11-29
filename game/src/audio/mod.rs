@@ -31,7 +31,7 @@ use music::{MusicEngine, MusicState, WakeStagePhase};
 use output::{AudioRender, OutputThread};
 use physics_core::materials::Material;
 pub use settings::AudioSettings;
-pub use sfx::{Cue, FootstepSurface, LumenMood};
+pub use sfx::{Cue, FootstepSurface, LumenMood, Sound};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Sender, channel};
 use synth::{Bus, DcBlocker, INV_SAMPLE_RATE, ReverbBus, Rng, VoicePool, soft_clip, spatial_attenuation};
@@ -42,7 +42,7 @@ enum AudioCmd {
     SetSettings(AudioSettings),
     SetMusic(MusicState),
     SetAmbient(AmbientTarget),
-    PlayCue(Cue),
+    PlayCue(Cue, f32),
     ResetWorld,
 }
 
@@ -86,7 +86,7 @@ impl AudioRender<AudioCmd> for Mixer {
             AudioCmd::SetSettings(s) => self.settings = s,
             AudioCmd::SetMusic(m) => self.music.set_state(m),
             AudioCmd::SetAmbient(a) => self.ambient.set_target(a),
-            AudioCmd::PlayCue(cue) => sfx::spawn_cue(&mut self.pool, &mut self.rng, cue),
+            AudioCmd::PlayCue(cue, gain) => sfx::spawn_cue_at(&mut self.pool, &mut self.rng, cue, gain),
             AudioCmd::ResetWorld => self.pool.clear_bus(Bus::Sfx),
         }
     }
@@ -168,9 +168,18 @@ impl AudioControl {
 }
 
 /// Emit a sound cue if the audio message queue is registered (safe in partial headless test worlds).
-pub fn emit(cues: Option<&mut Messages<Cue>>, cue: Cue) {
+pub fn emit(cues: Option<&mut Messages<Sound>>, cue: Cue) {
+    emit_at(cues, cue, 1.0);
+}
+
+/// Emit a cue placed in the world, at the `gain` [`spatial_pan`] gave for its distance. One too far
+/// away to hear is dropped.
+pub fn emit_at(cues: Option<&mut Messages<Sound>>, cue: Cue, gain: f32) {
+    if gain <= 0.001 {
+        return;
+    }
     if let Some(cues) = cues {
-        cues.write(cue);
+        cues.write(Sound { cue, gain });
     }
 }
 
@@ -199,6 +208,7 @@ struct ObserverState {
     last_ruler_in_use: bool,
     last_ruler_pin: Option<String>,
     last_refusal: Option<String>,
+    last_commits_tried: u32,
     last_recharging: [bool; PUZZLES],
     last_results: [bool; PUZZLES],
     last_found: BTreeSet<String>,
@@ -221,14 +231,17 @@ impl Plugin for AudioPlugin {
         let (tx, rx) = channel();
         let thread = OutputThread::start(rx, Mixer::new(settings));
 
-        app.add_message::<Cue>()
+        app.add_message::<Sound>()
             .insert_resource(settings)
             .init_resource::<AudioControl>()
             .init_resource::<Observer>()
             .insert_resource(AudioChannel { tx, _thread: thread })
             .add_systems(BuildWorld, on_world_build)
             .add_systems(Update, (mute_hotkey, observe_continuous, observe_cues, flush_cues, sync_settings_and_save).chain())
-            .add_systems(EguiPrimaryContextPass, draw_mute_toast.after(crate::ui::style));
+            .add_systems(EguiPrimaryContextPass, draw_mute_toast.after(crate::ui::style))
+            // The Quit buttons write `AppExit` during the egui pass, after `Update`, and the app ends
+            // with that frame: only `Last` still sees it.
+            .add_systems(Last, save_on_exit);
     }
 }
 
@@ -248,13 +261,7 @@ fn mute_hotkey(keys: Res<ButtonInput<KeyCode>>, wants: Res<EguiWantsInput>, mut 
     }
 }
 
-fn sync_settings_and_save(
-    time: Res<Time>,
-    settings: Res<AudioSettings>,
-    mut ctrl: ResMut<AudioControl>,
-    audio: Res<AudioChannel>,
-    mut exit: MessageReader<AppExit>,
-) {
+fn sync_settings_and_save(time: Res<Time>, settings: Res<AudioSettings>, mut ctrl: ResMut<AudioControl>, audio: Res<AudioChannel>) {
     if ctrl.last_sent != Some(*settings) {
         ctrl.last_sent = Some(*settings);
         audio.send(AudioCmd::SetSettings(*settings));
@@ -271,15 +278,18 @@ fn sync_settings_and_save(
             ctrl.save_now(&settings);
         }
     }
-    if !exit.is_empty() && ctrl.dirty_timer.is_some() {
-        for _ in exit.read() {}
+}
+
+/// Save a slider change still waiting for its pause when the game quits.
+fn save_on_exit(settings: Res<AudioSettings>, mut ctrl: ResMut<AudioControl>, mut exit: MessageReader<AppExit>) {
+    if exit.read().count() > 0 && ctrl.dirty_timer.is_some() {
         ctrl.save_now(&settings);
     }
 }
 
-fn flush_cues(mut cues: MessageReader<Cue>, audio: Res<AudioChannel>) {
-    for &cue in cues.read() {
-        audio.send(AudioCmd::PlayCue(cue));
+fn flush_cues(mut cues: MessageReader<Sound>, audio: Res<AudioChannel>) {
+    for &Sound { cue, gain } in cues.read() {
+        audio.send(AudioCmd::PlayCue(cue, gain));
     }
 }
 
@@ -476,7 +486,7 @@ fn observe_cues(
     shore: Res<Shore>,
     player: Single<(&Player, &Transform, &AvatarState), Without<Camera3d>>,
     camera: Single<&Transform, With<Camera3d>>,
-    mut cues: MessageWriter<Cue>,
+    mut cues: MessageWriter<Sound>,
     mut observer: ResMut<Observer>,
 ) {
     if *mode.get() == Mode::Menu {
@@ -486,7 +496,7 @@ fn observe_cues(
     let obs = &mut observer.0;
     if obs.initialized && ui.paused != obs.last_paused {
         obs.last_paused = ui.paused;
-        cues.write(Cue::UiToggle { open: ui.paused });
+        cues.write(Sound { cue: Cue::UiToggle { open: ui.paused }, gain: 1.0 });
     }
     if ui.paused {
         return;
@@ -511,6 +521,7 @@ fn observe_cues(
         obs.last_paused = ui.paused;
         obs.last_ruler_in_use = ruler.in_use();
         obs.last_refusal = ui.refusal.clone();
+        obs.last_commits_tried = ui.commits_tried;
         obs.last_recharging = std::array::from_fn(|i| ui.recharging[i].is_some());
         obs.last_results = std::array::from_fn(|i| ui.results[i].is_some());
         obs.last_found = game.save.found.clone();
@@ -531,14 +542,14 @@ fn observe_cues(
         let wrapped = phase < obs.last_phase && (obs.last_phase - phase) > 0.4;
         if crossed_half || wrapped {
             let (_, pan) = spatial_pan(cam, feet, 4.0, 24.0);
-            cues.write(Cue::Footstep { surface: foot_surface(&world, feet), running: speed > 6.5, pan });
+            cues.write(Sound { cue: Cue::Footstep { surface: foot_surface(&world, feet), running: speed > 6.5, pan }, gain: 1.0 });
         }
     }
     obs.last_phase = phase;
 
     if obs.was_grounded && !player_state.grounded && player_state.velocity.y > 2.5 {
         let (_, pan) = spatial_pan(cam, feet, 4.0, 24.0);
-        cues.write(Cue::Jump { pan });
+        cues.write(Sound { cue: Cue::Jump { pan }, gain: 1.0 });
     }
     obs.was_grounded = player_state.grounded;
 
@@ -547,13 +558,13 @@ fn observe_cues(
         && let Some((_, impact)) = landing
     {
         let (_, pan) = spatial_pan(cam, feet, 4.0, 24.0);
-        cues.write(Cue::Land { surface: foot_surface(&world, feet), impact, pan });
+        cues.write(Sound { cue: Cue::Land { surface: foot_surface(&world, feet), impact, pan }, gain: 1.0 });
     }
     obs.had_landing = landing.is_some();
 
     if shore.fallen_in > obs.last_fallen_in {
         let (_, pan) = spatial_pan(cam, feet, 4.0, 24.0);
-        cues.write(Cue::WaterPlunge { strength: 0.9, pan });
+        cues.write(Sound { cue: Cue::WaterPlunge { strength: 0.9, pan }, gain: 1.0 });
     }
     obs.last_fallen_in = shore.fallen_in;
 
@@ -569,7 +580,7 @@ fn observe_cues(
                 let (pos, _) = sites.crawler_circuit.sample(cu);
                 let (gain, pan) = spatial_pan(cam, pos, 3.0, 22.0);
                 if gain > 0.04 {
-                    cues.write(Cue::CrawlerStep { gain: gain * 0.85, pan });
+                    cues.write(Sound { cue: Cue::CrawlerStep { gain: gain * 0.85, pan }, gain: 1.0 });
                 }
             }
         }
@@ -580,7 +591,7 @@ fn observe_cues(
     let console_now = ui.station.is_some() || ui.beam_open;
     let console_was = obs.last_station.is_some() || obs.last_beam_open;
     if console_now != console_was {
-        cues.write(Cue::StationOpen { open: console_now });
+        cues.write(Sound { cue: Cue::StationOpen { open: console_now }, gain: 1.0 });
     }
     obs.last_station = ui.station;
     obs.last_beam_open = ui.beam_open;
@@ -593,30 +604,32 @@ fn observe_cues(
     ] {
         if now != *prev {
             *prev = now;
-            cues.write(Cue::UiToggle { open: now });
+            cues.write(Sound { cue: Cue::UiToggle { open: now }, gain: 1.0 });
         }
     }
 
     let ruler_now = ruler.in_use();
     if ruler_now != obs.last_ruler_in_use {
         obs.last_ruler_in_use = ruler_now;
-        cues.write(Cue::RulerToggle { open: ruler_now });
+        cues.write(Sound { cue: Cue::RulerToggle { open: ruler_now }, gain: 1.0 });
     }
     let hovered_pin = ruler.hover.as_ref().filter(|p| p.snapped).map(|p| p.label.clone());
     if hovered_pin.is_some() && hovered_pin != obs.last_ruler_pin {
-        cues.write(Cue::RulerPinHover);
+        cues.write(Sound { cue: Cue::RulerPinHover, gain: 1.0 });
     }
     obs.last_ruler_pin = hovered_pin;
 
-    if ui.refusal.is_some() && ui.refusal != obs.last_refusal {
-        cues.write(Cue::Refusal);
+    // A commit refused again for the same reason leaves the text unchanged, so the count tells them apart.
+    if ui.refusal.is_some() && (ui.refusal != obs.last_refusal || ui.commits_tried != obs.last_commits_tried) {
+        cues.write(Sound { cue: Cue::Refusal, gain: 1.0 });
     }
     obs.last_refusal = ui.refusal.clone();
+    obs.last_commits_tried = ui.commits_tried;
 
     for i in 0..PUZZLES {
         let rech = ui.recharging[i].is_some();
         if !rech && obs.last_recharging[i] && game.charges_left(i) > 0 {
-            cues.write(Cue::RechargeReady);
+            cues.write(Sound { cue: Cue::RechargeReady, gain: 1.0 });
         }
         obs.last_recharging[i] = rech;
 
@@ -625,19 +638,19 @@ fn observe_cues(
             && !obs.last_results[i]
             && let Some(outcome) = &ui.results[i]
         {
-            cues.write(Cue::Verdict { pass: outcome.pass });
+            cues.write(Sound { cue: Cue::Verdict { pass: outcome.pass }, gain: 1.0 });
         }
         obs.last_results[i] = res_now;
     }
 
     if game.save.found.len() > obs.last_found.len() {
-        cues.write(Cue::PageFound);
+        cues.write(Sound { cue: Cue::PageFound, gain: 1.0 });
     }
     obs.last_found = game.save.found.clone();
 
     let nb_len = game.save.notebook.entries.len();
     if nb_len > obs.last_notebook_entries {
-        cues.write(Cue::NotebookNote);
+        cues.write(Sound { cue: Cue::NotebookNote, gain: 1.0 });
     }
     obs.last_notebook_entries = nb_len;
 
@@ -648,7 +661,7 @@ fn observe_cues(
             if completed_page {
                 obs.last_quiz_done.insert(concept_id.clone());
             }
-            cues.write(Cue::QuizAnswer { right, completed_page });
+            cues.write(Sound { cue: Cue::QuizAnswer { right, completed_page }, gain: 1.0 });
         }
     }
     obs.last_quiz_picks = ui.quiz_picks.clone();
@@ -662,16 +675,16 @@ fn observe_cues(
             Mood::Concerned => LumenMood::Concerned,
             Mood::Thinking => LumenMood::Thinking,
         };
-        cues.write(Cue::LumenSpeak { mood });
+        cues.write(Sound { cue: Cue::LumenSpeak { mood }, gain: 1.0 });
     }
     if companion.gaze.is_some() && obs.last_gaze.is_none() && !waking.light_running() {
-        cues.write(Cue::LumenBeamPing);
+        cues.write(Sound { cue: Cue::LumenBeamPing, gain: 1.0 });
     }
     obs.last_gaze = companion.gaze.clone();
 
     let waiting = lumen.conversations.iter().any(|c| c.is_waiting());
     if obs.last_lumen_waiting && !waiting {
-        cues.write(Cue::LumenReply);
+        cues.write(Sound { cue: Cue::LumenReply, gain: 1.0 });
     }
     obs.last_lumen_waiting = waiting;
 }
@@ -739,7 +752,7 @@ mod tests {
         let mut mixer = Mixer::new(settings);
         mixer.handle(AudioCmd::SetMusic(MusicState { in_menu: false, stage: 2, ..MusicState::default() }));
         mixer.handle(AudioCmd::SetAmbient(AmbientTarget { wind_level: 0.5, surf_level: 0.4, ..AmbientTarget::default() }));
-        mixer.handle(AudioCmd::PlayCue(Cue::PageFound));
+        mixer.handle(AudioCmd::PlayCue(Cue::PageFound, 1.0));
 
         let mut buf = vec![0i16; FRAMES_PER_BUFFER * 2];
         let mut nonzero = false;

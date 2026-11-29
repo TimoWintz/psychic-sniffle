@@ -176,7 +176,7 @@ fn take_helm(
     mut helm: ResMut<HelmQuartz>,
     skiff: Single<Entity, With<Skiff>>,
     delivered: Query<Entity, With<Delivered>>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) {
     let due = beam_shines(waking.shown);
     if due == helm.taken {

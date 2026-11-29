@@ -215,7 +215,7 @@ fn follow_blueprint(
     mut arms: Query<(&mut Arm, &mut Transform)>,
     mut fills: Query<(&mut GaugeFill, &mut Transform, &MeshMaterial3d<StandardMaterial>), Without<Arm>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut cues: Option<ResMut<Messages<crate::audio::Cue>>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
     mut detents: Local<Option<[i32; 3]>>,
 ) {
     // While a test or an experiment runs, the launchers hold what was committed.
@@ -224,6 +224,7 @@ fn follow_blueprint(
     }
     let ease = (time.delta_secs() * 5.0).min(1.0);
     let mut new_detents = [0i32; 3];
+    let mut new_over = [false; 3];
     for (mut arm, mut transform) in &mut arms {
         let target = typed(&game, &ui, arm.puzzle, "angle", Dim::NONE)
             .map(|q| q.value as f32)
@@ -244,6 +245,7 @@ fn follow_blueprint(
         transform.translation = gauge.bottom + Vec3::Y * height / 2.0;
         if idx < 2 {
             new_detents[1 + idx] = (gauge.level * 14.0).round() as i32;
+            new_over[1 + idx] = over;
         }
         if let Some(mut m) = materials.get_mut(&material.0) {
             let colour = if over { OVER } else { FILL };
@@ -258,7 +260,7 @@ fn follow_blueprint(
         for (slot, (&now, &was)) in new_detents.iter().zip(prev.iter()).enumerate() {
             if now != was {
                 let frac = if slot == 0 { now as f32 / 24.0 } else { now as f32 / 14.0 };
-                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::GaugeStep { fraction: frac, over_limit: false });
+                crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::GaugeStep { fraction: frac, over_limit: new_over[slot] });
                 break;
             }
         }

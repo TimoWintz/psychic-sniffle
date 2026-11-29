@@ -123,37 +123,72 @@ impl AudioSettings {
 }
 
 /// Update or append the `[audio]` table inside `existing` without altering other sections or comments.
+///
+/// Only the table's `key = value` lines are replaced. Its comments and blank lines stay where they
+/// are, including the ones just above the next table, which belong to that table.
 pub fn upsert_audio_section(existing: &str, settings: &AudioSettings) -> String {
     let block = settings.format_section();
+    let keys = block.split_once('\n').map_or("", |(_, rest)| rest);
     let mut out = String::with_capacity(existing.len() + block.len() + 4);
     let mut in_audio = false;
     let mut replaced = false;
+    // Comments between `[audio]` and its first key, held until the keys are written after them.
+    let mut leading = String::new();
+    let mut keys_pending = false;
+
+    fn flush(out: &mut String, leading: &mut String, keys: &str, keys_pending: &mut bool) {
+        if *keys_pending {
+            out.push_str(keys);
+            *keys_pending = false;
+        }
+        out.push_str(leading);
+        leading.clear();
+    }
 
     for line in existing.split_inclusive('\n') {
         let trimmed = line.trim();
         let is_header = trimmed.starts_with('[') && !trimmed.starts_with("[[");
         if is_header {
             let header_name = trimmed.trim_start_matches('[').split(']').next().unwrap_or("").trim();
-            if header_name == "audio" {
-                if !replaced {
-                    out.push_str(&block);
-                    if !out.ends_with('\n') {
-                        out.push('\n');
-                    }
-                    replaced = true;
+            if in_audio {
+                // The table had no keys: they go straight under its header.
+                flush(&mut out, &mut leading, keys, &mut keys_pending);
+            }
+            in_audio = header_name == "audio";
+            if in_audio {
+                if replaced {
+                    // A second `[audio]` table: its keys are already written above.
+                    continue;
                 }
-                in_audio = true;
-                continue;
-            } else if in_audio {
-                in_audio = false;
-                if !out.ends_with("\n\n") {
+                out.push_str(line);
+                if !out.ends_with('\n') {
                     out.push('\n');
                 }
+                replaced = true;
+                keys_pending = true;
+                continue;
             }
         }
         if !in_audio {
             out.push_str(line);
+            continue;
         }
+        let is_key = !trimmed.is_empty() && !trimmed.starts_with('#');
+        if is_key {
+            if keys_pending {
+                out.push_str(&leading);
+                leading.clear();
+                out.push_str(keys);
+                keys_pending = false;
+            }
+        } else if keys_pending {
+            leading.push_str(line);
+        } else {
+            out.push_str(line);
+        }
+    }
+    if in_audio {
+        flush(&mut out, &mut leading, keys, &mut keys_pending);
     }
 
     if !replaced {
@@ -221,5 +256,16 @@ mod tests {
         assert_eq!(updated.matches("[audio]").count(), 1);
         assert!(updated.contains("[tutor]\nbase_url = \"https://x\""));
         assert_eq!(AudioSettings::parse(&updated), Ok(settings));
+        // Comments in the table, and the ones above the next table, survive a save.
+        let commented = "[audio]\n# Volumes\nmaster = 0.9\nmute = false\n\n# Lumen's model\n\n[tutor]\nmodel = \"m\"\n";
+        let saved = upsert_audio_section(commented, &settings);
+        assert!(saved.starts_with("[audio]\n# Volumes\nmaster = 0.50\n"), "{saved}");
+        assert!(saved.contains("mute = true\n\n# Lumen's model\n\n[tutor]\n"), "{saved}");
+        assert_eq!(saved.matches("master").count(), 1);
+        assert_eq!(AudioSettings::parse(&saved), Ok(settings));
+        // A table with no keys gets them under its header, before the next table's comment.
+        let empty = upsert_audio_section("[audio]\n# Lumen's model\n[tutor]\n", &settings);
+        assert!(empty.starts_with("[audio]\nmaster = 0.50\n"), "{empty}");
+        assert!(empty.ends_with("# Lumen's model\n[tutor]\n"), "{empty}");
     }
 }

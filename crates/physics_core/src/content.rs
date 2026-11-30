@@ -8,6 +8,7 @@ pub enum Domain {
     Mechanics,
     Electromagnetism,
     Thermodynamics,
+    Optics,
     Integrated,
 }
 
@@ -837,5 +838,11 @@ mod tests {
                 assert!(!derivation.contains("9.8"), "{} derivation mentions Earth's g", concept.id);
             }
         }
+    }
+
+    #[test]
+    fn optics_domain_deserializes_from_ron() {
+        let domain: Domain = ron::from_str("Optics").expect("Optics domain parses");
+        assert_eq!(domain, Domain::Optics);
     }
 }

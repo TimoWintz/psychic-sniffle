@@ -22,7 +22,7 @@ Nothing depends on `game`.
 | `expr` | calculator: parser and evaluator for expressions with units and named variables; reports dimension errors |
 | `ballistics` | closed-form projectile motion: position at a time, time and place of landing, height at a distance |
 | `beam` | the beam, chapter 1.1's side-machine: its seeded loads, what a release does with the blocks on its seats, and the tests that the last load can't be fiddled into |
-| `materials` | the materials table (density, specific heat, conductivity, resistivity, colour) |
+| `materials` | the materials table (density, specific heat, conductivity, resistivity, refractive index, colour) |
 | `puzzle` | chapter and puzzle definitions, seeded instance generation, evaluation of committed inputs, worked solutions |
 | `demo` | each station's experiment, decided in closed form like a test: strobe times, the dropped and fired blocks, the two-angle shots |
 | `content` | chapter words as data: briefs, concept pages and where each is found, each page's Earth scene and quiz, experiment questions, the side-machines off the road; the light the chapter is played in (`Light`, a preset the game draws) |

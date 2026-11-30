@@ -865,8 +865,8 @@ pub fn pick(game: &mut Game, ui_state: &mut Ui, concept_id: &str, question: usiz
 
 fn materials(ui: &mut egui::Ui) {
     ui.label(RichText::new("Materials (one block is one cubic metre)").strong());
-    egui::Grid::new("materials").num_columns(5).striped(true).show(ui, |ui| {
-        for heading in ["", "density\nkg/m³", "specific heat\nJ/(kg K)", "conductivity\nW/(m K)", "resistivity\nohm m"] {
+    egui::Grid::new("materials").num_columns(6).striped(true).show(ui, |ui| {
+        for heading in ["", "density\nkg/m³", "specific heat\nJ/(kg K)", "conductivity\nW/(m K)", "resistivity\nohm m", "index\nn"] {
             ui.label(RichText::new(heading).small().color(DIM));
         }
         ui.end_row();
@@ -877,6 +877,7 @@ fn materials(ui: &mut egui::Ui) {
             ui.label(sig(p.specific_heat, 3));
             ui.label(sig(p.thermal_conductivity, 2));
             ui.label(if p.resistivity.is_finite() { format!("{:.1e}", p.resistivity) } else { "insulator".into() });
+            ui.label(if let Some(n) = p.refractive_index { sig(n, 3) } else { "opaque".into() });
             ui.end_row();
         }
     });

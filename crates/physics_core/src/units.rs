@@ -250,6 +250,8 @@ pub fn lookup_unit(symbol: &str) -> Option<Quantity> {
         "m" => q(1.0, Dim::LENGTH),
         "cm" => q(1e-2, Dim::LENGTH),
         "mm" => q(1e-3, Dim::LENGTH),
+        "um" | "μm" => q(1e-6, Dim::LENGTH),
+        "nm" => q(1e-9, Dim::LENGTH),
         "km" => q(1e3, Dim::LENGTH),
         "s" => q(1.0, Dim::TIME),
         "ms" => q(1e-3, Dim::TIME),
@@ -326,5 +328,13 @@ mod tests {
         assert_eq!(sig(999.96, 4), "1000");
         assert_eq!(sig(58.0, 4), "58.00");
         assert_eq!(sig(1.0e-7, 3), "1.00e-7");
+    }
+
+    #[test]
+    fn optical_wavelength_units() {
+        assert_eq!(lookup_unit("nm"), Some(Quantity::metres(1e-9)));
+        assert_eq!(lookup_unit("um"), Some(Quantity::metres(1e-6)));
+        assert_eq!(lookup_unit("μm"), Some(Quantity::metres(1e-6)));
+        assert_eq!(Quantity::metres(550e-9).display_in("nm"), "550.0 nm");
     }
 }

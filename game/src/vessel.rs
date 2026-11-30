@@ -9,10 +9,13 @@
 //!   quartz lights. The rest of the skiff stays dark: its power, hull and drive are later chapters'.
 
 use crate::island::Sites;
-use crate::sim::TILLER_SIZE;
-use crate::state::{BuildWorld, Mode, WorldEntity, not_paused};
+use crate::player::{OrbitCamera, Player};
+use crate::ruler::Ruler;
+use crate::sim::{Sim, TILLER_SIZE};
+use crate::state::{BuildWorld, Game, Mode, Ui, WorldEntity, not_paused};
 use crate::waking::{MachineTrim, Waking, beam_shines};
 use bevy::prelude::*;
+use bevy_egui::input::EguiWantsInput;
 use physics_core::materials::Material;
 
 /// The skiff's length along the slipway, and its half-beam amidships at the gunwale.
@@ -67,12 +70,26 @@ pub fn sight_parts(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMat
     ]
 }
 
+/// How close to the skiff's hull centreline the avatar must stand to inspect it.
+const SKIFF_REACH: f32 = 5.5;
+
+/// Tracks whether the camera is currently framed on the skiff inspection view.
+#[derive(Resource, Default)]
+struct SkiffInspect {
+    frame_shown: bool,
+}
+
 pub struct VesselPlugin;
 
 impl Plugin for VesselPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(BuildWorld, spawn_skiff)
-            .add_systems(Update, ((take_helm, place_sight).run_if(in_state(Mode::Playing)).run_if(not_paused), settle_helm.run_if(not_paused)));
+        app.init_resource::<SkiffInspect>().add_systems(BuildWorld, spawn_skiff).add_systems(
+            Update,
+            (
+                (take_helm, place_sight, inspect_proximity, frame_skiff).chain().run_if(in_state(Mode::Playing)).run_if(not_paused),
+                settle_helm.run_if(not_paused),
+            ),
+        );
     }
 }
 
@@ -162,6 +179,7 @@ fn spawn_skiff(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
         },
     );
     commands.insert_resource(helm);
+    commands.insert_resource(SkiffInspect::default());
 }
 
 /// Once the north gate has woken (the ridge's pass, and its wake), the skiff takes its helm: the
@@ -262,4 +280,79 @@ pub fn fitted_at(sites: &Sites) -> Vec3 {
     let mut at = ledge.origin - ledge.direction * 3.0 + side * 1.0;
     at.y = sites.channel_well.y as f32;
     at
+}
+
+/// Whether the avatar at `feet` stands close enough to the skiff on `slipway` to inspect it.
+pub fn near_skiff(feet: Vec3, slipway: Vec3) -> bool {
+    if (feet.y - slipway.y).abs() > 5.0 {
+        return false;
+    }
+    let half = LENGTH / 2.0;
+    let clamped_z = feet.z.clamp(slipway.z - half, slipway.z + half);
+    Vec2::new(feet.x, feet.z).distance(Vec2::new(slipway.x, clamped_z)) <= SKIFF_REACH
+}
+
+/// E beside the skiff opens or closes its inspection panel once the helm is in place.
+#[allow(clippy::too_many_arguments)]
+fn inspect_proximity(
+    keys: Res<ButtonInput<KeyCode>>,
+    wants: Res<EguiWantsInput>,
+    sites: Res<Sites>,
+    game: Res<Game>,
+    sim: Res<Sim>,
+    beam: Res<crate::beam::Beam>,
+    waking: Res<Waking>,
+    mut ui: ResMut<Ui>,
+    player: Single<&Transform, With<Player>>,
+) {
+    let available = game.save.chapter_complete(&game.chapter) && beam_shines(waking.shown);
+    let near = available && near_skiff(player.translation, sites.slipway);
+    if ui.near_skiff != near {
+        ui.near_skiff = near;
+    }
+    if ui.skiff_open && !near {
+        ui.skiff_open = false;
+    }
+    if near && !wants.wants_any_keyboard_input() && !crate::ui::hud_hidden(&waking, &sim, &beam) && keys.just_pressed(KeyCode::KeyE) {
+        ui.skiff_open = !ui.skiff_open;
+        if ui.skiff_open {
+            ui.station = None;
+            ui.beam_open = false;
+        }
+    }
+}
+
+/// Frame the skiff and its lit helm in the left side of the screen while inspecting it.
+fn frame_skiff(ui: Res<Ui>, sites: Res<Sites>, mut orbit: ResMut<OrbitCamera>, mut ruler: ResMut<Ruler>, mut inspect: ResMut<SkiffInspect>) {
+    if ui.skiff_open == inspect.frame_shown {
+        return;
+    }
+    inspect.frame_shown = ui.skiff_open;
+    if ui.skiff_open {
+        let half = LENGTH / 2.0;
+        let min = sites.slipway + Vec3::new(-HALF_BEAM - 1.0, 0.0, -half - 1.0);
+        let max = sites.slipway + Vec3::new(HALF_BEAM + 1.0, GUNWALE + 2.5, half + 1.0);
+        orbit.frame_angled_view(min, max, Vec3::NEG_Z, -0.55, 0.24, true);
+    } else {
+        ruler.put_away();
+        if !ui.at_console() {
+            orbit.ease_home();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skiff_reach_covers_stern_and_sides_only() {
+        let slipway = Vec3::new(100.0, 12.0, 30.0);
+        // Standing beside the stern or amidships on the quay is in reach.
+        assert!(near_skiff(slipway + Vec3::new(0.0, 0.0, LENGTH / 2.0 + 3.0), slipway));
+        assert!(near_skiff(slipway + Vec3::new(HALF_BEAM + 2.0, 0.0, 0.0), slipway));
+        // Across the quay or far below is out of reach.
+        assert!(!near_skiff(slipway + Vec3::new(12.0, 0.0, 0.0), slipway));
+        assert!(!near_skiff(slipway + Vec3::new(0.0, -7.0, 0.0), slipway));
+    }
 }

@@ -504,6 +504,9 @@ pub struct Ui {
     /// Whether the beam's console is open, and whether the avatar stands at it (see `beam`).
     pub beam_open: bool,
     pub near_beam: bool,
+    /// Whether the skiff inspection panel is open, and whether the avatar stands beside the skiff.
+    pub skiff_open: bool,
+    pub near_skiff: bool,
     /// Set by a console's "Briefing" button to reopen Lumen's station dialogue chips.
     pub request_briefing: bool,
     /// Set by a station's "Try it first" button to open Lumen's conceptual experiment prompt.
@@ -580,9 +583,10 @@ pub struct Anim {
 }
 
 impl Ui {
-    /// Whether a console is open, a station's or the beam's: the avatar stays at it.
+    /// Whether a console or inspection panel is open (a station, the beam, or the skiff): the avatar
+    /// stays at it.
     pub fn at_console(&self) -> bool {
-        self.station.is_some() || self.beam_open
+        self.station.is_some() || self.beam_open || self.skiff_open
     }
 
     /// Open the handbook at a page.

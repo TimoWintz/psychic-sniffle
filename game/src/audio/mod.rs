@@ -200,6 +200,7 @@ struct ObserverState {
     crawler_walked: f32,
     last_station: Option<usize>,
     last_beam_open: bool,
+    last_skiff_open: bool,
     last_notebook_open: bool,
     last_handbook_open: bool,
     last_tutor_open: bool,
@@ -514,6 +515,7 @@ fn observe_cues(
         obs.last_crawler_u = Some(sim.crawler_u());
         obs.last_station = ui.station;
         obs.last_beam_open = ui.beam_open;
+        obs.last_skiff_open = ui.skiff_open;
         obs.last_notebook_open = ui.notebook_open;
         obs.last_handbook_open = ui.handbook_open;
         obs.last_tutor_open = ui.tutor_open;
@@ -588,13 +590,14 @@ fn observe_cues(
     obs.last_crawler_u = Some(cu);
 
     // Station & UI panels.
-    let console_now = ui.station.is_some() || ui.beam_open;
-    let console_was = obs.last_station.is_some() || obs.last_beam_open;
+    let console_now = ui.at_console();
+    let console_was = obs.last_station.is_some() || obs.last_beam_open || obs.last_skiff_open;
     if console_now != console_was {
         cues.write(Sound { cue: Cue::StationOpen { open: console_now }, gain: 1.0 });
     }
     obs.last_station = ui.station;
     obs.last_beam_open = ui.beam_open;
+    obs.last_skiff_open = ui.skiff_open;
 
     for (now, prev) in [
         (ui.notebook_open, &mut obs.last_notebook_open),

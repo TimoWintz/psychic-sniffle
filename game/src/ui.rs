@@ -163,6 +163,7 @@ fn handle_escape(ui: &mut Ui, ruler: &mut Ruler) {
     } else if ui.at_console() {
         ui.station = None;
         ui.beam_open = false;
+        ui.skiff_open = false;
     } else if ui.notebook_open || ui.handbook_open || ui.tutor_open || ui.controls_open {
         ui.notebook_open = false;
         ui.handbook_open = false;
@@ -248,6 +249,9 @@ pub fn draw(
         && !panel_hidden
     {
         station_panel(&ctx, game, ui_state, sim, puzzle);
+    }
+    if ui_state.skiff_open && !panel_hidden {
+        skiff_panel(&ctx, game, ui_state, &mut session, cues.as_deref_mut());
     }
     if ruler.in_use() {
         ruler_panel(&ctx, game, ui_state, ruler);
@@ -428,7 +432,7 @@ fn dock(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &mut Rul
                 .collect();
             match game.next_unsolved() {
                 Some(next) => ui.label(format!("{marks} Next: {}", game.def(next).task)),
-                None => ui.label(RichText::new(format!("{marks} {} installed. Chapter complete.", game.chapter.part)).color(GOOD)),
+                None => ui.label(RichText::new(format!("{marks} {} installed. Inspect the skiff on the quay.", game.chapter.part)).color(GOOD)),
             };
             if let Some(problem) = &game.save_problem {
                 ui.colored_label(BAD, problem);
@@ -518,6 +522,10 @@ fn hints(ctx: &egui::Context, game: &Game, waking: &Waking, ui_state: &mut Ui, r
         Some("Note a reading, or press R or Esc to close.".to_string())
     } else if let Some(line) = crate::carry::hint(carry).filter(|_| !ui_state.at_console()) {
         Some(line)
+    } else if ui_state.skiff_open {
+        Some("E or Esc: leave skiff".to_string())
+    } else if ui_state.near_skiff {
+        Some("E: Inspect the skiff".to_string())
     } else if ui_state.beam_open {
         Some("E or Esc: leave console".to_string())
     } else if ui_state.near_beam {
@@ -624,6 +632,113 @@ fn carry_badge(ctx: &egui::Context, carry: &Carry) {
     painter.rect_filled(rect, 4.0, Color32::from_rgba_unmultiplied(12, 20, 32, 220));
     painter.rect_stroke(rect, 4.0, egui::Stroke::new(1.2, accent), egui::StrokeKind::Inside);
     painter.galley(rect.min + egui::vec2(7.0, 4.0), galley, Color32::WHITE);
+}
+
+/// Inspection panel for the builders' skiff on the north quay: shows which Tier 1 parts are awake
+/// and summarizes the completed chapter.
+fn skiff_panel(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mut SessionControl, cues: Option<&mut Messages<crate::audio::Sound>>) {
+    if let Some(resp) = egui::Window::new("The builders' skiff")
+        .id(egui::Id::new("skiff-inspect"))
+        .collapsible(false)
+        .resizable(false)
+        .default_width(400.0)
+        .default_height(ctx.content_rect().height() - 30.0)
+        .anchor(Align2::RIGHT_TOP, [-10.0, 10.0])
+        .show(ctx, |ui| {
+            ui.set_width(400.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("Tier {} · {}", game.tier.number, game.tier.goal)).small().color(DIM));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Leave (E)").clicked() {
+                        ui_state.skiff_open = false;
+                    }
+                });
+            });
+            ui.separator();
+            egui::ScrollArea::vertical().max_height(ctx.content_rect().height() - 110.0).show(ui, |ui| {
+                ui.label("The skiff lies on the builders' slipway, pointed across the strait towards the main hull.");
+                ui.add_space(8.0);
+                ui.label(RichText::new("Skiff systems").strong());
+                ui.add_space(4.0);
+                let helm_quality = game.chapter.puzzles.last().and_then(|p| game.save.progress(&p.id).quality());
+                let helm_status = match helm_quality {
+                    Some(Quality::Pristine) => "Awake · pristine",
+                    Some(Quality::Serviceable) => "Awake · serviceable",
+                    None => "Awake",
+                };
+                egui::Grid::new("skiff-parts").num_columns(2).spacing([14.0, 4.0]).striped(true).show(ui, |ui| {
+                    ui.label(RichText::new("Helm (1.1)").strong());
+                    ui.label(RichText::new(helm_status).strong().color(GOOD));
+                    ui.end_row();
+                    for (part, chapter) in [
+                        ("Lamps and power loop", "1.2 First Light"),
+                        ("Winch and hull stones", "1.3 The Haul"),
+                        ("Refired hull stones", "1.4 The Forge"),
+                        ("Drive", "1.5 The Lift"),
+                        ("Beacon", "1.6 The Beacon"),
+                    ] {
+                        ui.label(RichText::new(format!("{part} ({chapter})")).color(DIM));
+                        ui.label(RichText::new("Asleep").color(DIM));
+                        ui.end_row();
+                    }
+                });
+                ui.add_space(6.0);
+                ui.label(RichText::new("Once the rest of the skiff wakes in later chapters, it can carry you across the strait.").small().color(DIM));
+
+                ui.add_space(8.0);
+                ui.separator();
+                ui.label(RichText::new(format!("Chapter {} summary · {}", game.chapter.id, game.chapter.title)).strong());
+                ui.add_space(4.0);
+                egui::Grid::new("chapter-recap").num_columns(3).spacing([12.0, 4.0]).striped(true).show(ui, |ui| {
+                    for def in &game.chapter.puzzles {
+                        let progress = game.save.progress(&def.id);
+                        let (label, colour) = match progress.quality() {
+                            Some(Quality::Pristine) => ("Pristine", GOOD),
+                            Some(Quality::Serviceable) => ("Serviceable", LUMEN),
+                            None => ("Unsolved", DIM),
+                        };
+                        let tests = progress.attempts.len();
+                        let word = if tests == 1 { "test" } else { "tests" };
+                        ui.label(&def.title);
+                        ui.label(RichText::new(label).strong().color(colour));
+                        ui.label(RichText::new(format!("{tests} {word}")).small().color(DIM));
+                        ui.end_row();
+                    }
+                });
+
+                ui.add_space(6.0);
+                if let Some(g) = game.save.notebook.get("g") {
+                    ui.label(format!("Measured planet gravity: {}", g.quantity.display()));
+                }
+                let main_pages: Vec<_> = game.chapter.concepts.iter().filter(|c| !matches!(c.found, physics_core::content::Found::Side(_))).collect();
+                let found = main_pages.iter().filter(|c| game.page_found(&c.id)).count();
+                let ticked = main_pages.iter().filter(|c| game.save.quiz_done(&game.chapter, &c.id)).count();
+                ui.label(
+                    RichText::new(format!("Handbook pages: {found} of {} found · {ticked} of {} quizzes ticked", main_pages.len(), main_pages.len()))
+                        .color(DIM),
+                );
+                if crate::beam::woken(game) {
+                    ui.label(RichText::new("Off the road: The beam is awake.").color(GOOD));
+                }
+
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui.button(RichText::new("Keep exploring").strong()).clicked() {
+                        ui_state.skiff_open = false;
+                    }
+                    if ui.button("Main menu").clicked() {
+                        crate::audio::emit(cues, crate::audio::Cue::UiClick);
+                        ui_state.skiff_open = false;
+                        session.pending = Some(SessionAction::ReturnToMenu);
+                    }
+                });
+            });
+        })
+    {
+        record_rect(ui_state, resp.response.rect);
+    }
 }
 
 fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &mut Sim, puzzle: usize) {
@@ -1490,6 +1605,11 @@ mod tests {
         // 5. Esc again resumes.
         handle_escape(&mut ui, &mut ruler);
         assert!(!ui.paused);
+
+        // Esc also closes the skiff inspection panel before pausing.
+        ui.skiff_open = true;
+        handle_escape(&mut ui, &mut ruler);
+        assert!(!ui.skiff_open && !ui.at_console() && !ui.paused);
     }
 
     #[test]

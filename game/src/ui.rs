@@ -23,7 +23,7 @@ use egui::{Align2, Color32, RichText};
 use physics_core::ballistics::FlightEnd;
 use physics_core::content::PuzzleDef;
 use physics_core::expr::{evaluate, is_function};
-use physics_core::notebook::source;
+use physics_core::notebook::{Entry, source};
 use physics_core::progress::{Attempt, Quality};
 use physics_core::puzzle::{Ch1Layout, InputSource, Inputs, Instance, Outcome, Playback, PuzzleKind};
 use physics_core::units::{Quantity, lookup_unit, sig};
@@ -248,7 +248,7 @@ pub fn draw(
     if let Some(puzzle) = ui_state.station
         && !panel_hidden
     {
-        station_panel(&ctx, game, ui_state, sim, puzzle);
+        station_panel(&ctx, game, ui_state, sim, ruler, puzzle);
     }
     if ui_state.skiff_open && !panel_hidden {
         skiff_panel(&ctx, game, ui_state, &mut session, cues.as_deref_mut());
@@ -741,7 +741,7 @@ fn skiff_panel(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mu
     }
 }
 
-fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &mut Sim, puzzle: usize) {
+fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &mut Sim, ruler: &mut Ruler, puzzle: usize) {
     let def = game.def(puzzle).clone();
     let instance = game.instance(puzzle);
     let specs = instance.inputs();
@@ -757,7 +757,7 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
         .anchor(Align2::RIGHT_TOP, [-10.0, 10.0])
         .show(ctx, |ui| {
             ui.set_width(400.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 if ui.button(RichText::new("Briefing").color(LUMEN)).on_hover_text("Talk through this station with Lumen").clicked() {
                     ui_state.request_briefing = true;
                 }
@@ -778,6 +778,10 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                     {
                         ui_state.request_experiment = true;
                     }
+                }
+                let ruler_label = if ruler.in_use() { RichText::new("Ruler (R)").color(LUMEN) } else { RichText::new("Ruler (R)") };
+                if ui.add_enabled(!sim.busy(), egui::Button::new(ruler_label)).on_hover_text("Measure distances with the ruler (R)").clicked() {
+                    toggle_ruler(ruler);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Leave (E)").clicked() {
@@ -1379,10 +1383,77 @@ fn insert_into_target(ui_state: &mut Ui, name: &str) {
     target.push_str(name);
 }
 
+/// Whether a notebook entry is relevant to `kind` when the "This station" filter is active.
+/// Calibrated constants and calculated values always stay visible.
+fn entry_relevant_to_station(entry: &Entry, kind: PuzzleKind) -> bool {
+    if matches!(entry.source.as_str(), source::CALIBRATED | source::CALCULATED) {
+        return true;
+    }
+    let label = entry.label.to_ascii_lowercase();
+    match kind {
+        PuzzleKind::Rail => label.contains("rail"),
+        PuzzleKind::Chase => ["haul", "crawler", "transfer", "timing post"].iter().any(|k| label.contains(k)),
+        PuzzleKind::Gravity => ["cliff", "quarry", "overhang", "shutter", "landing slab"].iter().any(|k| label.contains(k)),
+        PuzzleKind::Channel => entry.source == source::PLATE || ["ledge", "platform", "channel"].iter().any(|k| label.contains(k)),
+        PuzzleKind::Ridge => ["tilting", "ridge", "landing circle"].iter().any(|k| label.contains(k)),
+    }
+}
+
+/// Indices into `entries` in display order: calibrated planetary constants (`g`) pinned first,
+/// followed by the remaining entries, optionally filtered to the open station.
+fn ordered_notebook_indices(entries: &[Entry], filter_kind: Option<PuzzleKind>) -> Vec<usize> {
+    let keep = |e: &Entry| filter_kind.is_none_or(|kind| entry_relevant_to_station(e, kind));
+    let mut out = Vec::with_capacity(entries.len());
+    for (i, entry) in entries.iter().enumerate() {
+        if entry.source == source::CALIBRATED && keep(entry) {
+            out.push(i);
+        }
+    }
+    for (i, entry) in entries.iter().enumerate() {
+        if entry.source != source::CALIBRATED && keep(entry) {
+            out.push(i);
+        }
+    }
+    out
+}
+
+/// Find a typed blueprint input on the open station whose dimension matches `q`, preferring the
+/// most recently focused blueprint field if it matches.
+fn matching_blueprint_field(instance: &Instance, q: Quantity, last_input: Option<InputTarget>, puzzle: usize) -> Option<(usize, &'static str)> {
+    let specs = instance.inputs();
+    if let Some(InputTarget::Blueprint(p, idx)) = last_input
+        && p == puzzle
+        && let Some(spec) = specs.get(idx)
+        && spec.source == InputSource::Typed
+        && spec.dim == q.dim
+    {
+        return Some((idx, spec.label));
+    }
+    specs.iter().enumerate().find(|(_, s)| s.source == InputSource::Typed && s.dim == q.dim).map(|(idx, s)| (idx, s.label))
+}
+
 fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &mut Ruler, room: f32) {
     if game.save.notebook.entries.is_empty() {
         ui.label(RichText::new("No readings yet. Use the ruler (R) or stopwatch.").color(DIM));
     }
+    let open_kind = ui_state.station.map(|p| game.def(p).kind);
+    let mut filter_height = 0.0;
+    if let Some(kind) = open_kind
+        && !game.save.notebook.entries.is_empty()
+    {
+        let total = game.save.notebook.entries.len();
+        let shown = ordered_notebook_indices(&game.save.notebook.entries, Some(kind)).len();
+        ui.horizontal(|ui| {
+            if ui.selectable_label(!ui_state.notebook_station_only, format!("All ({total})")).clicked() {
+                ui_state.notebook_station_only = false;
+            }
+            if ui.selectable_label(ui_state.notebook_station_only, format!("This station ({shown})")).clicked() {
+                ui_state.notebook_station_only = true;
+            }
+        });
+        filter_height = 24.0;
+    }
+    let indices = ordered_notebook_indices(&game.save.notebook.entries, ui_state.notebook_station_only.then_some(open_kind).flatten());
     let mut remove = None;
     let mut insert = None;
     let mut start_rename = None;
@@ -1390,10 +1461,16 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
     let mut cancel_rename = false;
     let mut rename_error: Option<String> = None;
     // The calculator under the entries needs about this much.
-    let entries_room = (room - 105.0).max(30.0);
+    let entries_room = (room - 115.0 - filter_height).max(30.0);
     egui::ScrollArea::vertical().id_salt("notebook-entries").max_height(entries_room).show(ui, |ui| {
+        if indices.is_empty() && !game.save.notebook.entries.is_empty() {
+            ui.label(RichText::new("No readings for this station yet. Switch to All to see earlier ones.").small().color(DIM));
+            return;
+        }
         egui::Grid::new("notebook").num_columns(4).striped(true).show(ui, |ui| {
-            for entry in &game.save.notebook.entries {
+            for idx in indices {
+                let entry = &game.save.notebook.entries[idx];
+                let pinned = entry.source == source::CALIBRATED;
                 let editing = ui_state.renaming_entry.as_ref().is_some_and(|(orig, _)| orig == &entry.name);
                 if editing {
                     let (orig, draft) = ui_state.renaming_entry.as_mut().expect("checked above");
@@ -1426,14 +1503,18 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                         }
                     }
                 } else {
-                    if ui
-                        .small_button(RichText::new(&entry.name).strong().monospace())
-                        .on_hover_text("Click to insert into the calculator or blueprint")
-                        .clicked()
-                    {
+                    let name_text =
+                        if pinned { RichText::new(&entry.name).strong().monospace().color(LUMEN) } else { RichText::new(&entry.name).strong().monospace() };
+                    let tip = if pinned {
+                        "Planet constant (pinned). Click to insert into the calculator or blueprint."
+                    } else {
+                        "Click to insert into the calculator or blueprint"
+                    };
+                    if ui.small_button(name_text).on_hover_text(tip).clicked() {
                         insert = Some(entry.name.clone());
                     }
-                    ui.label(entry.quantity.display());
+                    let val_text = if pinned { RichText::new(entry.quantity.display()).color(LUMEN) } else { RichText::new(entry.quantity.display()) };
+                    ui.label(val_text);
                     ui.label(RichText::new(&entry.label).small().color(DIM)).on_hover_text(format!("Source: {}", entry.source));
                     ui.horizontal(|ui| {
                         if ui.small_button("Rename").on_hover_text("Rename this entry").clicked() {
@@ -1492,7 +1573,14 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
     }
 
     ui.separator();
-    ui.label(RichText::new("Calculator").strong());
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Calculator").strong());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(RichText::new("Syntax ?").small().color(DIM)).on_hover_text(
+                "Operators: +  -  *  /  ^  ( )\nFunctions: sqrt, sin, cos, tan, asin, acos, atan, ln, exp, abs\nAngles and constants: deg, rad, pi\nExample: sqrt(2 * h1 / g)",
+            );
+        });
+    });
     let calc_id = ui.make_persistent_id("notebook-calculator");
     if ui.ctx().memory(|m| m.has_focus(calc_id)) && !ui_state.calc_history.is_empty() {
         let mut recalled = false;
@@ -1545,10 +1633,20 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
     if !expression.is_empty() {
         match evaluate(&expression, &game.save.notebook) {
             Ok(q) => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.colored_label(GOOD, format!("= {}", q.display()));
                     if q.dim.is_none() {
                         ui.label(RichText::new(format!("(as an angle: {} deg)", sig(q.value.to_degrees(), 4))).small().color(DIM));
+                    }
+                    if let Some(puzzle) = ui_state.station {
+                        let instance = game.instance(puzzle);
+                        if let Some((idx, label)) = matching_blueprint_field(&instance, q, ui_state.last_input, puzzle)
+                            && ui.small_button(format!("Use in {label}")).on_hover_text("Copy this expression into the station blueprint").clicked()
+                        {
+                            ui_state.drafts[puzzle].resize(instance.inputs().len(), String::new());
+                            ui_state.drafts[puzzle][idx] = expression.clone();
+                            push_history(&mut ui_state.calc_history, &text);
+                        }
                     }
                 });
                 match name {
@@ -1795,5 +1893,47 @@ mod tests {
             }
             other => panic!("expected chase playbacks, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn notebook_pins_calibrated_constants_and_filters_by_station() {
+        let entries = vec![
+            Entry {
+                name: "d1".into(),
+                label: "horizontal distance, Rail cart: starting point to Rail marker: centre".into(),
+                quantity: Quantity::metres(12.0),
+                source: source::RULER.into(),
+            },
+            Entry { name: "t1".into(), label: "cliff rim: fall time".into(), quantity: Quantity::seconds(1.4), source: source::STOPWATCH.into() },
+            Entry { name: "g".into(), label: "planet gravity".into(), quantity: Quantity::acceleration(11.0), source: source::CALIBRATED.into() },
+            Entry {
+                name: "vmin".into(),
+                label: "lowest speed of the ledge launcher's dial".into(),
+                quantity: Quantity::speed(10.0),
+                source: source::PLATE.into(),
+            },
+            Entry { name: "v".into(), label: "sqrt(2 * h1 / g)".into(), quantity: Quantity::speed(12.0), source: source::CALCULATED.into() },
+        ];
+        // Unfiltered: calibrated constant `g` is pinned first, preserving relative order of the rest.
+        assert_eq!(ordered_notebook_indices(&entries, None), vec![2, 0, 1, 3, 4]);
+        // Filtered to Channel: keeps calibrated `g`, plate `vmin`, and calculated `v`, hiding rail & cliff readings.
+        assert_eq!(ordered_notebook_indices(&entries, Some(PuzzleKind::Channel)), vec![2, 3, 4]);
+        // Filtered to Gravity: keeps calibrated `g`, cliff drop `t1`, and calculated `v`.
+        assert_eq!(ordered_notebook_indices(&entries, Some(PuzzleKind::Gravity)), vec![2, 1, 4]);
+    }
+
+    #[test]
+    fn calculator_matches_typed_blueprint_fields_by_dimension() {
+        let layout = Ch1Layout::generate(7);
+        // Channel has [Placed(Length), Typed(Speed)]: length should NOT match the placed slot.
+        let channel = Instance::new(PuzzleKind::Channel, &layout);
+        assert_eq!(matching_blueprint_field(&channel, Quantity::metres(4.0), None, 3), None);
+        assert_eq!(matching_blueprint_field(&channel, Quantity::speed(12.0), None, 3), Some((1, "Launch speed")));
+
+        // Ridge has [Typed(Angle/None), Typed(Speed)]: both match their respective dimensions.
+        let ridge = Instance::new(PuzzleKind::Ridge, &layout);
+        assert_eq!(matching_blueprint_field(&ridge, Quantity::number(0.8), None, 4), Some((0, "Launch angle")));
+        assert_eq!(matching_blueprint_field(&ridge, Quantity::speed(20.0), None, 4), Some((1, "Launch speed")));
+        assert_eq!(matching_blueprint_field(&ridge, Quantity::seconds(2.0), None, 4), None);
     }
 }

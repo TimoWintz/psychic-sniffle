@@ -507,6 +507,8 @@ pub struct Ui {
     /// Whether the skiff inspection panel is open, and whether the avatar stands beside the skiff.
     pub skiff_open: bool,
     pub near_skiff: bool,
+    /// Whether the notebook filters entries to the open station (calibrated constants always stay visible).
+    pub notebook_station_only: bool,
     /// Set by a console's "Briefing" button to reopen Lumen's station dialogue chips.
     pub request_briefing: bool,
     /// Set by a station's "Try it first" button to open Lumen's conceptual experiment prompt.

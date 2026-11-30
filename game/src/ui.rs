@@ -613,7 +613,7 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
     }
 }
 
-/// Floating world-space badge beside a carry placement ghost (drop tower notch, jack frame height,
+/// Floating world-space badge beside a carry placement ghost (quarry drop lip, jack frame height,
 /// or beam seat).
 fn carry_badge(ctx: &egui::Context, carry: &Carry) {
     let Some((screen_px, text, is_put)) = &carry.badge else { return };

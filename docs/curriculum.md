@@ -342,7 +342,7 @@ target.
   The push is read off a plate. The player places the stop block where the sled will stop, in a row
   of slots along the run.
 - It needs a friction simulator in `physics_core`, tested against closed form; the row of slots, as
-  another `carry::Slot` (the cart, the tower's notches and the jack frame are the ones built); and a
+  another `carry::Slot` (the cart and the jack frame are the ones built); and a
   guesser test (see "What makes guessing a bad strategy").
 - A row of slots alone is a handful of options, the trap the first stacking version fell into: a guesser
   found it in 2.8 tests. So make the slots fine and the target tight, or combine the placement with a

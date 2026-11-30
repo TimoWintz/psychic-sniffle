@@ -156,7 +156,7 @@ the island beautiful must leave them the first thing the eye finds at a puzzle.
 
 ## Title and intro
 
-The game opens on a title menu (for now only Start). Behind it the intro plays on a loop, in attract
+The game opens on a title menu (Continue/Start, 3-slot save management, audio settings and Quit). Behind it the intro plays on a loop, in attract
 mode: how the castaway came to be here, going back through the levels from the last to the first,
 seen from above.
 
@@ -522,5 +522,5 @@ and honest when the player is wrong (see [writing.md](writing.md)).
 
 ## Out of scope for the slice
 
-Mining or free building (only what we have marked moves, and only where a puzzle has room for it), inventory, multiplayer, sound, saving more than chapter progress, tiers 2 and 3
+Mining or free building (only what we have marked moves, and only where a puzzle has room for it), inventory, multiplayer, saving more than chapter progress, tiers 2 and 3
 content, the relay server for the tutor.

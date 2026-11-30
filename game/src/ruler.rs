@@ -122,7 +122,7 @@ fn spawn_pins(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mate
 #[derive(Component)]
 struct PinMark(usize);
 
-/// Pins on things that move (the ledge launcher's release point, the light gate) move with them.
+/// Pins on things that move (the ledge launcher's release point) move with them.
 fn follow_pins(sites: Res<Sites>, mut marks: Query<(&PinMark, &mut Transform)>) {
     if !sites.is_changed() {
         return;

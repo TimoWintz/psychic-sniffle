@@ -151,7 +151,7 @@ pub struct Sites {
     pub beam: BeamSite,
 }
 
-/// The beam: the builders' side-machine north of the railway, between the wreck and the drop tower
+/// The beam: the builders' side-machine north of the railway, between the wreck and the quarry
 /// (see `beam`, and "Side-machines" in the game design). It runs east and west, the load arm west.
 #[derive(Clone, Debug)]
 pub struct BeamSite {
@@ -520,7 +520,7 @@ impl Route {
     }
 
     /// The column of the beam's pivot: off the road north of the railway, between the wreck and the
-    /// drop tower.
+    /// sea-cliff quarry.
     fn beam(&self) -> IVec2 {
         IVec2::new(self.rail_x + 26, self.line_z - 13)
     }
@@ -623,7 +623,7 @@ impl Plan {
             Rect::new(route.rail_x - 6, line + 2, line_end + 4, WORLD_SIZE.z),
             Rect::new(route.quarry.x - 8, route.quarry.y + 2, route.quarry.x + 18, WORLD_SIZE.z),
         ];
-        // The bay comes in short of the quay, the ridge and the drop tower on the east, and stops a
+        // The bay comes in short of the quay, the ridge and the sea-cliff quarry on the east, and stops a
         // shore's width north of the landing site.
         let bay = Vec2::new((RIDGE_X - 14) as f32, (line - 14 - 22) as f32);
         let spawn = route.spawn().xz();
@@ -1323,7 +1323,7 @@ fn sea_stacks(world: &mut VoxelWorld, plan: &Plan) {
 /// The outcrop that carries the ledge launcher, on the channel's near bank: a sheer-sided mesa with a
 /// gully ramp of stone steps up the back of it, climbing towards the rim from the railway's end.
 fn outcrop(world: &mut VoxelWorld, frame: &Frame, ledge_h: i32) {
-    // The railway's end and the drop tower lie behind it, so the mesa is shallower on the west.
+    // The railway's end and the sea-cliff quarry lie behind it, so the mesa is shallower on the west.
     for c in -7..=18 {
         for a in -28..0 {
             let (af, cf) = (a as f32, c as f32);

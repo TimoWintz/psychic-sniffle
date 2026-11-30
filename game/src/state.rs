@@ -334,8 +334,8 @@ impl Game {
         (0..self.chapter.puzzles.len()).find(|&i| !self.solved(i))
     }
 
-    /// What is placed at a puzzle's station: the cart's block on the cart, the light gate's notch,
-    /// the number of blocks under the ledge launcher (see `Save::placed`).
+    /// What is placed at a puzzle's station: the cart's block on the cart, or the number of blocks
+    /// under the ledge launcher (see `Save::placed`).
     pub fn placed(&self, puzzle: usize) -> u32 {
         self.save.placed.get(&self.def(puzzle).id).copied().unwrap_or(0)
     }
@@ -466,7 +466,7 @@ fn write_replacing(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// Count a test that has been shown (its charge is already used): the attempt, and on a pass at the
-/// drop tower the player's own g, which later puzzles use.
+/// sea-cliff quarry the player's own g, which later puzzles use.
 fn apply_test(chapter: &Chapter, save: &mut Save, test: PendingTest) {
     let def = &chapter.puzzles[test.puzzle];
     if test.outcome.pass && def.kind == PuzzleKind::Gravity {

@@ -46,8 +46,7 @@ pub struct Landmarks(Vec<(String, Vec3)>);
 
 impl Landmarks {
     pub fn new(sites: &Sites, game: &Game) -> Self {
-        // Pins on things that come and go (the light gate) are places to look at only while they are
-        // in the world; `follow` keeps them in step.
+        // Survey pins that can move or hide are tracked dynamically; `follow` keeps them in step.
         let mut places: Vec<(String, Vec3)> = sites.pins.iter().filter(|pin| pin.present()).map(|pin| (pin.label.to_string(), pin.position)).collect();
         for (i, console) in sites.stations.iter().enumerate() {
             // The station's screen, under its column of light.
@@ -76,8 +75,7 @@ impl Landmarks {
     }
 
     /// Follow what moves with what is placed: the survey pins (the ledge launcher's release point
-    /// rides up the jack frame, the light gate's comes and goes with the gate) and the rail cart,
-    /// which stays where its last run stopped.
+    /// rides up the jack frame) and the rail cart, which stays where its last run stopped.
     pub fn follow(&mut self, sites: &Sites) {
         for pin in &sites.pins {
             let at = self.0.iter().position(|(name, _)| name == pin.label);
@@ -651,7 +649,7 @@ impl Companion {
 /// What Lumen says once per station per session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Nudge {
-    /// After a miss with the player's own g: it held up at the drop tower.
+    /// After a miss with the player's own g: it held up at the sea-cliff quarry.
     YourG,
     /// The station has run out of charges.
     Recharge,

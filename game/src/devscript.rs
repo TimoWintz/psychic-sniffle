@@ -1,8 +1,8 @@
 //! Scripted runs for automated checks. Development only; enabled by `GAME_SCRIPT`.
 //!
 //! - `tour` plays chapter 1.1, tutorial first, with the expressions a player would type and writes
-//!   screenshots. It loads the cart, times the crawler and catches it, clamps the light gate and times
-//!   drops at two notches, and stacks the channel's blocks.
+//!   screenshots. It loads the cart, times the crawler and catches it, drops quarry stones from both
+//!   quarry ledges to time them, and stacks the channel's blocks.
 //! - `walk` drives the avatar with key presses: up the steps, off the edge of the ledge into the deep
 //!   water of the channel and back onto the ledge, over the bridge once it stands, a jump.
 //! - `pose` films the avatar up close: standing, walking, running, jumping, at a console, watching a
@@ -74,7 +74,7 @@ enum Step {
     Guess(usize, usize),
     /// Press the experiment's run button.
     RunDemo(usize),
-    /// Press the station's built-in measuring instrument button (stopwatch or light gate).
+    /// Press the station's built-in measuring instrument button (the haul track's stopwatch).
     RunMeasure(usize),
     /// Wait until a handbook page has been written; fail if it has not happened in time.
     ExpectFound {
@@ -489,13 +489,13 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
         Wait(1.0),
         Shot("06k_sight_at_the_crane"),
         Watch(None),
-        // Puzzle 2: measure the tower, time the drop, work out g.
+        // Puzzle 2: measure the quarry cliff, time the drop, work out g.
         GoToStation(2),
         expect_gaze(station_name(game, 2)),
         Look { yaw: 0.9, pitch: 0.35, distance: 26.0 },
         Wait(1.0),
         Station(Some(2)),
-        // First, the conceptual strobe experiment (no light gate required).
+        // First, the conceptual strobe experiment.
         Wait(1.2),
         Shot("07a_try_it_first"),
         Guess(2, 1),

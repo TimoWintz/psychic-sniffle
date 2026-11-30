@@ -529,7 +529,7 @@ enum AfterSettling {
 #[derive(Component)]
 struct DemoBody(usize);
 
-/// A strobe flash at the drop tower: kept until the next release.
+/// A strobe flash at the sea-cliff quarry: kept until the next release.
 #[derive(Component)]
 struct StrobeMark;
 

@@ -9,7 +9,7 @@ ancient road whose builders are long gone. Their machines along it are asleep, a
 they left on its slipway. To leave, you need a vessel three times over — first their skiff, woken
 part by part, then an orbiter and a starship — and every part has to be earned by doing the physics
 that the part depends on. By the time the starship leaves, the player has worked through
-mechanics, electromagnetism and thermodynamics to first-year university level.
+mechanics, electromagnetism, thermodynamics and optics to first-year university level.
 
 The ship's computer, **Lumen**, survived the crash with its sensors intact and its actuators gone. It
 can see what you are doing and explain anything, but it cannot press a single button. Doing is the
@@ -213,7 +213,8 @@ and Lumen learns one thing about this world.
 | 1.3 The Haul | winch, hull stones | its loose hull stones lie on the shore below the quay, and the slipway is uphill | how these grounds grip |
 | 1.4 The Forge | hull stones refired | some stones are cracked, and the builders' kiln must fire them again | how the stone takes heat |
 | 1.5 The Lift | drive | something has to push the skiff across | what the drive can lift and hold |
-| 1.6 Skiff Trial | skiff awake | the crossing itself is the test flight | — |
+| 1.6 The Beacon | beacon | reefs lie under the strait and the crossing runs into the night, so the skiff needs a steered beam to read the channel | how the builders' crystal bends light |
+| 1.7 Skiff Trial | skiff awake | the crossing itself is the test flight | — |
 
 The tier ends when the skiff reaches the main hull and the backup joins its core. Lumen is whole, but
 the core took damage, and the drive section is still in orbit. The main hull's fabricator builds the
@@ -282,14 +283,14 @@ spine, and nothing goes round it. The castaway reaches the skiff only once its h
 3. **Understanding beats guessing.** The game is built so that calculating is the fast route and trial
    and error is the slow, expensive one.
 4. **The tutor explains, the player acts.** Lumen never solves a puzzle and has no way to touch the game.
-5. **Difficulty rises evenly.** All three domains advance together, tier by tier; no domain reaches
+5. **Difficulty rises evenly.** All four domains advance together, tier by tier; no domain reaches
    university level while another is still at its first lesson.
 
 ## The world in SI units
 
 - One voxel = 1 m × 1 m × 1 m of a named material.
 - Every material has real properties, listed in the in-game handbook: density, specific heat, thermal
-  conductivity, electrical resistivity. The handbook is the same table the simulators read.
+  conductivity, electrical resistivity, refractive index. The handbook is the same table the simulators read.
 - The planet's constants are generated per save. Gravity is not 9.81 m/s²; the third puzzle is to
   measure it. Later tiers do the same for atmosphere, day length and the star's output.
 
@@ -300,6 +301,7 @@ How each domain uses the voxels:
 | Mechanics | Mass = block count × density. Centre of mass, torque and balance are things you build. |
 | Electromagnetism | A wire is a path of blocks with resistance from its material, length and cross-section. Circuits obey Ohm and Kirchhoff; they are not on/off logic. |
 | Thermodynamics | Heat diffuses block to block. A heat shield is a wall whose material and thickness decide the outcome. |
+| Optics | Transparent blocks (quartz, water, air) carry a real refractive index, and polished faces reflect. Rays bend at block boundaries and travel across the geometry you place. |
 
 ## Core loop
 
@@ -378,8 +380,9 @@ Unlocked as the curriculum needs them.
 | Scale | mass | tier 1 |
 | Multimeter | voltage, current, resistance | tier 1 |
 | Thermometer | temperature | tier 1 |
+| Protractor | angles between surfaces and light rays | tier 1 |
 | Force gauge, tachometer, pressure gauge | force, angular speed, pressure | tier 2 |
-| Field probe, oscilloscope | field strength, signals over time | tier 2 and 3 |
+| Field probe, oscilloscope, spectrometer | field strength, signals over time, wavelength and intensity | tier 2 and 3 |
 
 ### Player tools
 
@@ -505,8 +508,8 @@ launcher).
 | Orbiter | reach orbit, recover the drifting drive section | tier 3 stations |
 | Starship | leave the system | ending |
 
-Each tier ends with a **test flight** that needs all three domains at that level: a mass budget, a power
-budget and a heat budget that must all close at once.
+Each tier ends with a **test flight** that needs all four domains at that level: a mass budget, a power
+budget, a heat budget and an optical check (beam, sight or navigation) that must all close at once.
 
 Chapters unlock by prerequisite, not in a fixed line: finishing a chapter opens every chapter whose
 prerequisites are now met, so there are usually two or three open at once.

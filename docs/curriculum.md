@@ -1,7 +1,7 @@
 # Curriculum
 
-Ordered by difficulty, not by domain. Three tiers; each tier visits mechanics (M), electromagnetism (E)
-and thermodynamics (T) at a deeper level. A chapter unlocks when its prerequisites are complete.
+Ordered by difficulty, not by domain. Three tiers; each tier visits mechanics (M), electromagnetism (E),
+thermodynamics (T) and optics (O) at a deeper level. A chapter unlocks when its prerequisites are complete.
 
 Each chapter has 4 to 6 puzzles and ends in a capstone that installs a ship part. Only tier 1,
 chapter 1 is built in the slice; its tutorial and four puzzles are specified at the end of this document.
@@ -24,45 +24,50 @@ its slipway; each chapter wakes the part the crossing needs (see "The story" in 
 | 1.3 | M — The Haul | Newton's three laws; weight; normal force; static and kinetic friction; inclines | vectors in components | 1.1 | haul winch, hull stones up the slipway | mass of a block stack from density; friction coefficient from the tilt angle at which a sled slips; winch tension up a ramp; pull needed to cover a distance in a set time |
 | 1.4 | T — The Forge | temperature; heat; specific heat; mixing; latent heat | linear equations | 1.2 | hull stones refired | energy to bring a stone to firing temperature in the builders' kiln; final temperature of a quench bath; energy to melt a charge; heating time with an electric element |
 | 1.5 | M — The Lift | work; kinetic and potential energy; conservation; power; efficiency | quadratics | 1.3 | skiff drive | counterweight for an elevator; spring compression for a launch speed; motor power to raise a load in a set time; braking distance |
-| 1.6 | Test flight — Skiff Trial | all of tier 1 together | — | 1.1–1.5 | skiff awake | thrust for the required acceleration at the built mass; battery energy for the crossing; motor temperature must stay under its limit |
+| 1.6 | O — The Beacon | straight-line light and shadows; law of reflection and plane mirrors; refraction and Snell's law; refractive index; total internal reflection and critical angle | basic trigonometry | 1.1, 1.2 | skiff's beacon | align plane mirrors around rock outcrops to bounce a beam onto a receiver; measure the refractive index of an unmarked builders' crystal from a bent ray; aim a beam into the cove so it refracts onto a submerged reef marker; set the entry angle of a quartz light guide for total internal reflection |
+| 1.7 | Test flight — Skiff Trial | all of tier 1 together | — | 1.1–1.6 | skiff awake | thrust for the required acceleration at the built mass; battery energy for the crossing; motor temperature must stay under its limit; beacon beam steered past the strait's reefs |
 
 ## Tier 2 — Orbiter (upper secondary to early university; vectors, trigonometry, logarithms, first calculus)
 
 | # | Chapter | Concepts | Maths | Needs | Ship part | Example puzzles |
 |---|---|---|---|---|---|---|
-| 2.1 | M — The Gantry | torque; equilibrium; centre of mass; tension at angles | vector components | 1.6 | orbiter hull frame | counterweight a crane arm; centre of mass of a block assembly; cable tensions; landing legs that do not tip |
+| 2.1 | M — The Gantry | torque; equilibrium; centre of mass; tension at angles | vector components | 1.7 | orbiter hull frame | counterweight a crane arm; centre of mass of a block assembly; cable tensions; landing legs that do not tip |
 | 2.2 | M — Staging | momentum; impulse; collisions; thrust; rocket equation | logarithms | 2.1 | thruster stack | recoil of a cart; docking speed after an inelastic join; thrust from mass flow; propellant for a required change in velocity; two stages against one |
-| 2.3 | E — The Capacitor Bank | Coulomb's law; electric field; potential; capacitance; stored energy | inverse-square laws | 1.6 | ignition system | levitate a charged dust grain; deflect a particle between plates (reuses 1.1); capacitors in series and parallel; energy for one ignition pulse |
-| 2.4 | T — Pressure Hull | pressure; ideal gas law; internal energy; first law; isothermal and adiabatic processes | exponents, area under a curve | 1.6 | life support tanks, compressor | tank pressure at noon temperature against its limit; amount of air for the cabin; work to compress; read a pressure–volume diagram |
-| 2.5 | M — Reaction Wheels | angular kinematics; moment of inertia; angular momentum; rolling | sums over blocks | 2.1 | attitude control | spin-up time under a known torque; moment of inertia of a block wheel; turn the hull by spinning a wheel the other way |
-| 2.6 | E — The Generator | magnetic force on charges and currents; flux; Faraday and Lenz; motors, generators, transformers | rates of change | 2.3, 2.5 | power plant | force on a current-carrying rail; radius of a particle's path in a field (isotope separator); voltage from a rotating coil; transformer turns ratio |
-| 2.7 | T — Heat Shield | conduction; thermal resistance; convection; radiation; Newton's law of cooling | exponentials | 2.4 | heat shield, radiators | heat flow through a layered wall (same mathematics as 1.2); radiator area to reject a load; cooling time; insulation thickness |
-| 2.8 | M — Orbit | simple harmonic motion; pendulum; circular motion; gravitation; circular orbits | square roots, proportionality | 2.2 | dampers, flight computer I | period of a mass on a spring; re-measure gravity with a pendulum; orbital speed and period at a chosen height; a relay that stays overhead |
-| 2.9 | Test flight — Orbital Insertion | all of tier 2 together | — | 2.1–2.8 | orbiter complete | velocity budget across stages; power budget in sunlight and shadow; thermal balance in orbit |
+| 2.3 | E — The Capacitor Bank | Coulomb's law; electric field; potential; capacitance; stored energy | inverse-square laws | 1.7 | ignition system | levitate a charged dust grain; deflect a particle between plates (reuses 1.1); capacitors in series and parallel; energy for one ignition pulse |
+| 2.4 | T — Pressure Hull | pressure; ideal gas law; internal energy; first law; isothermal and adiabatic processes | exponents, area under a curve | 1.7 | life support tanks, compressor | tank pressure at noon temperature against its limit; amount of air for the cabin; work to compress; read a pressure–volume diagram |
+| 2.5 | O — The Star Tracker | spherical mirrors; thin lenses and the thin-lens equation; lensmaker's equation; real and virtual images; magnification; compound optical instruments; chromatic dispersion in prisms | reciprocals, small-angle trigonometry | 1.7 | star tracker, solar concentrator | curve a concave reflector to focus sunlight onto a collector; place a quartz lens to cast a sharp horizon image on a sensor; pick two lenses and their spacing for a star-tracker telescope; separate two spectral lines onto twin detectors through a prism |
+| 2.6 | M — Reaction Wheels | angular kinematics; moment of inertia; angular momentum; rolling | sums over blocks | 2.1 | attitude control | spin-up time under a known torque; moment of inertia of a block wheel; turn the hull by spinning a wheel the other way |
+| 2.7 | E — The Generator | magnetic force on charges and currents; flux; Faraday and Lenz; motors, generators, transformers | rates of change | 2.3, 2.6 | power plant | force on a current-carrying rail; radius of a particle's path in a field (isotope separator); voltage from a rotating coil; transformer turns ratio |
+| 2.8 | T — Heat Shield | conduction; thermal resistance; convection; radiation; Newton's law of cooling | exponentials | 2.4 | heat shield, radiators | heat flow through a layered wall (same mathematics as 1.2); radiator area to reject a load; cooling time; insulation thickness |
+| 2.9 | M — Orbit | simple harmonic motion; pendulum; circular motion; gravitation; circular orbits | square roots, proportionality | 2.2 | dampers, flight computer I | period of a mass on a spring; re-measure gravity with a pendulum; orbital speed and period at a chosen height; a relay that stays overhead |
+| 2.10 | Test flight — Orbital Insertion | all of tier 2 together | — | 2.1–2.9 | orbiter complete | velocity budget across stages; power budget in sunlight and shadow; thermal balance in orbit; star tracker focus and field of view for attitude lock |
 
 ## Tier 3 — Starship (first-year university; calculus, differential equations)
 
 | # | Chapter | Concepts | Maths | Needs | Ship part | Example puzzles |
 |---|---|---|---|---|---|---|
-| 3.1 | M — Spin Gravity | work by a varying force; moment of inertia by integration; rigid-body dynamics | integration | 2.9 | habitat ring | work along a path with a varying force; inertia of a continuous ring and spokes; spin rate and radius for comfortable weight |
-| 3.2 | E — The Magnetic Nozzle | Gauss's law; Ampère's law; fields of symmetric sources; solenoids | flux and line integrals | 2.9 | ion engine | field of a charged plate, wire and shell; solenoid current for a required field; confine a beam |
+| 3.1 | M — Spin Gravity | work by a varying force; moment of inertia by integration; rigid-body dynamics | integration | 2.10 | habitat ring | work along a path with a varying force; inertia of a continuous ring and spokes; spin rate and radius for comfortable weight |
+| 3.2 | E — The Magnetic Nozzle | Gauss's law; Ampère's law; fields of symmetric sources; solenoids | flux and line integrals | 2.10 | ion engine | field of a charged plate, wire and shell; solenoid current for a required field; confine a beam |
 | 3.3 | M — Resonance | damped and driven oscillation; resonance; travelling and standing waves; Doppler shift | second-order differential equations | 3.1 | hull tuning, ranging sonar | choose damping to settle in time; move a natural frequency away from the engine's; standing waves in a fuel line; closing speed from a shifted echo |
 | 3.4 | E — The Tuner | RC and RL transients; LC oscillation; impedance; RLC resonance; power factor | first-order differential equations, complex numbers | 3.2, 3.3 | radio | time constant for a delay; tune to a carrier frequency; match a load |
-| 3.5 | T — The Reactor Cycle | second law; entropy; Carnot limit; engine and refrigeration cycles | integration, logarithms | 2.9 | main power cycle, cryogenic plant | best possible efficiency between two temperatures; net work of a cycle; entropy change of mixing; refrigeration for stored propellant |
+| 3.5 | T — The Reactor Cycle | second law; entropy; Carnot limit; engine and refrigeration cycles | integration, logarithms | 2.10 | main power cycle, cryogenic plant | best possible efficiency between two temperatures; net work of a cycle; entropy change of mixing; refrigeration for stored propellant |
 | 3.6 | M — Transfer Window | orbital energy; elliptical orbits; Kepler's laws; transfers; escape | conservation laws with calculus | 3.1 | navigation computer | speed at any point of an ellipse; a two-burn transfer; escape speed; when to leave |
 | 3.7 | E — The Antenna | displacement current; Maxwell's equations; electromagnetic waves; intensity; radiation pressure | wave equation | 3.4 | deep-space communication, light sail | wave speed from the two field constants; antenna length for a frequency; received power at a distance; force of sunlight on a sail |
 | 3.8 | T — Fuel Lines | kinetic theory; speed distribution; mean free path; continuity; Bernoulli; viscous flow | statistics, integration | 3.5 | propellant feed | molecular speeds at tank temperature; flow speed through a narrowing; pressure drop along a line |
-| 3.9 | Finale — Departure | everything | — | 3.1–3.8 | starship complete | mass, velocity, power, heat and communication budgets must all close |
+| 3.9 | O — The Interferometer | double-slit interference and path difference; thin-film interference; single-slit diffraction; diffraction gratings; Rayleigh criterion and resolving power; polarization (Malus's law, Brewster's angle) | trigonometry, small-angle approximations, wave superposition | 3.7 | spectrometer, deep-space imager | size an anti-reflective quartz coating so reflected waves cancel at a target wavelength; choose a grating spacing to split a star's spectral lines; size the main mirror aperture to resolve a distant beacon; set polarizers and Brewster's angle to cut window glare without losing the signal |
+| 3.10 | Finale — Departure | everything | — | 3.1–3.9 | starship complete | mass, velocity, power, heat, optical navigation and communication budgets must all close |
 
 ## Cross-links worth keeping
 
 These are deliberate reuses, flagged so that later chapter design does not lose them.
 
 - 1.1 kinematics returns in 2.3 (a charged particle between plates is a projectile).
-- 1.2 series and parallel returns in 2.3 (capacitors) and 2.7 (thermal resistance).
-- 1.5 energy returns in 2.8 (orbital energy) and 3.6.
-- 2.8 simple harmonic motion returns in 3.3 (mechanical) and 3.4 (electrical): one equation, two worlds.
+- 1.2 series and parallel returns in 2.3 (capacitors), 2.5 (thin-lens reciprocals) and 2.8 (thermal resistance).
+- 1.5 energy returns in 2.9 (orbital energy) and 3.6.
+- 1.6 Snell's law and refractive index return in 2.5 (lenses and dispersion) and 3.9 (thin-film phase shifts and Brewster's angle).
+- 2.9 simple harmonic motion returns in 3.3 (mechanical) and 3.4 (electrical): one equation, two worlds.
 - 2.4 first law returns in 3.5.
+- 3.3 wave superposition and 3.7 electromagnetic waves unite in 3.9 (interference, diffraction and polarization).
 
 ## A possible tier 4
 
@@ -325,6 +330,7 @@ One per chapter, each with a method page. Direction only; none of these is in co
 | 1.3 | *Repeat and take the spread* | sliding | the same block slid down a builders' chute again and again stops in a spread of places: place the catcher where most of them land |
 | 1.4 | *Estimate before you measure* | heat flow | a row of stones warming from a quartz hearth: guess which reaches warm first, then watch |
 | 1.5 | *Look for what stays the same* | conservation | a builders' water clock: arrange its vessels so the level ends where it started |
+| 1.6 | *Check the extremes* | focusing (2.5, by feel) | a quartz lens sliding on a stone rail between a lamp and a stone screen: move the lens to sharpen the spot across three screen distances, feeling out how close and distant objects behave |
 
 ## Planned: 1.3 The Haul, place the catcher
 

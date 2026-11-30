@@ -216,6 +216,36 @@ struct Verdict {
 
 /// How many previous test trails at the same station stay visible as faint ghost arcs.
 const MAX_PAST_TRAILS: usize = 3;
+/// Seconds the stopwatch confirmation toast stays visible after a measurement finishes.
+const STOPWATCH_TOAST_SECONDS: f32 = 4.2;
+
+/// Live phase of the on-screen stopwatch during a timed run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StopwatchState {
+    /// Armed at `0.00 s` while waiting for the crawler to cross timing post A.
+    Armed,
+    /// Counting live elapsed seconds during the timed window.
+    Running(f64),
+    /// Frozen on the final rounded stopwatch reading once the timed window ends.
+    Stopped(f64),
+}
+
+/// Live stopwatch readout shown while a built-in measuring run plays out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StopwatchCue {
+    pub label: &'static str,
+    pub state: StopwatchState,
+}
+
+/// Brief confirmation toast shown after a stopwatch reading finishes and is saved to the notebook.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StopwatchToast {
+    pub label: &'static str,
+    pub var_name: String,
+    pub reading: Quantity,
+    pub is_new: bool,
+    pub left: f32,
+}
 
 #[derive(Resource, Default)]
 pub struct Sim {
@@ -241,6 +271,8 @@ pub struct Sim {
     /// Whether the last quarry stone drop gave a reading the notebook did not hold yet. The notebook
     /// is saved, so Lumen's first-drop remark is not repeated after a restart.
     pub last_drop_new: bool,
+    /// Brief confirmation toast shown after a stopwatch reading finishes.
+    pub stopwatch_toast: Option<StopwatchToast>,
     /// Tracks whether the rail cart and tiller have already transitioned to their post-solve places.
     relayed: Relayed,
     /// Live arc length (metres) of the crawler's centre along `Sites::crawler_circuit`.
@@ -369,6 +401,32 @@ impl Sim {
             _ => return None,
         };
         Some(if approach.is_fast_forwarding() { "Fast-forwarding to next pass..." } else { "Waiting for crawler to reach its mark..." })
+    }
+
+    /// Live stopwatch reading while timing the crawler between posts or dropping a quarry stone.
+    pub fn stopwatch_cue(&self, layout: &Ch1Layout) -> Option<StopwatchCue> {
+        match &self.running {
+            Some(Running::QuarryDrop { ledge, t }) => {
+                let (label, total) = match ledge {
+                    DropLedge::Low => ("Low step", layout.low_fall_time()),
+                    DropLedge::Cliff => ("Cliff rim", layout.cliff_fall_time()),
+                };
+                Some(StopwatchCue { label, state: StopwatchState::Running((*t as f64).min(total)) })
+            }
+            Some(Running::TimeCrawler { t, run, approach }) if approach.is_none() => {
+                let (post_a, post_b) = layout.posts();
+                let pos = run.at(*t).1 as f64;
+                let state = if pos < post_a as f64 {
+                    StopwatchState::Armed
+                } else if pos < post_b as f64 {
+                    StopwatchState::Running((pos - post_a as f64) / layout.crawler_speed)
+                } else {
+                    StopwatchState::Stopped(layout.crawler_time())
+                };
+                Some(StopwatchCue { label: "Post A to post B", state })
+            }
+            _ => None,
+        }
     }
 
     fn archive_current_test_trails(&mut self) {
@@ -1011,6 +1069,7 @@ fn handle_requests(
         return;
     }
     let Some(accepted) = accept(&mut game, &mut ui, request) else { return };
+    sim.stopwatch_toast = None;
 
     // Put back anything still lying around from the previous run, so each run starts loaded.
     for (entity, body) in &settling {
@@ -1396,6 +1455,13 @@ fn advance(
     let g = game.layout.g as f32;
     let ground = GROUND as f32;
 
+    if let Some(toast) = &mut sim.stopwatch_toast {
+        toast.left -= dt;
+        if toast.left <= 0.0 {
+            sim.stopwatch_toast = None;
+        }
+    }
+
     // Let go of the camera a little after a test or an experiment ends (and only then: anything else
     // that points the camera keeps it). At an open station it goes back to the station's view.
     if sim.running.is_none() && sim.watch_left > 0.0 {
@@ -1503,7 +1569,18 @@ fn advance(
             }
             if *t >= fall_time {
                 let ledge = *ledge;
-                sim.last_drop_new = note_quarry_drop(&mut game, ledge);
+                let (var_name, reading, is_new) = note_quarry_drop(&mut game, ledge);
+                sim.last_drop_new = is_new;
+                sim.stopwatch_toast = Some(StopwatchToast {
+                    label: match ledge {
+                        DropLedge::Low => "Low step",
+                        DropLedge::Cliff => "Cliff rim",
+                    },
+                    var_name,
+                    reading,
+                    is_new,
+                    left: STOPWATCH_TOAST_SECONDS,
+                });
                 game.persist();
                 match ledge {
                     DropLedge::Low => sim.low_drops += 1,
@@ -1594,7 +1671,8 @@ fn advance(
             }
             sim.action = Some(pos);
             if *t >= run.end {
-                note_crawler(&mut game);
+                let (var_name, reading, is_new) = note_crawler(&mut game);
+                sim.stopwatch_toast = Some(StopwatchToast { label: "Post A to post B", var_name, reading, is_new, left: STOPWATCH_TOAST_SECONDS });
                 game.persist();
                 sim.crawler_paused = false;
                 sim.running = None;
@@ -1918,29 +1996,34 @@ pub const CRAWLER_TIME: &str = "crawler's time between the timing posts";
 pub const LOW_DROP_TIME: &str = "low quarry step: fall time";
 pub const CLIFF_DROP_TIME: &str = "cliff rim: fall time";
 
-/// Write the stopwatch's reading of the crawler, from the first timing post to the second, into the
-/// notebook. Every run gives the same reading, so it is noted once.
-pub fn note_crawler(game: &mut Game) {
-    let reading = Quantity::seconds(game.layout.crawler_time());
-    if !game.save.notebook.has_reading(CRAWLER_TIME, reading) {
-        game.save.notebook.add_numbered("t", CRAWLER_TIME, reading, source::STOPWATCH);
+/// Record a stopwatch reading in the notebook if not already present, returning its notebook name,
+/// quantity, and whether it was newly added.
+fn record_stopwatch(game: &mut Game, label: &str, seconds: f64) -> (String, Quantity, bool) {
+    let reading = Quantity::seconds(seconds);
+    if let Some(existing) = game.save.notebook.entries.iter().find(|e| e.label == label && e.quantity == reading) {
+        return (existing.name.clone(), reading, false);
     }
+    let name = game.save.notebook.add_numbered("t", label, reading, source::STOPWATCH);
+    (name, reading, true)
+}
+
+/// Write the stopwatch's reading of the crawler, from the first timing post to the second, into the
+/// notebook. Every run gives the same reading, so it is noted once. Returns its notebook name,
+/// quantity, and whether it was newly added.
+pub fn note_crawler(game: &mut Game) -> (String, Quantity, bool) {
+    record_stopwatch(game, CRAWLER_TIME, game.layout.crawler_time())
 }
 
 /// Write Lumen's stopwatch reading of a quarry stone dropped off `ledge` into the notebook: time
 /// only (`t1`, `t2`, ...), so the player measures the drop height with the ruler. A reading
-/// already in the notebook is not noted again. Returns whether the reading was new.
-pub fn note_quarry_drop(game: &mut Game, ledge: DropLedge) -> bool {
+/// already in the notebook is not noted again. Returns its notebook name, quantity, and whether it
+/// was newly added.
+pub fn note_quarry_drop(game: &mut Game, ledge: DropLedge) -> (String, Quantity, bool) {
     let (label, seconds) = match ledge {
         DropLedge::Low => (LOW_DROP_TIME, game.layout.low_fall_time()),
         DropLedge::Cliff => (CLIFF_DROP_TIME, game.layout.cliff_fall_time()),
     };
-    let reading = Quantity::seconds(seconds);
-    let new = !game.save.notebook.has_reading(label, reading);
-    if new {
-        game.save.notebook.add_numbered("t", label, reading, source::STOPWATCH);
-    }
-    new
+    record_stopwatch(game, label, seconds)
 }
 
 /// Seconds the cart takes to roll on from the tutorial's marker, through the stone gate, to the haul
@@ -2282,14 +2365,16 @@ mod tests {
     #[test]
     fn quarry_drops_note_time_only_and_once_per_ledge() {
         let mut game = game(12);
-        assert!(note_quarry_drop(&mut game, DropLedge::Low));
-        assert!(note_quarry_drop(&mut game, DropLedge::Cliff));
+        assert!(note_quarry_drop(&mut game, DropLedge::Low).2);
+        assert!(note_quarry_drop(&mut game, DropLedge::Cliff).2);
         let nb = &game.save.notebook;
         assert!(nb.get("h1").is_none(), "height must be measured with the ruler, not logged by the drop");
         assert_eq!(nb.get("t1").unwrap().quantity, Quantity::seconds(game.layout.low_fall_time()));
         assert_eq!(nb.get("t1").unwrap().source, source::STOPWATCH);
         assert_eq!(nb.get("t2").unwrap().quantity, Quantity::seconds(game.layout.cliff_fall_time()));
-        assert!(!note_quarry_drop(&mut game, DropLedge::Cliff), "a repeat is not new");
+        let (name, _, is_new) = note_quarry_drop(&mut game, DropLedge::Cliff);
+        assert!(!is_new, "a repeat is not new");
+        assert_eq!(name, "t2");
         assert!(game.save.notebook.get("t3").is_none(), "the same drop time is noted once");
     }
 
@@ -2436,5 +2521,46 @@ mod tests {
             assert!(total_t < 4.0, "fast-forward took too long ({total_t} s)");
         }
         assert!(saw_ff && saw_settle, "expected both fast-forward and 1x settle phases");
+    }
+
+    #[test]
+    fn stopwatch_cue_tracks_crawler_posts_and_quarry_drops() {
+        let layout = Ch1Layout::generate(7);
+        let (post_a, post_b) = layout.posts();
+        let speed = layout.crawler_speed as f32;
+        let start = layout.head_start as f32;
+        let run = Run { cart_speed: 0.0, crawler_speed: speed, head_start: start, end: (post_b as f32 + 4.0 - start) / speed };
+        let mut sim = Sim::default();
+        assert_eq!(sim.stopwatch_cue(&layout), None);
+
+        // Before Post A: armed at zero.
+        sim.running = Some(Running::TimeCrawler { t: 0.1, run, approach: None });
+        assert_eq!(sim.stopwatch_cue(&layout), Some(StopwatchCue { label: "Post A to post B", state: StopwatchState::Armed }));
+
+        // Mid-way between Post A and Post B: counting live elapsed seconds.
+        let mid_t = (post_a as f32 - start) / speed + 1.5;
+        sim.running = Some(Running::TimeCrawler { t: mid_t, run, approach: None });
+        match sim.stopwatch_cue(&layout) {
+            Some(StopwatchCue { label: "Post A to post B", state: StopwatchState::Running(secs) }) => {
+                assert!((secs - 1.5).abs() < 0.02, "expected ~1.5 s, got {secs}");
+            }
+            other => panic!("expected running crawler stopwatch, got {other:?}"),
+        }
+
+        // Past Post B during overrun: frozen at the rounded reading.
+        let past_t = (post_b as f32 + 1.0 - start) / speed;
+        sim.running = Some(Running::TimeCrawler { t: past_t, run, approach: None });
+        assert_eq!(sim.stopwatch_cue(&layout), Some(StopwatchCue { label: "Post A to post B", state: StopwatchState::Stopped(layout.crawler_time()) }));
+
+        // Quarry stone drop counts up and caps at the ledge's fall time.
+        sim.running = Some(Running::QuarryDrop { ledge: DropLedge::Cliff, t: 0.65 });
+        match sim.stopwatch_cue(&layout) {
+            Some(StopwatchCue { label: "Cliff rim", state: StopwatchState::Running(secs) }) => {
+                assert!((secs - 0.65).abs() < 1e-6, "expected 0.65 s, got {secs}");
+            }
+            other => panic!("expected running cliff drop stopwatch, got {other:?}"),
+        }
+        sim.running = Some(Running::QuarryDrop { ledge: DropLedge::Cliff, t: 99.0 });
+        assert_eq!(sim.stopwatch_cue(&layout), Some(StopwatchCue { label: "Cliff rim", state: StopwatchState::Running(layout.cliff_fall_time()) }));
     }
 }

@@ -10,7 +10,7 @@
 use crate::carry::Carry;
 use crate::companion::Landmarks;
 use crate::ruler::Ruler;
-use crate::sim::{CLIFF_DROP_TIME, CRAWLER_TIME, LOW_DROP_TIME, Request, Sim};
+use crate::sim::{CLIFF_DROP_TIME, CRAWLER_TIME, LOW_DROP_TIME, Request, Sim, StopwatchCue, StopwatchState, StopwatchToast};
 use crate::state::{Game, InputTarget, Mode, SessionAction, SessionControl, Ui};
 use crate::tutor_bridge::Lumen;
 use crate::waking::Waking;
@@ -226,8 +226,14 @@ pub fn draw(
     if hud_hidden(&waking, sim, &beam) {
         if let Some(cue) = sim.approach_cue() {
             approach_badge(&ctx, cue);
+        } else if let Some(sw) = sim.stopwatch_cue(&game.layout) {
+            stopwatch_badge(&ctx, sw);
         }
         return Ok(());
+    }
+
+    if let Some(toast) = &sim.stopwatch_toast {
+        stopwatch_toast_badge(&ctx, toast);
     }
 
     if !ui_state.notebook_open && ui_state.renaming_entry.is_some() {
@@ -274,6 +280,50 @@ fn approach_badge(ctx: &egui::Context, text: &str) {
                 ui.label(RichText::new(text).color(Color32::from_rgb(225, 232, 240)));
             });
     });
+}
+
+/// Live stopwatch readout shown during a timed crawler run or quarry stone drop.
+fn stopwatch_badge(ctx: &egui::Context, sw: StopwatchCue) {
+    let (time_text, border, accent, status) = match sw.state {
+        StopwatchState::Armed => ("0.00 s".to_string(), Color32::from_rgb(90, 104, 124), DIM, "Ready"),
+        StopwatchState::Running(s) => (format!("{s:.2} s"), LUMEN, Color32::from_rgb(235, 244, 252), "Timing"),
+        StopwatchState::Stopped(s) => (format!("{s:.2} s"), GOOD, GOOD, "Recorded"),
+    };
+    egui::Area::new(egui::Id::new("live-stopwatch")).anchor(Align2::CENTER_BOTTOM, egui::vec2(0.0, -24.0)).interactable(false).show(ctx, |ui| {
+        egui::Frame::NONE
+            .fill(Color32::from_rgba_unmultiplied(14, 20, 30, 220))
+            .stroke(egui::Stroke::new(1.2, border))
+            .corner_radius(6.0)
+            .inner_margin(egui::Margin::symmetric(16, 8))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("Stopwatch · {}", sw.label)).color(DIM));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(time_text).size(18.0).strong().monospace().color(accent));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(status).small().color(border));
+                });
+            });
+    });
+}
+
+/// Brief confirmation pill shown after a stopwatch reading finishes and is saved to the notebook.
+fn stopwatch_toast_badge(ctx: &egui::Context, toast: &StopwatchToast) {
+    let alpha = (toast.left / 0.45).clamp(0.0, 1.0);
+    let note = if toast.is_new { "Saved to notebook (N)" } else { "Already in notebook (N)" };
+    egui::Area::new(egui::Id::new("stopwatch-toast")).order(egui::Order::Foreground).anchor(Align2::CENTER_TOP, [0.0, 14.0]).interactable(false).show(
+        ctx,
+        |ui| {
+            ui.set_opacity(alpha);
+            egui::Frame::window(ui.style()).stroke(egui::Stroke::new(1.2, GOOD)).inner_margin(egui::Margin::symmetric(14, 7)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("{} ·", toast.label)).color(DIM));
+                    ui.label(RichText::new(format!("{} = {}", toast.var_name, toast.reading.display())).strong().monospace().color(GOOD));
+                    ui.label(RichText::new(format!("· {note}")).small().color(DIM));
+                });
+            });
+        },
+    );
 }
 
 /// Centered pause overlay with Resume, Main menu, Audio controls, and Quit game actions.

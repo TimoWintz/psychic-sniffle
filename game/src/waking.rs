@@ -735,6 +735,15 @@ fn watch_view(world: &VoxelWorld, sites: &Sites, waking: &Waking, focus: Vec3, y
     views[best]
 }
 
+#[derive(Default)]
+pub(crate) struct WakeAudioState {
+    stage: usize,
+    phase: Option<Phase>,
+    last_lit_to: f32,
+    stone_cooldown: f32,
+    console_lit: bool,
+}
+
 /// Play the wake to the save's stage, one stage at a time, once a pass has been watched.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn play(
@@ -749,6 +758,9 @@ pub(crate) fn play(
     mut world: ResMut<VoxelWorld>,
     (mut dirty, mut reshaped): (ResMut<DirtyCells>, ResMut<TerrainReshaped>),
     (mut orbit, mut ui, mut ruler, mut landmarks): (ResMut<OrbitCamera>, ResMut<Ui>, ResMut<Ruler>, ResMut<Landmarks>),
+    camera: Single<&Transform, With<Camera3d>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
+    mut wake_audio: Local<WakeAudioState>,
 ) {
     let way = &sites.way;
     let saved = stage(&game);
@@ -775,6 +787,7 @@ pub(crate) fn play(
         waking.waited = 0.0;
         let timeline = Timeline::new(waking.shown + 1, way);
         waking.play = Some(Play { timeline, t: 0.0 });
+        *wake_audio = WakeAudioState { stage: timeline.stage, ..WakeAudioState::default() };
         // The crane lifts the sight from wherever the crawler left it.
         waking.lift_from = sights.iter().find(|(sight, _)| sight.riding).map(|(_, at)| at.translation());
         // The panel and ruler step aside and the camera goes to watch. Nothing more this frame:
@@ -788,9 +801,10 @@ pub(crate) fn play(
     let Some(mut now) = waking.play else { return };
     // Typing in a panel (the chat with Lumen) is not a skip.
     let skip = !wants.wants_any_keyboard_input() && (keys.just_pressed(KeyCode::Escape) || keys.just_pressed(KeyCode::KeyE));
-    now.t = if skip { now.timeline.length() } else { now.t + time.delta_secs().min(0.25) };
+    let dt = time.delta_secs().min(0.25);
+    now.t = if skip { now.timeline.length() } else { now.t + dt };
     let (timeline, t, k) = (now.timeline, now.t, now.timeline.stage);
-    let (phase, _) = timeline.phase(t);
+    let (phase, phase_prog) = timeline.phase(t);
     // What follows reads the wake as it is this frame.
     waking.play = Some(now);
 
@@ -801,6 +815,42 @@ pub(crate) fn play(
     }
     if let Some(watch) = waking.watch(&sites) {
         orbit.watch = Some(watch);
+    }
+    if !skip {
+        if wake_audio.stage != k {
+            *wake_audio = WakeAudioState { stage: k, ..WakeAudioState::default() };
+        }
+        if wake_audio.phase != Some(phase) {
+            wake_audio.phase = Some(phase);
+            match phase {
+                Phase::Glow => crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::WakeGlowStart),
+                Phase::Wake if beam_shines(k) => crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::NorthBeamOpen),
+                _ => {}
+            }
+        }
+        if phase == Phase::Run {
+            let lit = timeline.lit_to(t);
+            if lit - wake_audio.last_lit_to >= 3.2 {
+                wake_audio.last_lit_to = lit;
+                let progress = (lit / timeline.run_length.max(1.0)).clamp(0.0, 1.0);
+                let (gain, pan) = waking.head(way).map_or((1.0, 0.0), |h| crate::audio::spatial_pan(&camera, h, 8.0, 60.0));
+                crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WakeRunStep { progress, pan }, gain);
+            }
+        }
+        wake_audio.stone_cooldown = (wake_audio.stone_cooldown - dt).max(0.0);
+        if changes.reshaped && wake_audio.stone_cooldown <= 0.0 {
+            wake_audio.stone_cooldown = 0.11;
+            let focus_at = waking.watch(&sites).unwrap_or(way.machines[k]);
+            let (gain, pan) = crate::audio::spatial_pan(&camera, focus_at, 8.0, 60.0);
+            let rises = way.stonework().into_iter().any(|w| w.stage == k && w.rises);
+            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WakeStoneStep { rises, progress: phase_prog, pan }, gain);
+        }
+        if !wake_audio.console_lit && waking.console_awake(k) {
+            wake_audio.console_lit = true;
+            let at = sites.stations.get(k).map_or(way.machines[k], |c| c.as_vec3());
+            let (gain, pan) = crate::audio::spatial_pan(&camera, at, 8.0, 60.0);
+            crate::audio::emit_at(cues.as_deref_mut(), crate::audio::Cue::WakeConsoleLit { pan }, gain);
+        }
     }
     if timeline.woke(t) && waking.shown < k {
         // Woken (or skipped): the world shows the stage, and the camera glides back to the player.

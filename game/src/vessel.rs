@@ -176,6 +176,7 @@ fn take_helm(
     mut helm: ResMut<HelmQuartz>,
     skiff: Single<Entity, With<Skiff>>,
     delivered: Query<Entity, With<Delivered>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) {
     let due = beam_shines(waking.shown);
     if due == helm.taken {
@@ -188,8 +189,12 @@ fn take_helm(
     if !due {
         return;
     }
+    let live_delivery = !delivered.is_empty();
     for tiller in &delivered {
         commands.entity(tiller).despawn();
+    }
+    if live_delivery {
+        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::SkiffHelmSettle);
     }
     let stone = crate::waking::stone(&mut materials);
     let [shaft, core] = crate::props::tiller(TILLER_SIZE).map(|m| meshes.add(m));

@@ -6,6 +6,7 @@
 //! the strait with the main wreck on it. The mainland stays in the world after Start, as the far
 //! shore of the strait; everything else the intro made goes when the game begins.
 
+use crate::audio::{self, AudioControl, AudioSettings, Cue, Sound};
 use crate::cinematic::{self, Event, Frame, GLIDE, LOOP, PLANET_RADIUS, Part, Sets, Trail};
 use crate::island::{SEA_LEVEL, Sites};
 use crate::player::{OrbitCamera, Player};
@@ -203,6 +204,8 @@ pub struct Intro {
     dice: i32,
     /// Whether the save slot management panel is open on the title menu.
     saves_open: bool,
+    /// Whether the audio settings panel is open on the title menu.
+    audio_open: bool,
     /// Save slot currently awaiting delete confirmation, if any.
     confirm_delete: Option<usize>,
     /// Cached read-only summary of the numbered save slots.
@@ -215,8 +218,23 @@ impl Intro {
     /// Start the game, as the button does.
     pub fn request_start(&mut self) {
         self.saves_open = false;
+        self.audio_open = false;
         self.confirm_delete = None;
         self.start = true;
+    }
+
+    /// Current timeline clock, orbit status, and leave/glide state for music and ambience.
+    pub(crate) fn audio_state(&self) -> (f32, bool, bool) {
+        (self.clock, self.in_space.unwrap_or(self.frame.space), matches!(self.phase, Phase::Leaving { .. } | Phase::Glide { .. }))
+    }
+
+    /// Normalized `[0, 1]` reentry trail intensity while burning parts are visible.
+    pub(crate) fn reentry_intensity(&self) -> f32 {
+        if matches!(self.phase, Phase::Glide { .. }) {
+            return 0.0;
+        }
+        let burning = self.frame.parts.iter().filter(|p| p.shown && p.trail == Trail::Fire).count();
+        (burning as f32 / 2.0).clamp(0.0, 1.0)
     }
 
     /// Seconds into the loop, while the intro plays.
@@ -257,6 +275,7 @@ impl Plugin for IntroPlugin {
                 puff_clock: 0.0,
                 dice: 0,
                 saves_open: false,
+                audio_open: false,
                 confirm_delete: None,
                 slots,
                 menu_error: None,
@@ -391,6 +410,7 @@ fn enter_menu(
     intro.puff_clock = 0.0;
     intro.dice = 0;
     intro.saves_open = false;
+    intro.audio_open = false;
     intro.confirm_delete = None;
     intro.menu_error = None;
     intro.slots = inspect_slots(&game.chapter, &saves_dir());
@@ -490,6 +510,7 @@ fn play(
     game: Res<Game>,
     mut session: ResMut<SessionControl>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
+    mut cues: Option<ResMut<Messages<Sound>>>,
 ) {
     let dt = time.delta_secs().min(0.25);
     let intro = &mut *intro;
@@ -501,6 +522,10 @@ fn play(
                 } else {
                     intro.saves_open = false;
                 }
+            }
+        } else if intro.audio_open {
+            if keys.just_pressed(KeyCode::Escape) {
+                intro.audio_open = false;
             }
         } else if session.pending.is_none() && keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter, KeyCode::Space]) {
             session.pending = Some(primary_action(&game, &intro.slots));
@@ -524,6 +549,7 @@ fn play(
     for event in cinematic::events_between(before, intro.clock) {
         match event {
             Event::Breakup => {
+                audio::emit(cues.as_deref_mut(), Cue::IntroBreakup);
                 let hull = intro.frame.parts[Part::Hull as usize];
                 let joint = hull.at + hull.rotation * Vec3::Z * 7.0;
                 for _ in 0..14 {
@@ -532,15 +558,19 @@ fn play(
                 }
             }
             Event::HullImpact => {
+                audio::emit(cues.as_deref_mut(), Cue::IntroImpact { heavy: true });
                 let at = intro.sets.hull_rest - Vec3::Y * Part::Hull.size().y / 2.0;
                 burst(&mut commands, &assets, intro, at, 40, 22.0, 8.0);
             }
             Event::Touchdown => {
+                audio::emit(cues.as_deref_mut(), Cue::IntroImpact { heavy: false });
                 let at = intro.sets.wreck;
                 burst(&mut commands, &assets, intro, at, 48, 12.0, 3.5);
                 physics.unpause();
             }
-            Event::CastawayAppears => {}
+            Event::CastawayAppears => {
+                audio::emit(cues.as_deref_mut(), Cue::IntroCastaway);
+            }
         }
     }
 
@@ -702,12 +732,16 @@ fn slot_detail_text(status: &SlotStatus) -> Option<String> {
     if *beam_woken { Some(format!("{r} · {p} · Beam awake")) } else { Some(format!("{r} · {p}")) }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn menu(
     mut contexts: EguiContexts,
     mut intro: ResMut<Intro>,
     game: Res<Game>,
     mut session: ResMut<SessionControl>,
     mut exit: MessageWriter<AppExit>,
+    mut audio_settings: Option<ResMut<AudioSettings>>,
+    mut audio_ctrl: Option<ResMut<AudioControl>>,
+    mut cues: Option<ResMut<Messages<Sound>>>,
 ) -> Result {
     let ctx = contexts.ctx_mut()?.clone();
     let screen = ctx.content_rect();
@@ -752,12 +786,14 @@ fn menu(
 
     let mut chosen: Option<SessionAction> = None;
     let mut toggle_saves = false;
+    let mut toggle_audio = false;
     let mut quit = false;
     egui::Area::new(egui::Id::new("title")).anchor(Align2::LEFT_CENTER, [56.0, -10.0]).show(&ctx, |ui| {
         ui.set_opacity(shown);
         ui.label(RichText::new("First Principles").size(46.0).strong().color(Color32::from_rgb(240, 242, 245)));
         ui.add_space(18.0);
         if ui.add(egui::Button::new(RichText::new(primary_label).size(22.0).strong()).min_size(vec2(190.0, 42.0))).clicked() && attract {
+            audio::emit(cues.as_deref_mut(), Cue::UiClick);
             chosen = Some(primary_action(&game, &intro.slots));
         }
         ui.add_space(4.0);
@@ -765,10 +801,18 @@ fn menu(
         ui.add_space(14.0);
         let saves_text = if intro.saves_open { "Saves  ◂" } else { "Saves" };
         if ui.add(egui::Button::new(RichText::new(saves_text).size(17.0)).min_size(vec2(190.0, 36.0))).clicked() && attract {
+            audio::emit(cues.as_deref_mut(), Cue::UiClick);
             toggle_saves = true;
         }
         ui.add_space(8.0);
+        let audio_text = if intro.audio_open { "Audio  ◂" } else { "Audio" };
+        if ui.add(egui::Button::new(RichText::new(audio_text).size(17.0)).min_size(vec2(190.0, 36.0))).clicked() && attract {
+            audio::emit(cues.as_deref_mut(), Cue::UiClick);
+            toggle_audio = true;
+        }
+        ui.add_space(8.0);
         if ui.add(egui::Button::new(RichText::new("Quit").size(17.0)).min_size(vec2(190.0, 36.0))).clicked() && attract {
+            audio::emit(cues.as_deref_mut(), Cue::UiClick);
             quit = true;
         }
     });
@@ -778,7 +822,16 @@ fn menu(
         intro.confirm_delete = None;
         intro.menu_error = None;
         if intro.saves_open {
+            intro.audio_open = false;
             intro.slots = inspect_slots(&game.chapter, &saves_dir());
+        }
+    }
+    if toggle_audio {
+        intro.audio_open = !intro.audio_open;
+        if intro.audio_open {
+            intro.saves_open = false;
+            intro.confirm_delete = None;
+            intro.menu_error = None;
         }
     }
 
@@ -916,6 +969,35 @@ fn menu(
                     intro.confirm_delete = None;
                 }
             }
+        }
+    }
+
+    if intro.audio_open
+        && attract
+        && let (Some(settings), Some(ctrl)) = (audio_settings.as_deref_mut(), audio_ctrl.as_deref_mut())
+    {
+        let mut close_audio = false;
+        egui::Area::new(egui::Id::new("audio-panel")).anchor(Align2::RIGHT_CENTER, [-56.0, -10.0]).movable(false).show(&ctx, |ui| {
+            ui.set_opacity(shown);
+            egui::Frame::window(ui.style()).inner_margin(egui::Margin::symmetric(18, 16)).show(ui, |ui| {
+                ui.set_width(340.0);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Audio").size(22.0).strong().color(Color32::from_rgb(240, 242, 245)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Close (Esc)").clicked() {
+                            audio::emit(cues.as_deref_mut(), Cue::UiClick);
+                            close_audio = true;
+                        }
+                    });
+                });
+                ui.add_space(10.0);
+                audio::draw_audio_controls(ui, settings, ctrl);
+                ui.add_space(6.0);
+                ui.label(RichText::new("Saved to settings.toml. Press M anytime to mute.").small().color(DIM));
+            });
+        });
+        if close_audio {
+            intro.audio_open = false;
         }
     }
 

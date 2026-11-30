@@ -169,6 +169,7 @@ fn aim(
     buttons: Res<ButtonInput<MouseButton>>,
     window: Single<&Window, With<PrimaryWindow>>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    mut cues: Option<ResMut<Messages<crate::audio::Sound>>>,
 ) {
     if !ruler.active {
         return;
@@ -185,7 +186,10 @@ fn aim(
     if buttons.just_pressed(MouseButton::Left)
         && let Some(picked) = ruler.hover.clone()
     {
+        let snapped = picked.snapped;
         ruler.pick(picked);
+        let second = ruler.second.is_some();
+        crate::audio::emit(cues.as_deref_mut(), crate::audio::Cue::RulerPick { snapped, second });
     }
 }
 

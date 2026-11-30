@@ -6,6 +6,14 @@
 # shadows and a finer edge filter. GAME_QUALITY=low or high overrides this.
 quality = "low"
 
+[audio]
+# Volumes from 0.0 to 1.0, plus a mute toggle (press M in game or use the Audio panel).
+master = 0.85
+music = 0.70
+ambience = 0.80
+sfx = 0.90
+mute = false
+
 # Lumen's language model. Any service that accepts the "chat completions" request format works.
 
 [tutor]

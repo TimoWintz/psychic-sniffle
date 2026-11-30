@@ -23,3 +23,6 @@ bevy = { version = "0.20.1", default-features = false, features = [
 bevy_egui = "0.43.1"
 toml = "1"
 avian3d = "0.8"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading = "0.8"

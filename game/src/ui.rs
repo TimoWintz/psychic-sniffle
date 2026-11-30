@@ -24,8 +24,8 @@ use physics_core::ballistics::FlightEnd;
 use physics_core::content::PuzzleDef;
 use physics_core::expr::{evaluate, is_function};
 use physics_core::notebook::source;
-use physics_core::progress::Quality;
-use physics_core::puzzle::{Ch1Layout, InputSource, Instance, Outcome, Playback, PuzzleKind};
+use physics_core::progress::{Attempt, Quality};
+use physics_core::puzzle::{Ch1Layout, InputSource, Inputs, Instance, Outcome, Playback, PuzzleKind};
 use physics_core::units::{Quantity, lookup_unit, sig};
 use tutor::Turn;
 
@@ -889,15 +889,14 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                     ui.colored_label(WARN, format!("Not launched (no charge used). {refusal}"));
                 }
 
+                let progress = game.save.progress(&def.id);
                 if let Some(outcome) = &ui_state.results[puzzle] {
                     ui.separator();
-                    result_section(ui, &instance, outcome);
+                    result_section(ui, &instance, outcome, &progress.attempts);
                     if std::mem::take(&mut ui_state.scroll_to_result[puzzle]) {
                         ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
                     }
                 }
-
-                let progress = game.save.progress(&def.id);
                 if let Some(quality) = progress.quality() {
                     ui.separator();
                     let words = match quality {
@@ -1011,7 +1010,90 @@ fn pages_row(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, def: &PuzzleDef)
     });
 }
 
-fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
+/// Reconstruct the playback of up to `limit` earlier attempts (excluding the latest one) so 2D
+/// result graphs can overlay faint ghost curves from previous tests.
+fn past_playbacks(instance: &Instance, attempts: &[Attempt], limit: usize) -> Vec<Playback> {
+    if attempts.len() < 2 || limit == 0 {
+        return Vec::new();
+    }
+    let specs = instance.inputs();
+    let earlier = &attempts[..attempts.len() - 1];
+    let start = earlier.len().saturating_sub(limit);
+    earlier[start..]
+        .iter()
+        .filter_map(|attempt| {
+            let mut inputs = Inputs::new();
+            for (i, spec) in specs.iter().enumerate() {
+                let value = attempt.values.iter().find(|v| v.label == spec.label).or_else(|| attempt.values.get(i))?;
+                inputs.insert(spec.key.to_string(), value.quantity);
+            }
+            instance.evaluate(&inputs).ok().map(|o| o.playback)
+        })
+        .collect()
+}
+
+/// Normalized `[0, 1]` positions `(window_start, window_end, arrival)` for the qualitative gravity
+/// shutter-timing diagram. On a miss, positions depend only on which side the counterweight missed
+/// (never on the numeric magnitude of `actual_time`).
+fn shutter_bar_layout(pass: bool, actual_earlier: bool) -> (f32, f32, f32) {
+    if pass {
+        (0.38, 0.62, 0.50)
+    } else if actual_earlier {
+        (0.56, 0.80, 0.26)
+    } else {
+        (0.20, 0.44, 0.74)
+    }
+}
+
+/// Qualitative timing bar for Local gravity showing whether the counterweight arrived before,
+/// during, or after the shutter's open window.
+fn shutter_diagram(ui: &mut egui::Ui, pass: bool, actual_earlier: bool) {
+    let (win_a, win_b, arrival) = shutter_bar_layout(pass, actual_earlier);
+    let width = ui.available_width().min(400.0);
+    let height = 58.0;
+    let (response, painter) = ui.allocate_painter(egui::vec2(width, height), egui::Sense::hover());
+    let rect = response.rect;
+    painter.rect_filled(rect, 3.0, Color32::from_rgb(24, 30, 42));
+
+    let pad = 14.0;
+    let bar_y = rect.top() + 26.0;
+    let bar_h = 12.0;
+    let x_at = |u: f32| rect.left() + pad + u * (rect.width() - 2.0 * pad);
+
+    // Closed stone shutter track.
+    let track = egui::Rect::from_min_max(egui::pos2(x_at(0.0), bar_y), egui::pos2(x_at(1.0), bar_y + bar_h));
+    painter.rect_filled(track, 3.0, Color32::from_rgb(76, 82, 92));
+
+    // Open shutter window.
+    let window = egui::Rect::from_min_max(egui::pos2(x_at(win_a), bar_y), egui::pos2(x_at(win_b), bar_y + bar_h));
+    painter.rect_filled(window, 2.0, Color32::from_rgb(70, 175, 195));
+    let win_label = if pass {
+        "Shutter open"
+    } else if actual_earlier {
+        "Opened late"
+    } else {
+        "Opened early"
+    };
+    painter.text(egui::pos2(window.center().x, rect.top() + 12.0), Align2::CENTER_CENTER, win_label, egui::FontId::proportional(11.0), LUMEN);
+
+    // Counterweight arrival marker.
+    let ax = x_at(arrival);
+    let colour = if pass { GOOD } else { BAD };
+    painter.line_segment([egui::pos2(ax, bar_y - 4.0), egui::pos2(ax, bar_y + bar_h + 4.0)], egui::Stroke::new(2.0, colour));
+    painter.circle_filled(egui::pos2(ax, bar_y + bar_h / 2.0), 4.5, colour);
+    let arr_label = if pass {
+        "Counterweight passed through"
+    } else if actual_earlier {
+        "Arrived early"
+    } else {
+        "Arrived late"
+    };
+    painter.text(egui::pos2(ax, rect.bottom() - 9.0), Align2::CENTER_CENTER, arr_label, egui::FontId::proportional(11.0), colour);
+
+    ui.label(RichText::new("Timing order (not to scale). Cyan: open shutter · Dot: counterweight.").small().color(DIM));
+}
+
+fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome, attempts: &[Attempt]) {
     ui.label(RichText::new(&outcome.headline).strong().size(17.0).color(if outcome.pass { GOOD } else { BAD }));
     ui.label(&outcome.detail);
     if !outcome.comparisons.is_empty() {
@@ -1029,9 +1111,20 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
             }
         });
     }
+    if let Playback::Drop { predicted_time, actual_time, .. } = outcome.playback {
+        ui.add_space(4.0);
+        shutter_diagram(ui, outcome.pass, actual_time < predicted_time);
+    }
     if let Playback::Flight { projectile, flight } = &outcome.playback
         && let Some(profile) = instance.profile()
     {
+        let past: Vec<_> = past_playbacks(instance, attempts, 2)
+            .into_iter()
+            .filter_map(|p| match p {
+                Playback::Flight { projectile, flight } => Some((projectile, flight)),
+                _ => None,
+            })
+            .collect();
         // Side view: terrain, target, and the path that was flown.
         let layout = &instance.layout;
         let (target, half) = match instance.kind {
@@ -1039,10 +1132,16 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
             _ => (layout.pad_centre, layout.pad_half),
         };
         let x_min = -3.0;
-        let x_max = (target + half + 6.0).max(flight.x + 3.0).min(profile.x_end());
+        let mut x_max = (target + half + 6.0).max(flight.x + 3.0);
         let (_, _, apex) = projectile.apex();
         let y_min = if instance.kind == PuzzleKind::Channel { -Ch1Layout::WATER_DROP - 1.0 } else { -2.0 };
-        let y_max = apex.max(layout.ridge_h as f64 * (instance.kind == PuzzleKind::Ridge) as u8 as f64) + 2.0;
+        let mut y_max = apex.max(layout.ridge_h as f64 * (instance.kind == PuzzleKind::Ridge) as u8 as f64) + 2.0;
+        for (p, f) in &past {
+            x_max = x_max.max(f.x + 3.0);
+            let (_, _, past_apex) = p.apex();
+            y_max = y_max.max(past_apex.min(y_max * 1.4) + 1.0);
+        }
+        x_max = x_max.min(profile.x_end());
 
         let width = ui.available_width().min(400.0);
         let scale = (width as f64 / (x_max - x_min)).min(170.0 / (y_max - y_min));
@@ -1065,6 +1164,18 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
         painter.rect_filled(egui::Rect::from_two_pos(at(target - half, 0.0), at(target + half, -0.8)), 0.0, Color32::from_rgb(240, 140, 20));
 
         let steps = 60;
+        for (p, f) in &past {
+            let ghost: Vec<egui::Pos2> = (0..=steps)
+                .map(|i| {
+                    let (x, y) = p.pos(f.t * i as f64 / steps as f64);
+                    at(x, y)
+                })
+                .collect();
+            let stroke = Color32::from_rgba_unmultiplied(195, 205, 220, 85);
+            painter.add(egui::Shape::line(ghost, egui::Stroke::new(1.3, stroke)));
+            painter.circle_filled(at(f.x, f.y), 2.5, stroke);
+        }
+
         let path: Vec<egui::Pos2> = (0..=steps)
             .map(|i| {
                 let (x, y) = projectile.pos(flight.t * i as f64 / steps as f64);
@@ -1074,18 +1185,28 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
         painter.add(egui::Shape::line(path, egui::Stroke::new(2.0, Color32::from_rgb(255, 217, 51))));
         let end_colour = if flight.end == FlightEnd::Landed && outcome.pass { GOOD } else { BAD };
         painter.circle_filled(at(flight.x, flight.y), 4.0, end_colour);
-        ui.label(RichText::new("Side view, to scale. Orange: target.").small().color(DIM));
+        let caption = if past.is_empty() { "Side view, to scale. Orange: target." } else { "Side view, to scale. Orange: target · Faint: earlier tests." };
+        ui.label(RichText::new(caption).small().color(DIM));
     }
     if let Playback::Chase { cart_speed, crawler_speed, head_start, t } = outcome.playback {
-        chase_graph(ui, &instance.layout, cart_speed, crawler_speed, head_start, t, outcome.pass);
+        let past: Vec<_> = past_playbacks(instance, attempts, 2)
+            .into_iter()
+            .filter_map(|p| match p {
+                Playback::Chase { cart_speed, t, .. } => Some((cart_speed, t)),
+                _ => None,
+            })
+            .collect();
+        chase_graph(ui, &instance.layout, cart_speed, crawler_speed, head_start, t, outcome.pass, &past);
     }
 }
 
 /// Position along the haul track against time, for the cart and the crawler: two straight lines,
 /// since both run at steady speeds, that meet where the cart reached the crawler. The marker is a band.
-fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_speed: f64, head_start: f64, end: f64, pass: bool) {
+#[allow(clippy::too_many_arguments)]
+fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_speed: f64, head_start: f64, end: f64, pass: bool, past: &[(f64, f64)]) {
     let x_max = Ch1Layout::HAUL_LENGTH as f64 + 1.0;
-    let t_max = end * 1.08 + 0.5;
+    let max_past_t = past.iter().map(|&(_, t)| t).fold(end, f64::max).min(end * 1.6);
+    let t_max = max_past_t * 1.08 + 0.5;
     let width = ui.available_width().min(400.0);
     let height = 170.0;
     let (response, painter) = ui.allocate_painter(egui::vec2(width, height), egui::Sense::hover());
@@ -1097,12 +1218,25 @@ fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_s
     painter.line_segment([at(0.0, 0.0), at(0.0, x_max)], axis);
     let (m, half) = (layout.transfer_at as f64, Ch1Layout::TRANSFER_HALF);
     painter.rect_filled(egui::Rect::from_two_pos(at(0.0, m - half), at(t_max, m + half)), 0.0, Color32::from_rgba_unmultiplied(240, 140, 20, 90));
+    for &(prev_speed, prev_end) in past {
+        let clipped = prev_end.min(t_max);
+        let ghost = Color32::from_rgba_unmultiplied(255, 145, 125, 85);
+        painter.line_segment([at(0.0, 0.0), at(clipped, prev_speed * clipped)], egui::Stroke::new(1.3, ghost));
+        if prev_end <= t_max {
+            painter.circle_filled(at(prev_end, prev_speed * prev_end), 2.5, ghost);
+        }
+    }
     let crawler = Color32::from_rgb(235, 200, 56);
     let cart = Color32::from_rgb(255, 120, 100);
     painter.line_segment([at(0.0, head_start), at(end, head_start + crawler_speed * end)], egui::Stroke::new(2.0, crawler));
     painter.line_segment([at(0.0, 0.0), at(end, cart_speed * end)], egui::Stroke::new(2.0, cart));
     painter.circle_filled(at(end, cart_speed * end), 4.0, if pass { GOOD } else { BAD });
-    ui.label(RichText::new("Distance vs time. Red: cart · Yellow: crawler · Orange: marker.").small().color(DIM));
+    let caption = if past.is_empty() {
+        "Distance vs time. Red: cart · Yellow: crawler · Orange: marker."
+    } else {
+        "Distance vs time. Red: cart · Yellow: crawler · Orange: marker · Faint: earlier."
+    };
+    ui.label(RichText::new(caption).small().color(DIM));
 }
 
 /// Compact floating label near the hovered pin or block face while the ruler is aiming.
@@ -1628,5 +1762,38 @@ mod tests {
         assert!(ruler.finished() && ruler.in_use());
         toggle_ruler(&mut ruler);
         assert!(!ruler.in_use() && !ruler.finished());
+    }
+
+    #[test]
+    fn shutter_bar_is_qualitative_and_orders_arrival_against_window() {
+        let (a, b, arr) = shutter_bar_layout(true, false);
+        assert!(a < arr && arr < b, "pass arrival sits inside window");
+        let (a, b, arr) = shutter_bar_layout(false, true);
+        assert!(arr < a && a < b, "early arrival sits left of late-opening window");
+        let (a, b, arr) = shutter_bar_layout(false, false);
+        assert!(a < b && b < arr, "late arrival sits right of early-closing window");
+    }
+
+    #[test]
+    fn past_playbacks_reconstructs_earlier_attempts_up_to_limit() {
+        let layout = Ch1Layout::generate(7);
+        let instance = Instance::new(PuzzleKind::Chase, &layout);
+        let spec = &instance.inputs()[0];
+        let attempt = |speed: f64| Attempt {
+            values: vec![physics_core::progress::CommittedValue { label: spec.label.into(), quantity: Quantity::speed(speed), unit: spec.unit.into() }],
+            pass: false,
+            headline: String::new(),
+            detail: String::new(),
+        };
+        assert!(past_playbacks(&instance, &[attempt(2.5)], 2).is_empty());
+        let attempts = vec![attempt(2.5), attempt(3.2), attempt(4.0), attempt(4.6)];
+        let past = past_playbacks(&instance, &attempts, 2);
+        assert_eq!(past.len(), 2);
+        match (&past[0], &past[1]) {
+            (Playback::Chase { cart_speed: s1, .. }, Playback::Chase { cart_speed: s2, .. }) => {
+                assert_eq!((*s1, *s2), (3.2, 4.0), "keeps the two attempts right before the latest one");
+            }
+            other => panic!("expected chase playbacks, got {other:?}"),
+        }
     }
 }

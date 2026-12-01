@@ -1,18 +1,18 @@
 //! Interface panels: the dock at the top left (heads-up display, notebook and calculator), the
 //! handbook beside it (its pages are drawn by `handbook`),
-//! the station, the ruler's reading, and the body of the conversation with Lumen (drawn by the
-//! companion, attached to Lumen's eye).
+//! the station, the ruler's reading, and the body of the conversation with Vernier (drawn by the
+//! companion, attached to Vernier's eye).
 //!
-//! The notebook, the handbook and Lumen are always on screen. Reduced, they show only their header
-//! (Lumen: its eye); their key, or a click on the header, expands and reduces them. The handbook has
+//! The notebook, the handbook and Vernier are always on screen. Reduced, they show only their header
+//! (Vernier: its eye); their key, or a click on the header, expands and reduces them. The handbook has
 //! its own place beside the dock's column, where it opens downward to read at full height.
 
 use crate::carry::Carry;
 use crate::companion::Landmarks;
 use crate::ruler::Ruler;
-use crate::sim::{CLIFF_DROP_TIME, CRAWLER_TIME, LOW_DROP_TIME, Request, Sim};
+use crate::sim::{CLIFF_DROP_TIME, CRAWLER_TIME, LOW_DROP_TIME, Request, Sim, StopwatchCue, StopwatchState, StopwatchToast};
 use crate::state::{Game, InputTarget, Mode, SessionAction, SessionControl, Ui};
-use crate::tutor_bridge::Lumen;
+use crate::tutor_bridge::Vernier;
 use crate::waking::Waking;
 use avian3d::prelude::{Physics, PhysicsTime};
 use bevy::app::AppExit;
@@ -23,9 +23,9 @@ use egui::{Align2, Color32, RichText};
 use physics_core::ballistics::FlightEnd;
 use physics_core::content::PuzzleDef;
 use physics_core::expr::{evaluate, is_function};
-use physics_core::notebook::source;
-use physics_core::progress::Quality;
-use physics_core::puzzle::{Ch1Layout, InputSource, Instance, Outcome, Playback, PuzzleKind};
+use physics_core::notebook::{Entry, source};
+use physics_core::progress::Attempt;
+use physics_core::puzzle::{Ch1Layout, InputSource, Inputs, Instance, Outcome, Playback, PuzzleKind};
 use physics_core::units::{Quantity, lookup_unit, sig};
 use tutor::Turn;
 
@@ -33,8 +33,8 @@ pub(crate) const GOOD: Color32 = Color32::from_rgb(110, 220, 130);
 pub(crate) const WARN: Color32 = Color32::from_rgb(240, 190, 80);
 pub(crate) const BAD: Color32 = Color32::from_rgb(240, 110, 100);
 pub(crate) const DIM: Color32 = Color32::from_rgb(160, 165, 175);
-/// Lumen's colour, the cyan of its eye, for its words in the panels.
-pub(crate) const LUMEN: Color32 = Color32::from_rgb(110, 205, 240);
+/// Vernier's colour, the cyan of its eye, for its words in the panels.
+pub(crate) const VERNIER: Color32 = Color32::from_rgb(110, 205, 240);
 
 pub struct UiPlugin;
 
@@ -47,7 +47,7 @@ impl Plugin for UiPlugin {
     }
 }
 
-/// Tab advances Lumen's lines (see `companion::advance_speech`), so egui only sees it while a text
+/// Tab advances Vernier's lines (see `companion::advance_speech`), so egui only sees it while a text
 /// field has focus. Otherwise egui would use it to give keyboard focus to the first button on
 /// screen, and while a button holds focus the game ignores the keyboard: the player could not walk
 /// until Esc cleared it.
@@ -71,12 +71,12 @@ fn sync_pause_physics(ui: Res<Ui>, mut physics: ResMut<Time<Physics>>) {
 /// Width of the dock's panels when expanded, and of its headers when reduced.
 const DOCK_WIDTH: f32 = 460.0;
 const DOCK_HEADER_WIDTH: f32 = 250.0;
-/// Height kept free at the bottom of the screen for Lumen's eye, and how much more while the ruler's
+/// Height kept free at the bottom of the screen for Vernier's eye, and how much more while the ruler's
 /// card is up (the eye rises above it).
 const DOCK_BOTTOM_RESERVE: f32 = 170.0;
 const DOCK_RULER_RESERVE: f32 = 140.0;
-/// And while Lumen's conversation is open above the eye.
-const DOCK_LUMEN_RESERVE: f32 = 190.0;
+/// And while Vernier's conversation is open above the eye.
+const DOCK_VERNIER_RESERVE: f32 = 190.0;
 /// The handbook's reading window: its width, and the height kept free under it for the hints.
 const HANDBOOK_WIDTH: f32 = 540.0;
 /// Where the handbook starts: clear of the column's widest panel, whose frame adds its margins and
@@ -163,6 +163,7 @@ fn handle_escape(ui: &mut Ui, ruler: &mut Ruler) {
     } else if ui.at_console() {
         ui.station = None;
         ui.beam_open = false;
+        ui.skiff_open = false;
     } else if ui.notebook_open || ui.handbook_open || ui.tutor_open || ui.controls_open {
         ui.notebook_open = false;
         ui.handbook_open = false;
@@ -180,7 +181,7 @@ fn clear_rename(ui: &mut Ui) {
     ui.rename_submit_error = None;
 }
 
-/// Record a HUD panel's screen rectangle so Lumen's world-space labels stay clear of it.
+/// Record a HUD panel's screen rectangle so Vernier's world-space labels stay clear of it.
 fn record_rect(ui_state: &mut Ui, rect: egui::Rect) {
     ui_state.occupied.push([rect.min.x, rect.min.y, rect.max.x, rect.max.y]);
 }
@@ -226,8 +227,14 @@ pub fn draw(
     if hud_hidden(&waking, sim, &beam) {
         if let Some(cue) = sim.approach_cue() {
             approach_badge(&ctx, cue);
+        } else if let Some(sw) = sim.stopwatch_cue(&game.layout) {
+            stopwatch_badge(&ctx, sw);
         }
         return Ok(());
+    }
+
+    if let Some(toast) = &sim.stopwatch_toast {
+        stopwatch_toast_badge(&ctx, toast);
     }
 
     if !ui_state.notebook_open && ui_state.renaming_entry.is_some() {
@@ -241,7 +248,10 @@ pub fn draw(
     if let Some(puzzle) = ui_state.station
         && !panel_hidden
     {
-        station_panel(&ctx, game, ui_state, sim, puzzle);
+        station_panel(&ctx, game, ui_state, sim, ruler, puzzle);
+    }
+    if ui_state.skiff_open && !panel_hidden {
+        skiff_panel(&ctx, game, ui_state, &mut session, cues.as_deref_mut());
     }
     if ruler.in_use() {
         ruler_panel(&ctx, game, ui_state, ruler);
@@ -274,6 +284,50 @@ fn approach_badge(ctx: &egui::Context, text: &str) {
                 ui.label(RichText::new(text).color(Color32::from_rgb(225, 232, 240)));
             });
     });
+}
+
+/// Live stopwatch readout shown during a timed crawler run or quarry stone drop.
+fn stopwatch_badge(ctx: &egui::Context, sw: StopwatchCue) {
+    let (time_text, border, accent, status) = match sw.state {
+        StopwatchState::Armed => ("0.00 s".to_string(), Color32::from_rgb(90, 104, 124), DIM, "Ready"),
+        StopwatchState::Running(s) => (format!("{s:.2} s"), VERNIER, Color32::from_rgb(235, 244, 252), "Timing"),
+        StopwatchState::Stopped(s) => (format!("{s:.2} s"), GOOD, GOOD, "Recorded"),
+    };
+    egui::Area::new(egui::Id::new("live-stopwatch")).anchor(Align2::CENTER_BOTTOM, egui::vec2(0.0, -24.0)).interactable(false).show(ctx, |ui| {
+        egui::Frame::NONE
+            .fill(Color32::from_rgba_unmultiplied(14, 20, 30, 220))
+            .stroke(egui::Stroke::new(1.2, border))
+            .corner_radius(6.0)
+            .inner_margin(egui::Margin::symmetric(16, 8))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("Stopwatch · {}", sw.label)).color(DIM));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(time_text).size(18.0).strong().monospace().color(accent));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(status).small().color(border));
+                });
+            });
+    });
+}
+
+/// Brief confirmation pill shown after a stopwatch reading finishes and is saved to the notebook.
+fn stopwatch_toast_badge(ctx: &egui::Context, toast: &StopwatchToast) {
+    let alpha = (toast.left / 0.45).clamp(0.0, 1.0);
+    let note = if toast.is_new { "Saved to notebook (N)" } else { "Already in notebook (N)" };
+    egui::Area::new(egui::Id::new("stopwatch-toast")).order(egui::Order::Foreground).anchor(Align2::CENTER_TOP, [0.0, 14.0]).interactable(false).show(
+        ctx,
+        |ui| {
+            ui.set_opacity(alpha);
+            egui::Frame::window(ui.style()).stroke(egui::Stroke::new(1.2, GOOD)).inner_margin(egui::Margin::symmetric(14, 7)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("{} ·", toast.label)).color(DIM));
+                    ui.label(RichText::new(format!("{} = {}", toast.var_name, toast.reading.display())).strong().monospace().color(GOOD));
+                    ui.label(RichText::new(format!("· {note}")).small().color(DIM));
+                });
+            });
+        },
+    );
 }
 
 /// Centered pause overlay with Resume, Main menu, Audio controls, and Quit game actions.
@@ -354,7 +408,7 @@ fn pause_menu(
 /// The column at the top left: where the chapter stands, then the notebook. Its place is fixed.
 fn dock(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &mut Ruler) {
     let screen = ctx.content_rect();
-    let reserve = DOCK_BOTTOM_RESERVE + if ruler.in_use() { DOCK_RULER_RESERVE } else { 0.0 } + if ui_state.tutor_open { DOCK_LUMEN_RESERVE } else { 0.0 };
+    let reserve = DOCK_BOTTOM_RESERVE + if ruler.in_use() { DOCK_RULER_RESERVE } else { 0.0 } + if ui_state.tutor_open { DOCK_VERNIER_RESERVE } else { 0.0 };
     let floor = screen.bottom() - reserve;
     let area = egui::Area::new(egui::Id::new("dock")).anchor(Align2::LEFT_TOP, [10.0, 10.0]).movable(false).show(ctx, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -378,7 +432,7 @@ fn dock(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &mut Rul
                 .collect();
             match game.next_unsolved() {
                 Some(next) => ui.label(format!("{marks} Next: {}", game.def(next).task)),
-                None => ui.label(RichText::new(format!("{marks} {} installed. Chapter complete.", game.chapter.part)).color(GOOD)),
+                None => ui.label(RichText::new(format!("{marks} {} installed. Inspect the skiff on the quay.", game.chapter.part)).color(GOOD)),
             };
             if let Some(problem) = &game.save_problem {
                 ui.colored_label(BAD, problem);
@@ -468,6 +522,10 @@ fn hints(ctx: &egui::Context, game: &Game, waking: &Waking, ui_state: &mut Ui, r
         Some("Note a reading, or press R or Esc to close.".to_string())
     } else if let Some(line) = crate::carry::hint(carry).filter(|_| !ui_state.at_console()) {
         Some(line)
+    } else if ui_state.skiff_open {
+        Some("E or Esc: leave skiff".to_string())
+    } else if ui_state.near_skiff {
+        Some("E: Inspect the skiff".to_string())
     } else if ui_state.beam_open {
         Some("E or Esc: leave console".to_string())
     } else if ui_state.near_beam {
@@ -535,8 +593,8 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
                     ("R", "Measure with the ruler"),
                     ("N", "Notebook"),
                     ("H", "Handbook"),
-                    ("T", "Lumen"),
-                    ("Tab", "Next Lumen line"),
+                    ("T", "Vernier"),
+                    ("Tab", "Next Vernier line"),
                     ("M", "Mute or unmute audio"),
                     ("Esc", "Close panel or pause menu"),
                     ("F1", "Show or hide controls"),
@@ -555,7 +613,7 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
     }
 }
 
-/// Floating world-space badge beside a carry placement ghost (drop tower notch, jack frame height,
+/// Floating world-space badge beside a carry placement ghost (quarry drop lip, jack frame height,
 /// or beam seat).
 fn carry_badge(ctx: &egui::Context, carry: &Carry) {
     let Some((screen_px, text, is_put)) = &carry.badge else { return };
@@ -576,7 +634,104 @@ fn carry_badge(ctx: &egui::Context, carry: &Carry) {
     painter.galley(rect.min + egui::vec2(7.0, 4.0), galley, Color32::WHITE);
 }
 
-fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &mut Sim, puzzle: usize) {
+/// Inspection panel for the builders' skiff on the north quay: shows which Tier 1 parts are awake
+/// and summarizes the completed chapter.
+fn skiff_panel(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mut SessionControl, cues: Option<&mut Messages<crate::audio::Sound>>) {
+    if let Some(resp) = egui::Window::new("The builders' skiff")
+        .id(egui::Id::new("skiff-inspect"))
+        .collapsible(false)
+        .resizable(false)
+        .default_width(400.0)
+        .default_height(ctx.content_rect().height() - 30.0)
+        .anchor(Align2::RIGHT_TOP, [-10.0, 10.0])
+        .show(ctx, |ui| {
+            ui.set_width(400.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("Tier {} · {}", game.tier.number, game.tier.goal)).small().color(DIM));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Leave (E)").clicked() {
+                        ui_state.skiff_open = false;
+                    }
+                });
+            });
+            ui.separator();
+            egui::ScrollArea::vertical().max_height(ctx.content_rect().height() - 110.0).show(ui, |ui| {
+                ui.label("The skiff lies on the builders' slipway, pointed across the strait towards the main hull.");
+                ui.add_space(8.0);
+                ui.label(RichText::new("Skiff systems").strong());
+                ui.add_space(4.0);
+                egui::Grid::new("skiff-parts").num_columns(2).spacing([14.0, 4.0]).striped(true).show(ui, |ui| {
+                    ui.label(RichText::new("Helm (1.1)").strong());
+                    ui.label(RichText::new("Awake").strong().color(GOOD));
+                    ui.end_row();
+                    for (part, chapter) in [
+                        ("Lamps and power loop", "1.2 First Light"),
+                        ("Winch and hull stones", "1.3 The Haul"),
+                        ("Refired hull stones", "1.4 The Forge"),
+                        ("Drive", "1.5 The Lift"),
+                        ("Beacon", "1.6 The Beacon"),
+                    ] {
+                        ui.label(RichText::new(format!("{part} ({chapter})")).color(DIM));
+                        ui.label(RichText::new("Asleep").color(DIM));
+                        ui.end_row();
+                    }
+                });
+                ui.add_space(6.0);
+                ui.label(RichText::new("Once the rest of the skiff wakes in later chapters, it can carry you across the strait.").small().color(DIM));
+
+                ui.add_space(8.0);
+                ui.separator();
+                ui.label(RichText::new(format!("Chapter {} summary · {}", game.chapter.id, game.chapter.title)).strong());
+                ui.add_space(4.0);
+                egui::Grid::new("chapter-recap").num_columns(3).spacing([12.0, 4.0]).striped(true).show(ui, |ui| {
+                    for def in &game.chapter.puzzles {
+                        let progress = game.save.progress(&def.id);
+                        let (label, colour) = if progress.solved { ("Awake", GOOD) } else { ("Asleep", DIM) };
+                        let tests = progress.attempts.len();
+                        let word = if tests == 1 { "test" } else { "tests" };
+                        ui.label(&def.title);
+                        ui.label(RichText::new(label).strong().color(colour));
+                        ui.label(RichText::new(format!("{tests} {word}")).small().color(DIM));
+                        ui.end_row();
+                    }
+                });
+
+                ui.add_space(6.0);
+                if let Some(g) = game.save.notebook.get("g") {
+                    ui.label(format!("Measured planet gravity: {}", g.quantity.display()));
+                }
+                let main_pages: Vec<_> = game.chapter.concepts.iter().filter(|c| !matches!(c.found, physics_core::content::Found::Side(_))).collect();
+                let found = main_pages.iter().filter(|c| game.page_found(&c.id)).count();
+                let ticked = main_pages.iter().filter(|c| game.save.quiz_done(&game.chapter, &c.id)).count();
+                ui.label(
+                    RichText::new(format!("Handbook pages: {found} of {} found · {ticked} of {} quizzes ticked", main_pages.len(), main_pages.len()))
+                        .color(DIM),
+                );
+                if crate::beam::woken(game) {
+                    ui.label(RichText::new("Off the road: The beam is awake.").color(GOOD));
+                }
+
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui.button(RichText::new("Keep exploring").strong()).clicked() {
+                        ui_state.skiff_open = false;
+                    }
+                    if ui.button("Main menu").clicked() {
+                        crate::audio::emit(cues, crate::audio::Cue::UiClick);
+                        ui_state.skiff_open = false;
+                        session.pending = Some(SessionAction::ReturnToMenu);
+                    }
+                });
+            });
+        })
+    {
+        record_rect(ui_state, resp.response.rect);
+    }
+}
+
+fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &mut Sim, ruler: &mut Ruler, puzzle: usize) {
     let def = game.def(puzzle).clone();
     let instance = game.instance(puzzle);
     let specs = instance.inputs();
@@ -592,8 +747,8 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
         .anchor(Align2::RIGHT_TOP, [-10.0, 10.0])
         .show(ctx, |ui| {
             ui.set_width(400.0);
-            ui.horizontal(|ui| {
-                if ui.button(RichText::new("Briefing").color(LUMEN)).on_hover_text("Talk through this station with Lumen").clicked() {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(RichText::new("Briefing").color(VERNIER)).on_hover_text("Talk through this station with Vernier").clicked() {
                     ui_state.request_briefing = true;
                 }
                 if def.demo.is_some() {
@@ -613,6 +768,10 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                     {
                         ui_state.request_experiment = true;
                     }
+                }
+                let ruler_label = if ruler.in_use() { RichText::new("Ruler (R)").color(VERNIER) } else { RichText::new("Ruler (R)") };
+                if ui.add_enabled(!sim.busy(), egui::Button::new(ruler_label)).on_hover_text("Measure distances with the ruler (R)").clicked() {
+                    toggle_ruler(ruler);
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Leave (E)").clicked() {
@@ -724,22 +883,17 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                     ui.colored_label(WARN, format!("Not launched (no charge used). {refusal}"));
                 }
 
+                let progress = game.save.progress(&def.id);
                 if let Some(outcome) = &ui_state.results[puzzle] {
                     ui.separator();
-                    result_section(ui, &instance, outcome);
+                    result_section(ui, &instance, outcome, &progress.attempts);
                     if std::mem::take(&mut ui_state.scroll_to_result[puzzle]) {
                         ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
                     }
                 }
-
-                let progress = game.save.progress(&def.id);
-                if let Some(quality) = progress.quality() {
+                if progress.solved {
                     ui.separator();
-                    let words = match quality {
-                        Quality::Pristine => "pristine (first test)",
-                        Quality::Serviceable => "serviceable",
-                    };
-                    ui.colored_label(GOOD, format!("Solved. Part quality: {words}."));
+                    ui.colored_label(GOOD, "Solved.");
                     if game.save.chapter_complete(&game.chapter) {
                         ui.label(format!("The {} is in place.", game.chapter.part.to_lowercase()));
                     }
@@ -846,7 +1000,90 @@ fn pages_row(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, def: &PuzzleDef)
     });
 }
 
-fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
+/// Reconstruct the playback of up to `limit` earlier attempts (excluding the latest one) so 2D
+/// result graphs can overlay faint ghost curves from previous tests.
+fn past_playbacks(instance: &Instance, attempts: &[Attempt], limit: usize) -> Vec<Playback> {
+    if attempts.len() < 2 || limit == 0 {
+        return Vec::new();
+    }
+    let specs = instance.inputs();
+    let earlier = &attempts[..attempts.len() - 1];
+    let start = earlier.len().saturating_sub(limit);
+    earlier[start..]
+        .iter()
+        .filter_map(|attempt| {
+            let mut inputs = Inputs::new();
+            for (i, spec) in specs.iter().enumerate() {
+                let value = attempt.values.iter().find(|v| v.label == spec.label).or_else(|| attempt.values.get(i))?;
+                inputs.insert(spec.key.to_string(), value.quantity);
+            }
+            instance.evaluate(&inputs).ok().map(|o| o.playback)
+        })
+        .collect()
+}
+
+/// Normalized `[0, 1]` positions `(window_start, window_end, arrival)` for the qualitative gravity
+/// shutter-timing diagram. On a miss, positions depend only on which side the counterweight missed
+/// (never on the numeric magnitude of `actual_time`).
+fn shutter_bar_layout(pass: bool, actual_earlier: bool) -> (f32, f32, f32) {
+    if pass {
+        (0.38, 0.62, 0.50)
+    } else if actual_earlier {
+        (0.56, 0.80, 0.26)
+    } else {
+        (0.20, 0.44, 0.74)
+    }
+}
+
+/// Qualitative timing bar for Local gravity showing whether the counterweight arrived before,
+/// during, or after the shutter's open window.
+fn shutter_diagram(ui: &mut egui::Ui, pass: bool, actual_earlier: bool) {
+    let (win_a, win_b, arrival) = shutter_bar_layout(pass, actual_earlier);
+    let width = ui.available_width().min(400.0);
+    let height = 58.0;
+    let (response, painter) = ui.allocate_painter(egui::vec2(width, height), egui::Sense::hover());
+    let rect = response.rect;
+    painter.rect_filled(rect, 3.0, Color32::from_rgb(24, 30, 42));
+
+    let pad = 14.0;
+    let bar_y = rect.top() + 26.0;
+    let bar_h = 12.0;
+    let x_at = |u: f32| rect.left() + pad + u * (rect.width() - 2.0 * pad);
+
+    // Closed stone shutter track.
+    let track = egui::Rect::from_min_max(egui::pos2(x_at(0.0), bar_y), egui::pos2(x_at(1.0), bar_y + bar_h));
+    painter.rect_filled(track, 3.0, Color32::from_rgb(76, 82, 92));
+
+    // Open shutter window.
+    let window = egui::Rect::from_min_max(egui::pos2(x_at(win_a), bar_y), egui::pos2(x_at(win_b), bar_y + bar_h));
+    painter.rect_filled(window, 2.0, Color32::from_rgb(70, 175, 195));
+    let win_label = if pass {
+        "Shutter open"
+    } else if actual_earlier {
+        "Opened late"
+    } else {
+        "Opened early"
+    };
+    painter.text(egui::pos2(window.center().x, rect.top() + 12.0), Align2::CENTER_CENTER, win_label, egui::FontId::proportional(11.0), VERNIER);
+
+    // Counterweight arrival marker.
+    let ax = x_at(arrival);
+    let colour = if pass { GOOD } else { BAD };
+    painter.line_segment([egui::pos2(ax, bar_y - 4.0), egui::pos2(ax, bar_y + bar_h + 4.0)], egui::Stroke::new(2.0, colour));
+    painter.circle_filled(egui::pos2(ax, bar_y + bar_h / 2.0), 4.5, colour);
+    let arr_label = if pass {
+        "Counterweight passed through"
+    } else if actual_earlier {
+        "Arrived early"
+    } else {
+        "Arrived late"
+    };
+    painter.text(egui::pos2(ax, rect.bottom() - 9.0), Align2::CENTER_CENTER, arr_label, egui::FontId::proportional(11.0), colour);
+
+    ui.label(RichText::new("Timing order (not to scale). Cyan: open shutter · Dot: counterweight.").small().color(DIM));
+}
+
+fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome, attempts: &[Attempt]) {
     ui.label(RichText::new(&outcome.headline).strong().size(17.0).color(if outcome.pass { GOOD } else { BAD }));
     ui.label(&outcome.detail);
     if !outcome.comparisons.is_empty() {
@@ -864,9 +1101,20 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
             }
         });
     }
+    if let Playback::Drop { predicted_time, actual_time, .. } = outcome.playback {
+        ui.add_space(4.0);
+        shutter_diagram(ui, outcome.pass, actual_time < predicted_time);
+    }
     if let Playback::Flight { projectile, flight } = &outcome.playback
         && let Some(profile) = instance.profile()
     {
+        let past: Vec<_> = past_playbacks(instance, attempts, 2)
+            .into_iter()
+            .filter_map(|p| match p {
+                Playback::Flight { projectile, flight } => Some((projectile, flight)),
+                _ => None,
+            })
+            .collect();
         // Side view: terrain, target, and the path that was flown.
         let layout = &instance.layout;
         let (target, half) = match instance.kind {
@@ -874,10 +1122,16 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
             _ => (layout.pad_centre, layout.pad_half),
         };
         let x_min = -3.0;
-        let x_max = (target + half + 6.0).max(flight.x + 3.0).min(profile.x_end());
+        let mut x_max = (target + half + 6.0).max(flight.x + 3.0);
         let (_, _, apex) = projectile.apex();
         let y_min = if instance.kind == PuzzleKind::Channel { -Ch1Layout::WATER_DROP - 1.0 } else { -2.0 };
-        let y_max = apex.max(layout.ridge_h as f64 * (instance.kind == PuzzleKind::Ridge) as u8 as f64) + 2.0;
+        let mut y_max = apex.max(layout.ridge_h as f64 * (instance.kind == PuzzleKind::Ridge) as u8 as f64) + 2.0;
+        for (p, f) in &past {
+            x_max = x_max.max(f.x + 3.0);
+            let (_, _, past_apex) = p.apex();
+            y_max = y_max.max(past_apex.min(y_max * 1.4) + 1.0);
+        }
+        x_max = x_max.min(profile.x_end());
 
         let width = ui.available_width().min(400.0);
         let scale = (width as f64 / (x_max - x_min)).min(170.0 / (y_max - y_min));
@@ -900,6 +1154,18 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
         painter.rect_filled(egui::Rect::from_two_pos(at(target - half, 0.0), at(target + half, -0.8)), 0.0, Color32::from_rgb(240, 140, 20));
 
         let steps = 60;
+        for (p, f) in &past {
+            let ghost: Vec<egui::Pos2> = (0..=steps)
+                .map(|i| {
+                    let (x, y) = p.pos(f.t * i as f64 / steps as f64);
+                    at(x, y)
+                })
+                .collect();
+            let stroke = Color32::from_rgba_unmultiplied(195, 205, 220, 85);
+            painter.add(egui::Shape::line(ghost, egui::Stroke::new(1.3, stroke)));
+            painter.circle_filled(at(f.x, f.y), 2.5, stroke);
+        }
+
         let path: Vec<egui::Pos2> = (0..=steps)
             .map(|i| {
                 let (x, y) = projectile.pos(flight.t * i as f64 / steps as f64);
@@ -909,18 +1175,28 @@ fn result_section(ui: &mut egui::Ui, instance: &Instance, outcome: &Outcome) {
         painter.add(egui::Shape::line(path, egui::Stroke::new(2.0, Color32::from_rgb(255, 217, 51))));
         let end_colour = if flight.end == FlightEnd::Landed && outcome.pass { GOOD } else { BAD };
         painter.circle_filled(at(flight.x, flight.y), 4.0, end_colour);
-        ui.label(RichText::new("Side view, to scale. Orange: target.").small().color(DIM));
+        let caption = if past.is_empty() { "Side view, to scale. Orange: target." } else { "Side view, to scale. Orange: target · Faint: earlier tests." };
+        ui.label(RichText::new(caption).small().color(DIM));
     }
     if let Playback::Chase { cart_speed, crawler_speed, head_start, t } = outcome.playback {
-        chase_graph(ui, &instance.layout, cart_speed, crawler_speed, head_start, t, outcome.pass);
+        let past: Vec<_> = past_playbacks(instance, attempts, 2)
+            .into_iter()
+            .filter_map(|p| match p {
+                Playback::Chase { cart_speed, t, .. } => Some((cart_speed, t)),
+                _ => None,
+            })
+            .collect();
+        chase_graph(ui, &instance.layout, cart_speed, crawler_speed, head_start, t, outcome.pass, &past);
     }
 }
 
 /// Position along the haul track against time, for the cart and the crawler: two straight lines,
 /// since both run at steady speeds, that meet where the cart reached the crawler. The marker is a band.
-fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_speed: f64, head_start: f64, end: f64, pass: bool) {
+#[allow(clippy::too_many_arguments)]
+fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_speed: f64, head_start: f64, end: f64, pass: bool, past: &[(f64, f64)]) {
     let x_max = Ch1Layout::HAUL_LENGTH as f64 + 1.0;
-    let t_max = end * 1.08 + 0.5;
+    let max_past_t = past.iter().map(|&(_, t)| t).fold(end, f64::max).min(end * 1.6);
+    let t_max = max_past_t * 1.08 + 0.5;
     let width = ui.available_width().min(400.0);
     let height = 170.0;
     let (response, painter) = ui.allocate_painter(egui::vec2(width, height), egui::Sense::hover());
@@ -932,12 +1208,25 @@ fn chase_graph(ui: &mut egui::Ui, layout: &Ch1Layout, cart_speed: f64, crawler_s
     painter.line_segment([at(0.0, 0.0), at(0.0, x_max)], axis);
     let (m, half) = (layout.transfer_at as f64, Ch1Layout::TRANSFER_HALF);
     painter.rect_filled(egui::Rect::from_two_pos(at(0.0, m - half), at(t_max, m + half)), 0.0, Color32::from_rgba_unmultiplied(240, 140, 20, 90));
+    for &(prev_speed, prev_end) in past {
+        let clipped = prev_end.min(t_max);
+        let ghost = Color32::from_rgba_unmultiplied(255, 145, 125, 85);
+        painter.line_segment([at(0.0, 0.0), at(clipped, prev_speed * clipped)], egui::Stroke::new(1.3, ghost));
+        if prev_end <= t_max {
+            painter.circle_filled(at(prev_end, prev_speed * prev_end), 2.5, ghost);
+        }
+    }
     let crawler = Color32::from_rgb(235, 200, 56);
     let cart = Color32::from_rgb(255, 120, 100);
     painter.line_segment([at(0.0, head_start), at(end, head_start + crawler_speed * end)], egui::Stroke::new(2.0, crawler));
     painter.line_segment([at(0.0, 0.0), at(end, cart_speed * end)], egui::Stroke::new(2.0, cart));
     painter.circle_filled(at(end, cart_speed * end), 4.0, if pass { GOOD } else { BAD });
-    ui.label(RichText::new("Distance vs time. Red: cart · Yellow: crawler · Orange: marker.").small().color(DIM));
+    let caption = if past.is_empty() {
+        "Distance vs time. Red: cart · Yellow: crawler · Orange: marker."
+    } else {
+        "Distance vs time. Red: cart · Yellow: crawler · Orange: marker · Faint: earlier."
+    };
+    ui.label(RichText::new(caption).small().color(DIM));
 }
 
 /// Compact floating label near the hovered pin or block face while the ruler is aiming.
@@ -1080,10 +1369,77 @@ fn insert_into_target(ui_state: &mut Ui, name: &str) {
     target.push_str(name);
 }
 
+/// Whether a notebook entry is relevant to `kind` when the "This station" filter is active.
+/// Calibrated constants and calculated values always stay visible.
+fn entry_relevant_to_station(entry: &Entry, kind: PuzzleKind) -> bool {
+    if matches!(entry.source.as_str(), source::CALIBRATED | source::CALCULATED) {
+        return true;
+    }
+    let label = entry.label.to_ascii_lowercase();
+    match kind {
+        PuzzleKind::Rail => label.contains("rail"),
+        PuzzleKind::Chase => ["haul", "crawler", "transfer", "timing post"].iter().any(|k| label.contains(k)),
+        PuzzleKind::Gravity => ["cliff", "quarry", "overhang", "shutter", "landing slab"].iter().any(|k| label.contains(k)),
+        PuzzleKind::Channel => entry.source == source::PLATE || ["ledge", "platform", "channel"].iter().any(|k| label.contains(k)),
+        PuzzleKind::Ridge => ["tilting", "ridge", "landing circle"].iter().any(|k| label.contains(k)),
+    }
+}
+
+/// Indices into `entries` in display order: calibrated planetary constants (`g`) pinned first,
+/// followed by the remaining entries, optionally filtered to the open station.
+fn ordered_notebook_indices(entries: &[Entry], filter_kind: Option<PuzzleKind>) -> Vec<usize> {
+    let keep = |e: &Entry| filter_kind.is_none_or(|kind| entry_relevant_to_station(e, kind));
+    let mut out = Vec::with_capacity(entries.len());
+    for (i, entry) in entries.iter().enumerate() {
+        if entry.is_pinned() && keep(entry) {
+            out.push(i);
+        }
+    }
+    for (i, entry) in entries.iter().enumerate() {
+        if !entry.is_pinned() && keep(entry) {
+            out.push(i);
+        }
+    }
+    out
+}
+
+/// Find a typed blueprint input on the open station whose dimension matches `q`, preferring the
+/// most recently focused blueprint field if it matches.
+fn matching_blueprint_field(instance: &Instance, q: Quantity, last_input: Option<InputTarget>, puzzle: usize) -> Option<(usize, &'static str)> {
+    let specs = instance.inputs();
+    if let Some(InputTarget::Blueprint(p, idx)) = last_input
+        && p == puzzle
+        && let Some(spec) = specs.get(idx)
+        && spec.source == InputSource::Typed
+        && spec.dim == q.dim
+    {
+        return Some((idx, spec.label));
+    }
+    specs.iter().enumerate().find(|(_, s)| s.source == InputSource::Typed && s.dim == q.dim).map(|(idx, s)| (idx, s.label))
+}
+
 fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &mut Ruler, room: f32) {
     if game.save.notebook.entries.is_empty() {
         ui.label(RichText::new("No readings yet. Use the ruler (R) or stopwatch.").color(DIM));
     }
+    let open_kind = ui_state.station.map(|p| game.def(p).kind);
+    let mut filter_height = 0.0;
+    if let Some(kind) = open_kind
+        && !game.save.notebook.entries.is_empty()
+    {
+        let total = game.save.notebook.entries.len();
+        let shown = ordered_notebook_indices(&game.save.notebook.entries, Some(kind)).len();
+        ui.horizontal(|ui| {
+            if ui.selectable_label(!ui_state.notebook_station_only, format!("All ({total})")).clicked() {
+                ui_state.notebook_station_only = false;
+            }
+            if ui.selectable_label(ui_state.notebook_station_only, format!("This station ({shown})")).clicked() {
+                ui_state.notebook_station_only = true;
+            }
+        });
+        filter_height = 24.0;
+    }
+    let indices = ordered_notebook_indices(&game.save.notebook.entries, ui_state.notebook_station_only.then_some(open_kind).flatten());
     let mut remove = None;
     let mut insert = None;
     let mut start_rename = None;
@@ -1091,10 +1447,16 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
     let mut cancel_rename = false;
     let mut rename_error: Option<String> = None;
     // The calculator under the entries needs about this much.
-    let entries_room = (room - 105.0).max(30.0);
+    let entries_room = (room - 115.0 - filter_height).max(30.0);
     egui::ScrollArea::vertical().id_salt("notebook-entries").max_height(entries_room).show(ui, |ui| {
+        if indices.is_empty() && !game.save.notebook.entries.is_empty() {
+            ui.label(RichText::new("No readings for this station yet. Switch to All to see earlier ones.").small().color(DIM));
+            return;
+        }
         egui::Grid::new("notebook").num_columns(4).striped(true).show(ui, |ui| {
-            for entry in &game.save.notebook.entries {
+            for idx in indices {
+                let entry = &game.save.notebook.entries[idx];
+                let pinned = entry.is_pinned();
                 let editing = ui_state.renaming_entry.as_ref().is_some_and(|(orig, _)| orig == &entry.name);
                 if editing {
                     let (orig, draft) = ui_state.renaming_entry.as_mut().expect("checked above");
@@ -1127,21 +1489,29 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                         }
                     }
                 } else {
-                    if ui
-                        .small_button(RichText::new(&entry.name).strong().monospace())
-                        .on_hover_text("Click to insert into the calculator or blueprint")
-                        .clicked()
-                    {
+                    let name_text =
+                        if pinned { RichText::new(&entry.name).strong().monospace().color(VERNIER) } else { RichText::new(&entry.name).strong().monospace() };
+                    let tip = if pinned {
+                        "Planet constant (pinned). Click to insert into the calculator or blueprint."
+                    } else {
+                        "Click to insert into the calculator or blueprint"
+                    };
+                    if ui.small_button(name_text).on_hover_text(tip).clicked() {
                         insert = Some(entry.name.clone());
                     }
-                    ui.label(entry.quantity.display());
+                    let val_text = if pinned { RichText::new(entry.quantity.display()).color(VERNIER) } else { RichText::new(entry.quantity.display()) };
+                    ui.label(val_text);
                     ui.label(RichText::new(&entry.label).small().color(DIM)).on_hover_text(format!("Source: {}", entry.source));
                     ui.horizontal(|ui| {
-                        if ui.small_button("Rename").on_hover_text("Rename this entry").clicked() {
-                            start_rename = Some(entry.name.clone());
-                        }
-                        if ui.small_button("×").on_hover_text("Remove this entry").clicked() {
-                            remove = Some(entry.name.clone());
+                        if pinned {
+                            ui.label(RichText::new("Pinned").small().color(DIM)).on_hover_text("Calibrated planet constant");
+                        } else {
+                            if ui.small_button("Rename").on_hover_text("Rename this entry").clicked() {
+                                start_rename = Some(entry.name.clone());
+                            }
+                            if ui.small_button("×").on_hover_text("Remove this entry").clicked() {
+                                remove = Some(entry.name.clone());
+                            }
                         }
                     });
                 }
@@ -1193,7 +1563,14 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
     }
 
     ui.separator();
-    ui.label(RichText::new("Calculator").strong());
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Calculator").strong());
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(RichText::new("Syntax ?").small().color(DIM)).on_hover_text(
+                "Operators: +  -  *  /  ^  ( )\nFunctions: sqrt, sin, cos, tan, asin, acos, atan, ln, exp, abs\nAngles and constants: deg, rad, pi\nExample: sqrt(2 * h1 / g)",
+            );
+        });
+    });
     let calc_id = ui.make_persistent_id("notebook-calculator");
     if ui.ctx().memory(|m| m.has_focus(calc_id)) && !ui_state.calc_history.is_empty() {
         let mut recalled = false;
@@ -1246,13 +1623,26 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
     if !expression.is_empty() {
         match evaluate(&expression, &game.save.notebook) {
             Ok(q) => {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.colored_label(GOOD, format!("= {}", q.display()));
                     if q.dim.is_none() {
                         ui.label(RichText::new(format!("(as an angle: {} deg)", sig(q.value.to_degrees(), 4))).small().color(DIM));
                     }
+                    if let Some(puzzle) = ui_state.station {
+                        let instance = game.instance(puzzle);
+                        if let Some((idx, label)) = matching_blueprint_field(&instance, q, ui_state.last_input, puzzle)
+                            && ui.small_button(format!("Use in {label}")).on_hover_text("Copy this expression into the station blueprint").clicked()
+                        {
+                            ui_state.drafts[puzzle].resize(instance.inputs().len(), String::new());
+                            ui_state.drafts[puzzle][idx] = expression.clone();
+                            push_history(&mut ui_state.calc_history, &text);
+                        }
+                    }
                 });
                 match name {
+                    Some(name) if game.save.notebook.get(&name).is_some_and(Entry::is_pinned) => {
+                        ui.colored_label(WARN, format!("'{name}' is a pinned planet constant and cannot be overwritten."));
+                    }
                     Some(name) if valid_name(&name) => {
                         if ui.button(format!("Note as {name}")).clicked() || submitted {
                             game.save.notebook.set(&name, &expression, q, source::CALCULATED);
@@ -1299,49 +1689,49 @@ fn valid_name(name: &str) -> bool {
     starts_well && chars.all(|c| c.is_ascii_alphanumeric() || c == '_') && !is_function(name) && (name == "g" || lookup_unit(name).is_none())
 }
 
-/// The conversation with Lumen: drawn by the companion inside the panel that grows out of its eye.
-pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, lumen: &mut Lumen, landmarks: &Landmarks, history: &[String], room: f32) {
+/// The conversation with Vernier: drawn by the companion inside the panel that grows out of its eye.
+pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, vernier: &mut Vernier, landmarks: &Landmarks, history: &[String], room: f32) {
     let puzzle = ui_state.focus(game);
     ui.set_width(430.0);
-    if !lumen.tutor.is_online() {
+    if !vernier.tutor.is_online() {
         ui.label(RichText::new("Recent lines").strong());
         if history.is_empty() {
-            ui.label(RichText::new("Lumen hasn't said anything yet this session.").small().color(DIM));
+            ui.label(RichText::new("Vernier hasn't said anything yet this session.").small().color(DIM));
         } else {
             let log_room = (room - 70.0).max(60.0);
-            egui::ScrollArea::vertical().id_salt("lumen-history-offline").max_height(log_room).stick_to_bottom(true).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("vernier-history-offline").max_height(log_room).stick_to_bottom(true).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 for line in history {
-                    ui.label(RichText::new(line).color(LUMEN));
+                    ui.label(RichText::new(line).color(VERNIER));
                     ui.add_space(4.0);
                 }
             });
         }
         ui.separator();
-        ui.colored_label(WARN, "Lumen's chat is offline.");
-        ui.label(RichText::new(lumen.tutor.status()).small().color(DIM));
+        ui.colored_label(WARN, "Vernier's chat is offline.");
+        ui.label(RichText::new(vernier.tutor.status()).small().color(DIM));
         ui.label(RichText::new("Add [tutor] to settings.toml for live chat (docs/tutor.md). Handbook (H) works offline.").small().color(DIM));
         return;
     }
-    ui.label(RichText::new(format!("Looking at: {} · {}", game.def(puzzle).title, lumen.tutor.status())).small().color(DIM));
-    ui.label(RichText::new("Lumen can see this puzzle and explain it, but can't act.").small().color(DIM));
+    ui.label(RichText::new(format!("Looking at: {} · {}", game.def(puzzle).title, vernier.tutor.status())).small().color(DIM));
+    ui.label(RichText::new("Vernier can see this puzzle and explain it, but can't act.").small().color(DIM));
     if !history.is_empty() {
-        egui::CollapsingHeader::new(RichText::new(format!("Recent lines ({})", history.len())).small().color(DIM)).id_salt("lumen-history-online").show(
+        egui::CollapsingHeader::new(RichText::new(format!("Recent lines ({})", history.len())).small().color(DIM)).id_salt("vernier-history-online").show(
             ui,
             |ui| {
-                egui::ScrollArea::vertical().id_salt("lumen-history-scroll").max_height(110.0).stick_to_bottom(true).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("vernier-history-scroll").max_height(110.0).stick_to_bottom(true).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for line in history {
-                        ui.label(RichText::new(line).small().color(LUMEN));
+                        ui.label(RichText::new(line).small().color(VERNIER));
                         ui.add_space(2.0);
                     }
                 });
             },
         );
     }
-    let conversation = &lumen.conversations[puzzle];
+    let conversation = &vernier.conversations[puzzle];
     let (mut send, mut stop) = (false, false);
-    egui::ScrollArea::vertical().id_salt("lumen-conversation").max_height(room).stick_to_bottom(true).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("vernier-conversation").max_height(room).stick_to_bottom(true).show(ui, |ui| {
         ui.set_width(ui.available_width());
         for turn in &conversation.turns {
             match turn {
@@ -1366,11 +1756,11 @@ pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, lumen: &mut
         }
     });
     if stop {
-        lumen.conversations[puzzle].cancel();
+        vernier.conversations[puzzle].cancel();
     }
     if send && !ui_state.chat.trim().is_empty() {
         let text = std::mem::take(&mut ui_state.chat);
-        lumen.ask(game, ui_state, landmarks, puzzle, &text);
+        vernier.ask(game, ui_state, landmarks, puzzle, &text);
     }
 }
 
@@ -1440,6 +1830,11 @@ mod tests {
         // 5. Esc again resumes.
         handle_escape(&mut ui, &mut ruler);
         assert!(!ui.paused);
+
+        // Esc also closes the skiff inspection panel before pausing.
+        ui.skiff_open = true;
+        handle_escape(&mut ui, &mut ruler);
+        assert!(!ui.skiff_open && !ui.at_console() && !ui.paused);
     }
 
     #[test]
@@ -1458,5 +1853,80 @@ mod tests {
         assert!(ruler.finished() && ruler.in_use());
         toggle_ruler(&mut ruler);
         assert!(!ruler.in_use() && !ruler.finished());
+    }
+
+    #[test]
+    fn shutter_bar_is_qualitative_and_orders_arrival_against_window() {
+        let (a, b, arr) = shutter_bar_layout(true, false);
+        assert!(a < arr && arr < b, "pass arrival sits inside window");
+        let (a, b, arr) = shutter_bar_layout(false, true);
+        assert!(arr < a && a < b, "early arrival sits left of late-opening window");
+        let (a, b, arr) = shutter_bar_layout(false, false);
+        assert!(a < b && b < arr, "late arrival sits right of early-closing window");
+    }
+
+    #[test]
+    fn past_playbacks_reconstructs_earlier_attempts_up_to_limit() {
+        let layout = Ch1Layout::generate(7);
+        let instance = Instance::new(PuzzleKind::Chase, &layout);
+        let spec = &instance.inputs()[0];
+        let attempt = |speed: f64| Attempt {
+            values: vec![physics_core::progress::CommittedValue { label: spec.label.into(), quantity: Quantity::speed(speed), unit: spec.unit.into() }],
+            pass: false,
+            headline: String::new(),
+            detail: String::new(),
+        };
+        assert!(past_playbacks(&instance, &[attempt(2.5)], 2).is_empty());
+        let attempts = vec![attempt(2.5), attempt(3.2), attempt(4.0), attempt(4.6)];
+        let past = past_playbacks(&instance, &attempts, 2);
+        assert_eq!(past.len(), 2);
+        match (&past[0], &past[1]) {
+            (Playback::Chase { cart_speed: s1, .. }, Playback::Chase { cart_speed: s2, .. }) => {
+                assert_eq!((*s1, *s2), (3.2, 4.0), "keeps the two attempts right before the latest one");
+            }
+            other => panic!("expected chase playbacks, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn notebook_pins_calibrated_constants_and_filters_by_station() {
+        let entries = vec![
+            Entry {
+                name: "d1".into(),
+                label: "horizontal distance, Rail cart: starting point to Rail marker: centre".into(),
+                quantity: Quantity::metres(12.0),
+                source: source::RULER.into(),
+            },
+            Entry { name: "t1".into(), label: "cliff rim: fall time".into(), quantity: Quantity::seconds(1.4), source: source::STOPWATCH.into() },
+            Entry { name: "g".into(), label: "planet gravity".into(), quantity: Quantity::acceleration(11.0), source: source::CALIBRATED.into() },
+            Entry {
+                name: "vmin".into(),
+                label: "lowest speed of the ledge launcher's dial".into(),
+                quantity: Quantity::speed(10.0),
+                source: source::PLATE.into(),
+            },
+            Entry { name: "v".into(), label: "sqrt(2 * h1 / g)".into(), quantity: Quantity::speed(12.0), source: source::CALCULATED.into() },
+        ];
+        // Unfiltered: calibrated constant `g` is pinned first, preserving relative order of the rest.
+        assert_eq!(ordered_notebook_indices(&entries, None), vec![2, 0, 1, 3, 4]);
+        // Filtered to Channel: keeps calibrated `g`, plate `vmin`, and calculated `v`, hiding rail & cliff readings.
+        assert_eq!(ordered_notebook_indices(&entries, Some(PuzzleKind::Channel)), vec![2, 3, 4]);
+        // Filtered to Gravity: keeps calibrated `g`, cliff drop `t1`, and calculated `v`.
+        assert_eq!(ordered_notebook_indices(&entries, Some(PuzzleKind::Gravity)), vec![2, 1, 4]);
+    }
+
+    #[test]
+    fn calculator_matches_typed_blueprint_fields_by_dimension() {
+        let layout = Ch1Layout::generate(7);
+        // Channel has [Placed(Length), Typed(Speed)]: length should NOT match the placed slot.
+        let channel = Instance::new(PuzzleKind::Channel, &layout);
+        assert_eq!(matching_blueprint_field(&channel, Quantity::metres(4.0), None, 3), None);
+        assert_eq!(matching_blueprint_field(&channel, Quantity::speed(12.0), None, 3), Some((1, "Launch speed")));
+
+        // Ridge has [Typed(Angle/None), Typed(Speed)]: both match their respective dimensions.
+        let ridge = Instance::new(PuzzleKind::Ridge, &layout);
+        assert_eq!(matching_blueprint_field(&ridge, Quantity::number(0.8), None, 4), Some((0, "Launch angle")));
+        assert_eq!(matching_blueprint_field(&ridge, Quantity::speed(20.0), None, 4), Some((1, "Launch speed")));
+        assert_eq!(matching_blueprint_field(&ridge, Quantity::seconds(2.0), None, 4), None);
     }
 }

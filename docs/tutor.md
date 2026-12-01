@@ -1,6 +1,6 @@
-# The tutor (Lumen)
+# The tutor (Vernier)
 
-Lumen is a language model that explains physics to the player. It can read the state of the current
+Vernier is a language model that explains physics to the player. It can read the state of the current
 puzzle. It cannot change anything in the game.
 
 ## Read-only, by construction
@@ -14,7 +14,7 @@ The guarantee does not rest on instructions to the model.
 - The model is given no tools.
 - The game never parses the tutor's reply for commands. The one thing read from it is a gaze: a
   `[look: NAME]` tag, where NAME must be one of the places listed in the snapshot (survey pins,
-  stations, the wreck, the skiff). It turns Lumen's on-screen eye toward that place and does nothing
+  stations, the wreck, the skiff). It turns Vernier's on-screen eye toward that place and does nothing
   else. The tag is removed before the text is shown (also while it streams), and a name not on the list
   is ignored, so the tag cannot carry text past the leak filter.
 
@@ -22,8 +22,8 @@ The guarantee does not rest on instructions to the model.
 
 One snapshot per message, built at the moment the player sends it:
 
-- the story: what the tier's ship is for, the chapter's goal, and what Lumen presented and can
-  explain in its station dialogue, with a note in the policy on who Lumen is (a backup with home's
+- the story: what the tier's ship is for, the chapter's goal, and what Vernier presented and can
+  explain in its station dialogue, with a note in the policy on who Vernier is (a backup with home's
   tables, its core across the strait) and that the physics comes first;
 - chapter and puzzle title, the console objective (`task`), the concepts being taught (with their
   cards and derivations) and which of their pages the player has found;
@@ -33,7 +33,7 @@ One snapshot per message, built at the moment the player sends it:
 - the player's notebook (every reading taken so far);
 - the values currently typed in the blueprint, if any;
 - every attempt so far: what was committed and what happened;
-- the names of the places Lumen can point at;
+- the names of the places Vernier can point at;
 - the current help level (see below);
 - the worked solution and the answer values — marked private.
 
@@ -42,7 +42,7 @@ from a wrong method. Keeping the answer from the player is handled below.
 
 ## Teaching policy (the system prompt)
 
-Lumen teaches by asking. The policy (`tutor::prompt::POLICY`) also gives the model Lumen's character
+Vernier teaches by asking. The policy (`tutor::prompt::POLICY`) also gives the model Vernier's character
 and way of talking, kept in step with [writing.md](writing.md). Its teaching rules:
 
 1. Teach by asking: find out what the player thinks, has tried or predicts before explaining; when
@@ -67,12 +67,12 @@ and way of talking, kept in step with [writing.md](writing.md). Its teaching rul
 
 ### Help levels
 
-Each request carries a help level (`tutor::prompt::HelpLevel`) that says how far Lumen may go. Its
+Each request carries a help level (`tutor::prompt::HelpLevel`) that says how far Vernier may go. Its
 score rises by one per failed test on the puzzle, and by one more for every 4 messages the player
 sends without running a test (at most two steps that way, so the top level needs at least one failed test).
 A new test resets the message count.
 
-| Level   | Score             | Lumen may…                                                                                |
+| Level   | Score             | Vernier may…                                                                                |
 |---------|-------------------|-------------------------------------------------------------------------------------------|
 | Probe   | 0                 | only ask; point to the experiment or a handbook page; no formulas the player hasn't written |
 | Nudge   | 1                 | start from the last test's outcome, name the idea and which readings matter                |
@@ -115,7 +115,7 @@ api_key_env = "OPENROUTER_API_KEY"             # name of the environment variabl
 
 - The key is read from the named environment variable and never written to disk by the game.
 - `api_key_env` may be omitted for a locally run model that needs no key.
-- No provider is built in. Without a `[tutor]` section the chat panel reads "Lumen is offline" and the
+- No provider is built in. Without a `[tutor]` section the chat panel reads "Vernier is offline" and the
   handbook's concept cards remain available.
 - A request waits up to 120 s for the service to start answering. Once it has, a silence of 60 s, or
   a reply still arriving after 300 s, ends it with a problem shown in the chat. While a reply is on

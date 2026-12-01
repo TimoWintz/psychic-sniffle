@@ -1,4 +1,4 @@
-//! Procedural SFX recipes: tactile stone, water, footsteps, quartz chimes, Lumen chirps,
+//! Procedural SFX recipes: tactile stone, water, footsteps, quartz chimes, Vernier chirps,
 //! machine latches, launcher shots, wakes, and clean UI interactions.
 
 use bevy::prelude::Message;
@@ -15,7 +15,7 @@ pub enum FootstepSurface {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LumenMood {
+pub enum VernierMood {
     Neutral,
     Pleased,
     Concerned,
@@ -66,9 +66,9 @@ pub enum Cue {
     IntroBreakup,
     IntroImpact { heavy: bool },
     IntroCastaway,
-    LumenSpeak { mood: LumenMood },
-    LumenBeamPing,
-    LumenReply,
+    VernierSpeak { mood: VernierMood },
+    VernierBeamPing,
+    VernierReply,
     PageFound,
     QuizAnswer { right: bool, completed_page: bool },
     UiToggle { open: bool },
@@ -1023,12 +1023,12 @@ pub fn spawn_cue(pool: &mut VoicePool, rng: &mut Rng, cue: Cue) {
                 },
             );
         }
-        Cue::LumenSpeak { mood } => {
+        Cue::VernierSpeak { mood } => {
             let notes: [f32; 2] = match mood {
-                LumenMood::Neutral => [587.33, 739.99],
-                LumenMood::Pleased => [659.25, 880.00],
-                LumenMood::Concerned => [554.37, 493.88],
-                LumenMood::Thinking => [587.33, 659.25],
+                VernierMood::Neutral => [587.33, 739.99],
+                VernierMood::Pleased => [659.25, 880.00],
+                VernierMood::Concerned => [554.37, 493.88],
+                VernierMood::Thinking => [587.33, 659.25],
             };
             for (i, &f) in notes.iter().enumerate() {
                 let f = f * rng.range(0.99, 1.01);
@@ -1053,7 +1053,7 @@ pub fn spawn_cue(pool: &mut VoicePool, rng: &mut Rng, cue: Cue) {
                 );
             }
         }
-        Cue::LumenBeamPing => {
+        Cue::VernierBeamPing => {
             pool.spawn(
                 Bus::Sfx,
                 -0.3,
@@ -1074,7 +1074,7 @@ pub fn spawn_cue(pool: &mut VoicePool, rng: &mut Rng, cue: Cue) {
                 },
             );
         }
-        Cue::LumenReply => {
+        Cue::VernierReply => {
             pool.spawn(
                 Bus::Sfx,
                 -0.35,
@@ -1212,7 +1212,7 @@ mod tests {
             Cue::RulerPick { snapped: true, second: true },
             Cue::Verdict { pass: true },
             Cue::Verdict { pass: false },
-            Cue::LumenSpeak { mood: LumenMood::Pleased },
+            Cue::VernierSpeak { mood: VernierMood::Pleased },
             Cue::WakeConsoleLit { pan: 0.0 },
             Cue::NorthBeamOpen,
             Cue::SkiffHelmSettle,

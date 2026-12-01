@@ -1,15 +1,15 @@
 //! Scripted runs for automated checks. Development only; enabled by `GAME_SCRIPT`.
 //!
 //! - `tour` plays chapter 1.1, tutorial first, with the expressions a player would type and writes
-//!   screenshots. It loads the cart, times the crawler and catches it, clamps the light gate and times
-//!   drops at two notches, and stacks the channel's blocks.
+//!   screenshots. It loads the cart, times the crawler and catches it, drops quarry stones from both
+//!   quarry ledges to time them, and stacks the channel's blocks.
 //! - `walk` drives the avatar with key presses: up the steps, off the edge of the ledge into the deep
 //!   water of the channel and back onto the ledge, over the bridge once it stands, a jump.
 //! - `pose` films the avatar up close: standing, walking, running, jumping, at a console, watching a
 //!   test, and its reactions to a miss and a pass.
 //! - `intro` photographs the intro behind the title menu, presses Start and checks that the game
 //!   takes over: the camera ends on the player's view, turns to the main hull and the skiff while
-//!   Lumen names them, and the avatar walks.
+//!   Vernier names them, and the avatar walks.
 //! - `look` photographs a fixed set of views (the way asleep, a wake as the light runs, the way
 //!   awake, the sky) and times the frames at each, turning the camera slowly: the benchmark for how
 //!   the game looks and how fast it draws. It turns vsync off, so the frame times are the drawing's,
@@ -65,7 +65,7 @@ enum Step {
     RulerNote(usize),
     RulerOn,
     RulerOff,
-    /// Wait until Lumen looks at this place; fail if it has not happened in time.
+    /// Wait until Vernier looks at this place; fail if it has not happened in time.
     ExpectGaze {
         place: String,
         within: f32,
@@ -74,7 +74,7 @@ enum Step {
     Guess(usize, usize),
     /// Press the experiment's run button.
     RunDemo(usize),
-    /// Press the station's built-in measuring instrument button (stopwatch or light gate).
+    /// Press the station's built-in measuring instrument button (the haul track's stopwatch).
     RunMeasure(usize),
     /// Wait until a handbook page has been written; fail if it has not happened in time.
     ExpectFound {
@@ -167,10 +167,10 @@ enum Step {
     Solve(usize),
     /// Wait until no wake is playing; fail if one still is after this many seconds.
     WaitWakeEnd(f32),
-    /// Wait until Lumen has finished telling a story (the opening or closing), advancing each
+    /// Wait until Vernier has finished telling a story (the opening or closing), advancing each
     /// waiting line once it has been up as long as a timed line would be; fail if it has not in time.
     UntilStoryEnds(f32),
-    /// Advance Lumen's current speech line (as pressing Tab or clicking the bubble would).
+    /// Advance Vernier's current speech line (as pressing Tab or clicking the bubble would).
     AdvanceSpeech,
     /// Wait until the way shows this stage; fail if it has not happened in time.
     UntilWoken {
@@ -319,11 +319,11 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
         Start,
         UntilPlaying { within: 10.0 },
         Shot("01_start"),
-        // Station 0 is behind a close camera: Lumen's beam ends in an arrow at the screen's edge.
+        // Station 0 is behind a close camera: Vernier's beam ends in an arrow at the screen's edge.
         expect_gaze(station_name(game, 0)),
         Look { yaw: -0.8, pitch: 0.15, distance: 3.0 },
         Wait(1.2),
-        Shot("01b_lumen_points_off_screen"),
+        Shot("01b_vernier_points_off_screen"),
         // The whole route, from the wreck on the south coast to the skiff on the north shore.
         // The route's northern half, from the channel to the skiff on the north shore, looked at from
         // high over it so no hill comes between the camera and it (the camera keeps within 80 m).
@@ -404,7 +404,7 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
         closed_step(),
         // Puzzle 1: time the crawler, measure the track, catch it too soon, then on the marker.
         GoToStation(1),
-        // Away from the solved station, Lumen points ahead to the next one.
+        // Away from the solved station, Vernier points ahead to the next one.
         expect_gaze(station_name(game, 1)),
         Look { yaw: HAUL_YAW, pitch: 0.5, distance: 34.0 },
         Wait(1.0),
@@ -489,13 +489,13 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
         Wait(1.0),
         Shot("06k_sight_at_the_crane"),
         Watch(None),
-        // Puzzle 2: measure the tower, time the drop, work out g.
+        // Puzzle 2: measure the quarry cliff, time the drop, work out g.
         GoToStation(2),
         expect_gaze(station_name(game, 2)),
         Look { yaw: 0.9, pitch: 0.35, distance: 26.0 },
         Wait(1.0),
         Station(Some(2)),
-        // First, the conceptual strobe experiment (no light gate required).
+        // First, the conceptual strobe experiment.
         Wait(1.2),
         Shot("07a_try_it_first"),
         Guess(2, 1),
@@ -708,7 +708,7 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
         Windows { notebook: true, handbook: true, tutor: true },
         OpenPage("range"),
         Wait(0.5),
-        Shot("21_notebook_handbook_lumen"),
+        Shot("21_notebook_handbook_vernier"),
         closed,
         Quit,
     ]);
@@ -796,7 +796,7 @@ fn intro() -> Vec<Step> {
         Wait(0.5),
         ExpectPlayerView,
         Shot("intro_08_playing"),
-        // Lumen's opening names the main hull, then the skiff: the camera turns to show each across
+        // Vernier's opening names the main hull, then the skiff: the camera turns to show each across
         // the bay as the player advances through the opening lines.
         AdvanceSpeech,
         ExpectGaze { place: "The main hull, across the strait".into(), within: 15.0 },
@@ -864,7 +864,7 @@ fn way(sites: &Sites) -> Vec<Step> {
 fn look(sites: &Sites) -> Vec<Step> {
     use Step::*;
     let way = &sites.way;
-    // Lumen's opening turns the camera to the places it names: the views wait until it is told.
+    // Vernier's opening turns the camera to the places it names: the views wait until it is told.
     let mut steps = vec![
         Start,
         UntilPlaying { within: 10.0 },
@@ -1162,7 +1162,7 @@ fn run(
                     companion.advance_line();
                 }
                 let left = within - time.delta_secs();
-                assert!(left > 0.0, "Lumen's story did not end");
+                assert!(left > 0.0, "Vernier's story did not end");
                 script.steps.push_front(Step::UntilStoryEnds(left));
             }
         }
@@ -1210,7 +1210,7 @@ fn run(
         Step::ExpectGaze { place, within } => {
             if companion.gaze.as_deref() != Some(place.as_str()) {
                 let left = within - time.delta_secs().min(1.0 / 20.0);
-                assert!(left > 0.0, "Lumen did not look at '{place}': it looks at {:?}", companion.gaze);
+                assert!(left > 0.0, "Vernier did not look at '{place}': it looks at {:?}", companion.gaze);
                 script.steps.push_front(Step::ExpectGaze { place, within: left });
             }
         }

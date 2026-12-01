@@ -4,7 +4,7 @@ A physics game. You are stranded on a block planet, beside an ancient road whose
 asleep, and wake the skiff they left on its slipway, part by part; every part is earned by doing the
 physics it depends on.
 Measure the world, work out the values, commit, and see whether the world agrees.
-The ship's computer, Lumen, can explain anything and touch nothing.
+The ship's computer, Vernier, can explain anything and touch nothing.
 
 This repository holds the design and a playable slice: tier 1, chapter 1 (kinematics: a tutorial and four puzzles).
 
@@ -37,9 +37,9 @@ and came down, seen from orbit, over the mainland and on the island. Start (or E
 ![The title menu, with the intro in orbit behind it](docs/screenshots/intro.png)
 
 WASD move · Shift run · Space jump · right-drag or arrow keys look · scroll zoom ·
-E use a station (E or Esc leaves) · F pick up and put down · R measure once with the ruler ·
-N notebook and calculator · H handbook · T (or click the eye) Lumen. N, H and T expand and reduce panels
-that stay on screen.
+E use a station (E or Esc leaves) · F pick up, put down or drop · R measure once with the ruler ·
+N notebook and calculator · H handbook · T (or click the eye) Vernier · M mute audio · F1 controls ·
+Esc close panel or pause. N, H and T expand and reduce panels that stay on screen.
 
 The road's machines sleep at the start. Each pass wakes the next one: a light runs up the road's
 quartz to it, it stirs (a gate opens, a ramp of steps rises, a beam reaches across the strait), and
@@ -50,31 +50,34 @@ its own console and lamp light with it. E or Esc skips the scene.
 Some things are done with your hands. The supply rail's cart will not run until you have carried its
 block onto it. On the haul track the road builders' crawler walks at one steady speed you can only
 measure: time it between two posts, then set the haul cart's speed so it catches the crawler on the
-transfer marker. At the drop tower you can clamp a light gate at any metre of the tower and time
-the fall to it, short drops and long. At the channel between the islands the launcher's dial only turns within a band, too
+transfer marker. At the sea-cliff quarry you can pick up quarry stones and drop them off either
+orange lip (the 1 m step beside the console or the deep sea-cliff rim over the cove) while Vernier's
+stopwatch times each fall. At the channel between the islands the launcher's dial only turns within a band, too
 slow for the bare ledge: work out how high it must stand, carry the builders' stone blocks into the jack frame
 under it (one metre each), then set the speed for the height you built.
 
 ![Five blocks in the jack frame raise the ledge launcher five metres](docs/screenshots/crates.png)
 
-Progress is saved to `saves/slot1.ron`. Delete it to start over on a new planet (new numbers).
+Progress is saved across three slots (`saves/slot1.ron` to `slot3.ron`), manageable from the title
+menu. Delete a slot to start over on a new planet (new numbers).
 
-### Lumen
+### Vernier
 
-Lumen, the ship's computer, is the eye in the lower left: or what is left of it on the island, a
+Vernier, the ship's computer, is the eye in the lower left: or what is left of it on the island, a
 backup whose core lies in the main hull across the strait. The builders' skiff, woken in tier 1, is how
-the two of you get there. Lumen points at what to do next with a beam of light, says why each station
+the two of you get there. Vernier points at what to do next with a beam of light, says why each station
 matters, comments on your tests and, now and then, on where you are, with or without a language model.
 When it has something to say it comes forward to the bottom centre of the screen, and goes back to
 its corner after.
 
-![Lumen speaks up after a shot that struck the ridge](docs/screenshots/lumen.png)
+![Vernier speaks up after a shot that struck the ridge](docs/screenshots/vernier.png)
 
 To talk to it, copy `settings.example.toml` to `settings.toml`, fill in a service and model, and set the environment
 variable it names. No model vendor is built in; see [docs/tutor.md](docs/tutor.md).
 
-The same file sets the graphics: `quality = "low"` (the default, for integrated graphics) or `"high"`
-(ambient occlusion, sharper shadows, a finer edge filter) under `[graphics]`.
+The same file sets the graphics (`quality = "low"` for integrated graphics or `"high"` for ambient
+occlusion, sharper shadows and a finer edge filter under `[graphics]`) and audio volumes (`[audio]`,
+also adjustable in the title and pause menus).
 
 ## Test
 
@@ -109,8 +112,8 @@ GAME_SCRIPT=beam GAME_SEED=7 GAME_SAVE=/tmp/fp-beam.ron cargo run -p game
 ```
 
 `tour` plays the chapter with the expressions a player would type, loads the rail cart, times the
-crawler and catches it (once too soon, once on the marker), times drops
-with the light gate at two notches, photographs each handbook page as it is found and answers the
+crawler and catches it (once too soon, once on the marker), drops quarry stones from the low step
+and the sea-cliff rim to time them, photographs each handbook page as it is found and answers the
 Free fall page's quiz (once wrong, then right), carries the ledge's blocks into the jack frame, and writes
 screenshots to `shots/`;
 `walk` drives the avatar by key presses over steps, a drop and a jump; `intro` photographs the intro,
@@ -135,7 +138,7 @@ GAME_SCRIPT=look GAME_SEED=7 GAME_SAVE=/tmp/fp-look.ron cargo run --release -p g
 To play by hand without the bookkeeping, `prefill` puts the tour's ruler readings in the notebook
 and keeps each station's blueprint (and the calculator, at the haul track and the channel) filled
 with the tour's formula. A formula appears once the readings it needs exist: the chase waits for
-the crawler's stopwatch time, gravity for a light gate reading, the channel and the ridge for the
+the crawler's stopwatch time, gravity for a cliff drop reading, the channel and the ridge for the
 calibrated `g`. Walking, carrying, running experiments and committing stay yours. Type over a
 blueprint and it is left alone; clear it to get the formula back.
 

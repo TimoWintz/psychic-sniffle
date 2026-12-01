@@ -334,8 +334,8 @@ impl Game {
         (0..self.chapter.puzzles.len()).find(|&i| !self.solved(i))
     }
 
-    /// What is placed at a puzzle's station: the cart's block on the cart, the light gate's notch,
-    /// the number of blocks under the ledge launcher (see `Save::placed`).
+    /// What is placed at a puzzle's station: the cart's block on the cart, or the number of blocks
+    /// under the ledge launcher (see `Save::placed`).
     pub fn placed(&self, puzzle: usize) -> u32 {
         self.save.placed.get(&self.def(puzzle).id).copied().unwrap_or(0)
     }
@@ -466,7 +466,7 @@ fn write_replacing(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// Count a test that has been shown (its charge is already used): the attempt, and on a pass at the
-/// drop tower the player's own g, which later puzzles use.
+/// sea-cliff quarry the player's own g, which later puzzles use.
 fn apply_test(chapter: &Chapter, save: &mut Save, test: PendingTest) {
     let def = &chapter.puzzles[test.puzzle];
     if test.outcome.pass && def.kind == PuzzleKind::Gravity {
@@ -504,11 +504,16 @@ pub struct Ui {
     /// Whether the beam's console is open, and whether the avatar stands at it (see `beam`).
     pub beam_open: bool,
     pub near_beam: bool,
-    /// Set by a console's "Briefing" button to reopen Lumen's station dialogue chips.
+    /// Whether the skiff inspection panel is open, and whether the avatar stands beside the skiff.
+    pub skiff_open: bool,
+    pub near_skiff: bool,
+    /// Whether the notebook filters entries to the open station (calibrated constants always stay visible).
+    pub notebook_station_only: bool,
+    /// Set by a console's "Briefing" button to reopen Vernier's station dialogue chips.
     pub request_briefing: bool,
-    /// Set by a station's "Try it first" button to open Lumen's conceptual experiment prompt.
+    /// Set by a station's "Try it first" button to open Vernier's conceptual experiment prompt.
     pub request_experiment: bool,
-    /// Set by a station's "Replay experiment" button, beside the run it queues, so Lumen opens the
+    /// Set by a station's "Replay experiment" button, beside the run it queues, so Vernier opens the
     /// reveal again when that run ends.
     pub request_replay: bool,
     /// Text typed into the blueprint, per puzzle and input.
@@ -523,8 +528,8 @@ pub struct Ui {
     pub scroll_to_result: [bool; PUZZLES],
     /// Time left until a station has recharged.
     pub recharging: [Option<f32>; PUZZLES],
-    /// Whether the notebook, the handbook and Lumen's panel are expanded. They are always on
-    /// screen; reduced, they show only their header (Lumen: its eye).
+    /// Whether the notebook, the handbook and Vernier's panel are expanded. They are always on
+    /// screen; reduced, they show only their header (Vernier: its eye).
     pub notebook_open: bool,
     pub handbook_open: bool,
     pub tutor_open: bool,
@@ -535,9 +540,9 @@ pub struct Ui {
     /// Tracks whether the handbook was open on the previous frame so closing it clears unread badges.
     pub handbook_was_open: bool,
     /// Screen rectangles (`[min_x, min_y, max_x, max_y]`, interface points) covered by HUD panels
-    /// this frame, so Lumen's floating target labels stay clear of them.
+    /// this frame, so Vernier's floating target labels stay clear of them.
     pub occupied: Vec<[f32; 4]>,
-    /// Bottom edge of the dock at the top left, in interface points, so Lumen's panel can stay
+    /// Bottom edge of the dock at the top left, in interface points, so Vernier's panel can stay
     /// clear of it.
     pub dock_bottom: f32,
     pub calculator: String,
@@ -580,9 +585,10 @@ pub struct Anim {
 }
 
 impl Ui {
-    /// Whether a console is open, a station's or the beam's: the avatar stays at it.
+    /// Whether a console or inspection panel is open (a station, the beam, or the skiff): the avatar
+    /// stays at it.
     pub fn at_console(&self) -> bool {
-        self.station.is_some() || self.beam_open
+        self.station.is_some() || self.beam_open || self.skiff_open
     }
 
     /// Open the handbook at a page.

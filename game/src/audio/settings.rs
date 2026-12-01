@@ -257,15 +257,15 @@ mod tests {
         assert!(updated.contains("[tutor]\nbase_url = \"https://x\""));
         assert_eq!(AudioSettings::parse(&updated), Ok(settings));
         // Comments in the table, and the ones above the next table, survive a save.
-        let commented = "[audio]\n# Volumes\nmaster = 0.9\nmute = false\n\n# Lumen's model\n\n[tutor]\nmodel = \"m\"\n";
+        let commented = "[audio]\n# Volumes\nmaster = 0.9\nmute = false\n\n# Vernier's model\n\n[tutor]\nmodel = \"m\"\n";
         let saved = upsert_audio_section(commented, &settings);
         assert!(saved.starts_with("[audio]\n# Volumes\nmaster = 0.50\n"), "{saved}");
-        assert!(saved.contains("mute = true\n\n# Lumen's model\n\n[tutor]\n"), "{saved}");
+        assert!(saved.contains("mute = true\n\n# Vernier's model\n\n[tutor]\n"), "{saved}");
         assert_eq!(saved.matches("master").count(), 1);
         assert_eq!(AudioSettings::parse(&saved), Ok(settings));
         // A table with no keys gets them under its header, before the next table's comment.
-        let empty = upsert_audio_section("[audio]\n# Lumen's model\n[tutor]\n", &settings);
+        let empty = upsert_audio_section("[audio]\n# Vernier's model\n[tutor]\n", &settings);
         assert!(empty.starts_with("[audio]\nmaster = 0.50\n"), "{empty}");
-        assert!(empty.ends_with("# Lumen's model\n[tutor]\n"), "{empty}");
+        assert!(empty.ends_with("# Vernier's model\n[tutor]\n"), "{empty}");
     }
 }

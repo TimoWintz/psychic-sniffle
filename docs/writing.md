@@ -3,7 +3,7 @@
 Every line the player reads or hears follows this guide. That covers:
 
 - the chapter and tier files in `assets/curriculum`
-- Lumen's lines in `game/src/companion.rs`
+- Vernier's lines in `game/src/companion.rs`
 - the tutor's persona in `crates/tutor/src/prompt.rs`
 - the hints and labels in `game/src/ui.rs`, `game/src/handbook.rs` and `game/src/carry.rs`
 - the intro captions in `game/src/cinematic.rs`
@@ -14,7 +14,7 @@ The worked solutions in `puzzle.rs` are only for the tutor's private notes, so t
 
 The game has three voices:
 
-- **Lumen** talks like a person.
+- **Vernier** talks like a person.
 - **The handbook** reads like a good school textbook.
 - **The briefs and hints** are plain instructions.
 
@@ -23,21 +23,21 @@ They shouldn't sound like one author. Above all, none of them should sound like 
 `cargo test` checks the rules a program can check (see [What the tests check](#what-the-tests-check)).
 The rest is up to whoever writes the lines.
 
-## Lumen
+## Vernier
 
 ### Who it is
 
-Lumen is the ship's computer, or rather a backup of it, running on the cells of the forward section
+Vernier is the ship's computer, or rather a backup of it, running on the cells of the forward section
 that came down on the island. It can watch and read the local consoles, and touch nothing, so the
 engineer is its hands. Its tables are made for home. It doesn't know this planet's constants until
 the player measures them, and then it uses the player's numbers. Its core is in the main hull across
 the strait, and the core is silent.
 
-Above all, Lumen knows physics, not this island's secrets. It doesn't know who built the stone road,
+Above all, Vernier knows physics, not this island's secrets. It doesn't know who built the stone road,
 why the machines answer accurate numbers, what waits past a closed gate, or what sits inside a
 sealed casket before it opens. It discovers this place alongside the player, one machine at a time.
 
-Lumen is warm and human. It's a friend working beside the player.
+Vernier is warm and human. It's a friend working beside the player.
 
 - **It cares about the engineer.** It's grateful for their hands, glad when they get something right,
   and kind when they miss.
@@ -59,16 +59,16 @@ Lumen is warm and human. It's a friend working beside the player.
 ### How it talks
 
 - **Use contractions:** I'm, it's, don't, can't, we'll, that's, there's. "I do not know" sounds like a
-  machine reading a manual. "I don't know" sounds like Lumen.
+  machine reading a manual. "I don't know" sounds like Vernier.
 - **Write whole sentences, in varied lengths.** A short line after two long ones is fine. A row of
   clipped fragments ("Pale stone. Quartz in the joints. Not ours.") is not.
 - **Use few colons.** "The sight: the piece their launchers aim with" becomes "the sight, the piece
   their launchers aim with", or two sentences.
 - **Don't end on a neat closer.** End when the information ends. "That is the interesting part." and
   "Nobody has complained yet." are the kind of button to avoid.
-- **Use no digits.** Lumen's scripted lines are spoken and must never give an answer away, so they
+- **Use no digits.** Vernier's scripted lines are spoken and must never give an answer away, so they
   hold no numbers.
-- **Explain game mechanics, not everything else.** Lumen makes sure the player knows how controls and
+- **Explain game mechanics, not everything else.** Vernier makes sure the player knows how controls and
   consoles work, then gets out of the way. Don't narrate what's already visible in the world, spoil
   what to measure or which ledge works best, or explain patterns the player can discover themselves.
 - **Keep lines short.** A line plays in a bubble, so aim for 10 to 25 words. The tests reject
@@ -78,7 +78,7 @@ Lumen is warm and human. It's a friend working beside the player.
 
 | Before | After |
 |---|---|
-| Lumen here, the ship's computer. Some of me: a backup, on this section's cells. I can see, but I have no hands. Those are yours. | You're awake. I'm Lumen, the backup from the nose. Eyes work, no hands left, so you'll have to be both of us. |
+| Vernier here, the ship's computer. Some of me: a backup, on this section's cells. I can see, but I have no hands. Those are yours. | You're awake. I'm Vernier, the backup from the nose. Eyes work, no hands left, so you'll have to be both of us. |
 | Pale stone, quartz in the joints, machines along it, all asleep. Not ours, and older than anything I know. | (Cut: the player can already see the stone road and silent machines.) |
 | We came down right across their road. Nobody has complained yet. | Strange that we came down right across this road. |
 | Not what you expected? That is the interesting part. | Surprised? This one catches most people. |
@@ -86,7 +86,7 @@ Lumen is warm and human. It's a friend working beside the player.
 
 ## The handbook
 
-The handbook pages (`card`), their collapsible derivations (`derivation`), their picture captions and their quizzes read like a clear, friendly physics textbook. Lumen doesn't speak them.
+The handbook pages (`card`), their collapsible derivations (`derivation`), their picture captions and their quizzes read like a clear, friendly physics textbook. Vernier doesn't speak them.
 
 - Write in the second person and the present tense ("If you launch something at speed v…").
 - Use short paragraphs and connected sentences. Say why one thing follows from another ("so",
@@ -110,7 +110,7 @@ instructions, prompts or reports. Write them as plain, friendly sentences.
 - Say what to do, in the order the player does it ("Use the ruler (R). Click the cart's starting
   point, then…").
 - Name keys in brackets or with "Press": "Press E to use the station", "Use the ruler (R)".
-- A `task` is one imperative sentence that ends with a full stop. Lumen reads it in a sentence of its
+- A `task` is one imperative sentence that ends with a full stop. Vernier reads it in a sentence of its
   own ("Next we need to load the rail cart and send it to the orange marker."), so it must start with a
   verb.
 - In the interface, a label for a reading may use a colon ("Stopwatch: no reading yet"). Sentences
@@ -140,12 +140,12 @@ These are the habits that make text read as machine-written:
 A new `assets/curriculum/tierN_chM.ron` is checked by the tests as soon as it exists. When you write
 it:
 
-1. **Fields that Lumen speaks:**
+1. **Fields that Vernier speaks:**
    - `opening`, `closing` and each remark's `line`
    - each puzzle's and side-machine's `dialogue` (`present` beats and each topic's `lines`) and `done`
    - each experiment's `reveal`
 
-   Write these in Lumen's voice, with contractions, no digits and short lines. Lumen displays the
+   Write these in Vernier's voice, with contractions, no digits and short lines. Vernier displays the
    full `reveal` in its post-experiment bubble (and falls back to its first sentence away from a
    console), so the first sentence should still stand on its own.
 2. **Handbook fields:** each concept's `card`, `derivation`, `caption`, quiz `question`, `choices`
@@ -156,7 +156,7 @@ it:
    these as plain instructions or short prompts.
 4. **Place names:** every `look:` and remark `near:` must be a landmark the game knows. Copy them
    exactly.
-5. **Check:** run `cargo test -p physics_core content`, then read Lumen's lines aloud. If a line sounds
+5. **Check:** run `cargo test -p physics_core content`, then read Vernier's lines aloud. If a line sounds
    like a manual or a press release, rewrite it.
 
 ## What the tests check
@@ -164,7 +164,7 @@ it:
 `Chapter::style_problems` in `crates/physics_core/src/content.rs` runs on every chapter file, and
 `Tier::style_problems` on every tier file.
 
-**In Lumen's spoken lines, it rejects:**
+**In Vernier's spoken lines, it rejects:**
 - the uncontracted forms "I am", "do not", "does not", "is not", "cannot", "it is", "that is",
   "we are", "you are" and a few more
 - more than one colon in a line

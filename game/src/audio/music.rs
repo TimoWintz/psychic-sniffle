@@ -112,7 +112,7 @@ impl MusicEngine {
     pub fn step_scheduler(&mut self, dt: f32, pool: &mut VoicePool, rng: &mut Rng) {
         self.clock += dt;
 
-        // Smooth ducking when paused, in menus, or when Lumen / simulation runs take focus.
+        // Smooth ducking when paused, in menus, or when Vernier / simulation runs take focus.
         let want_duck = if self.state.paused {
             0.35
         } else if self.state.duck {

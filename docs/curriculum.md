@@ -6,7 +6,7 @@ thermodynamics (T) and optics (O) at a deeper level. A chapter unlocks when its 
 Each chapter has 4 to 6 puzzles and ends in a capstone that installs a ship part. Only tier 1,
 chapter 1 is built in the slice; its tutorial and four puzzles are specified at the end of this document.
 
-A chapter's words (Lumen's lines, the handbook pages, the briefs) follow [writing.md](writing.md),
+A chapter's words (Vernier's lines, the handbook pages, the briefs) follow [writing.md](writing.md),
 and `cargo test` checks every chapter file against the rules it can check.
 
 Reading the tables: **Maths** is the hardest mathematics the chapter needs. **Needs** lists
@@ -14,7 +14,7 @@ prerequisite chapters.
 
 ## Tier 1 — Skiff (secondary school; algebra)
 
-The builders' skiff crosses the strait to the main hull, where the rest of Lumen is. It lies asleep on
+The builders' skiff crosses the strait to the main hull, where the rest of Vernier is. It lies asleep on
 its slipway; each chapter wakes the part the crossing needs (see "The story" in the game design).
 
 | # | Chapter | Concepts | Maths | Needs | Ship part | Example puzzles |
@@ -88,7 +88,7 @@ builders give no numbers; every orange mark is the castaway's. Each puzzle's **W
 ### Puzzle 0 — The supply rail (tutorial)
 
 - **Story.** The builders' cart, and the one console on the island that still glows; nothing hard,
-  this is how every station works. Pass: the marker lit when the cart stopped on it, and Lumen did nothing.
+  this is how every station works. Pass: the marker lit when the cart stopped on it, and Vernier did nothing.
 - **Wakes.** The marker's quartz, then the stone gate at the end of the stretch, which opens; the cart
   goes on through as the haul cart.
 - **Purpose.** Teach the station loop before any physics: brief, ruler, notebook, blueprint, units,
@@ -157,9 +157,9 @@ builders give no numbers; every orange mark is the castaway's. Each puzzle's **W
 
 ### Puzzle 2 — Local gravity
 
-- **Story.** The launchers do exactly what they are told and work nothing out, and Lumen's backup only
-  knows home's gravity: Lumen would rather have the player's number than its guess. Pass: the
-  player's g is in Lumen, and every later shot is worked out with it.
+- **Story.** The launchers do exactly what they are told and work nothing out, and Vernier's backup only
+  knows home's gravity: Vernier would rather have the player's number than its guess. Pass: the
+  player's g is in Vernier, and every later shot is worked out with it.
 - **Wakes.** The counterweight plunges cleanly through the stone water shutter into the cove, a vein
   of quartz lights up the cliff face to the outcrop, the ramp onto the outcrop surfaces, and the
   sight is set on the ledge launcher.
@@ -167,7 +167,7 @@ builders give no numbers; every orange mark is the castaway's. Each puzzle's **W
 - **Investigate.** Pick up a quarry drop-stone (`F`) from the stack beside the console, walk to either
   orange drop lip (the 1 m low quarry step right beside the console or the deep sea-cliff rim, 9.4 to
   11.4 m straight above the cove water), and press `F` to release it straight down from rest (free,
-  repeatable). Lumen's stopwatch times release to impact (or splash) and logs `t` only into the
+  repeatable). Vernier's stopwatch times release to impact (or splash) and logs `t` only into the
   notebook; measure the drop height `h` yourself with the ruler (`R`). The cove below is deep water,
   so jumping off splashes the castaway cleanly back onto dry ground.
 - **Short drops are worth less.** Readings are rounded to 0.01 s, so at the 1 m low step (about 0.38
@@ -238,7 +238,7 @@ builders give no numbers; every orange mark is the castaway's. Each puzzle's **W
   the builders' old quay on the north shore.
 - **Wakes.** The landing circle; the seal in the pass through the spine, the ridge's wall from coast
   to coast, sinks, and the quay and the skiff can be reached; then the north gate, whose light points
-  across the strait at the main hull. In the closing, Lumen hears the core for the first time: faint, but there.
+  across the strait at the main hull. In the closing, Vernier hears the core for the first time: faint, but there.
 - **Brief.** Launch the tiller over the ridge into the landing circle on the quay. The launcher has a maximum
   speed.
 - **Investigate.** Ruler: distance to the circle, distance to the ridge, height of the ridge.
@@ -304,7 +304,7 @@ railway, between the wreck and the sea-cliff quarry, and can be used from the st
   any of case 2's answers balances case 3; the pile is at least eight metres from the nearest seat.
 - **Wake.** After case 3 holds, the beam's quartz and its lamp light, and a short channel of quartz
   lights from the beam to the road, where it joins the inlay. No letterbox and no camera: it happens
-  while the player watches. Lumen says the `done` line, and the page is written.
+  while the player watches. Vernier says the `done` line, and the page is written.
 - **Afterwards.** The blocks stay movable and releases still answer against case 3's load.
 - **Page.** *A rule is a guess until it predicts*: a pattern noticed in a few cases is a guess about
   all of them; test it on a case not tried yet; a failed prediction says the rule is wrong or
@@ -314,7 +314,7 @@ railway, between the wreck and the sea-cliff quarry, and can be used from the st
   the beam's rule away, and the *Balance* page belongs to chapter 2.1. Quiz: which test checks a
   guessed rule (change one thing); what to do when a prediction fails; the best test of a rule (a case
   not tried yet).
-- **Lumen.** A remark when the player first walks near while it sleeps, and another after it wakes.
+- **Vernier.** A remark when the player first walks near while it sleeps, and another after it wakes.
   It reacts to a release in a short line (pleased when the beam holds, otherwise a nudge to look at
   which end went down), and says the `done` line at the wake. In conversation it knows the beam exists
   and must not be solved for the player, nothing more.
@@ -342,7 +342,7 @@ target.
   The push is read off a plate. The player places the stop block where the sled will stop, in a row
   of slots along the run.
 - It needs a friction simulator in `physics_core`, tested against closed form; the row of slots, as
-  another `carry::Slot` (the cart, the tower's notches and the jack frame are the ones built); and a
+  another `carry::Slot` (the cart and the jack frame are the ones built); and a
   guesser test (see "What makes guessing a bad strategy").
 - A row of slots alone is a handful of options, the trap the first stacking version fell into: a guesser
   found it in 2.8 tests. So make the slots fine and the target tight, or combine the placement with a

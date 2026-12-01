@@ -11,12 +11,12 @@ part by part, then an orbiter and a starship — and every part has to be earned
 that the part depends on. By the time the starship leaves, the player has worked through
 mechanics, electromagnetism, thermodynamics and optics to first-year university level.
 
-The ship's computer, **Lumen**, survived the crash with its sensors intact and its actuators gone. It
+The ship's computer, **Vernier**, survived the crash with its sensors intact and its actuators gone. It
 can see what you are doing and explain anything, but it cannot press a single button. Doing is the
 player's job. What survived on the island is only a backup of it; the rest is across the strait (see
 "The story").
 
-Lumen is on screen as a holographic eye in the lower left corner. While it says a line it comes
+Vernier is on screen as a holographic eye in the lower left corner. While it says a line it comes
 forward to the bottom centre, a ring spreading from it as the line starts, and goes back after; while
 a wake plays it floats above the letterbox. It points with a beam of light only
 where that helps: the way to the next station for a while after it opens (and again when you stand at
@@ -27,41 +27,41 @@ to measure; otherwise the eye just looks about. When the place is off screen, th
 edge of the screen. It says short lines in a bubble above the eye when something happens (a test lands,
 a station refuses an entry, a new station opens) and its eye shows a mood: pleased, concerned,
 thinking. Talking to it (`T` or a click on the eye) opens the conversation where the bubble appears,
-attached to the eye. None of this needs a language model; with one connected, Lumen can also turn its
+attached to the eye. None of this needs a language model; with one connected, Vernier can also turn its
 eye to a place it is talking about.
 
-Lumen also carries the story, in a few short lines and never in the way of the physics. The words are
-in the chapter's file; all of them are spoken, so none holds a digit. How Lumen talks, and how every
+Vernier also carries the story, in a few short lines and never in the way of the physics. The words are
+in the chapter's file; all of them are spoken, so none holds a digit. How Vernier talks, and how every
 other line in the game is written, is set out in [writing.md](writing.md).
 
-- **Opening.** In a fresh game: who Lumen is, the main hull across the strait (its eye turns to it),
+- **Opening.** In a fresh game: who Vernier is, the main hull across the strait (its eye turns to it),
   what the chapter has to do, and the road the wreck came down across. While a line of it names a
   place, the camera turns to show it past the avatar, then turns back. The opening waits for click
   or `Tab` between lines and is not cut short: what happens meanwhile waits its turn. While a
   line waits, the mouse cursor is free to click it.
 - **Station briefing.** When an untouched station (or side-machine) first opens, the console panel
-  stays hidden while Lumen presents it in one or two short beats that wait for click or `Tab`
+  stays hidden while Vernier presents it in one or two short beats that wait for click or `Tab`
   (pointing at key parts while speaking). At the first station (the supply rail), if nothing has
   been measured yet, the final beat leads into an action-gated walkthrough that waits for the
   player to bring out the ruler (`R`), pick both pins, note the reading, and open the notebook
   (`N`) before opening the console. On later stations with a conceptual experiment, the final beat
-  leads directly into Lumen's "Try it first" prediction prompt: picking a choice immediately runs
-  the free experiment, after which Lumen delivers the full reveal, links any newly written handbook
+  leads directly into Vernier's "Try it first" prediction prompt: picking a choice immediately runs
+  the free experiment, after which Vernier delivers the full reveal, links any newly written handbook
   pages, and offers clickable Q&A chips (how the machine works, what to measure) alongside `Open
-  console`. The very first time a handbook page is written, Lumen also keeps its prompt on screen
+  console`. The very first time a handbook page is written, Vernier also keeps its prompt on screen
   until the player opens the handbook (`H`). When that first page comes from an experiment, the
   reveal links it and holds back its chips and `Open console` until the handbook has been opened. Reopening an already-started station (or reloading a
   save mid-puzzle) skips the automatic briefing and opens the console right away. The console
   itself stays concise (one-line objective, hardware ratings, handbook links, measuring instrument,
   blueprint, result) and includes `Briefing` and `Try it first` / `Replay experiment` buttons in
-  its header. A replay ends with Lumen's reveal again, without the verdict.
+  its header. A replay ends with Vernier's reveal again, without the verdict.
 - **Done.** On a pass, what the job got us and what it leads to, then the way to the next station.
 - **Closing.** When the chapter's part is installed, and what woke along the way with it (waits for
   click or `Tab` between lines).
 - **Remarks.** A handful of lines about places (the wreck on the road, the shore facing the strait,
   the ledge over the channel, the bridge once it stands, the ridge, the shut seal in the pass,
   the skiff on the old quay), each
-  said once a session when the player comes near. Lumen makes a
+  said once a session when the player comes near. Vernier makes a
   remark only when nothing is going on: no station open, no test or experiment running, the ruler
   away, nothing carried, its conversation closed, and nothing said for 40 seconds.
 - **Help.** Once per station a session: after a first miss at the channel or the ridge, that the
@@ -91,14 +91,14 @@ Two hands built what stands at the puzzle sites, and they should never be confus
   tilts), a crane arm, a suspension bridge over the channel, and a quay with a slipway down to the
   strait, where their skiff lies. The bridge's deck hangs from cables of the same light as the road's
   quartz, and while it sleeps there is no bridge at all. Beside each machine
-  stands its console, a stone with a quartz face (Lumen reads through it, the player commits through
+  stands its console, a stone with a quartz face (Vernier reads through it, the player commits through
   it), and a stone lamp. The blocks the cart carries and the jack frame takes, the quarry drop-stones,
   the casket the helm
   travels in and the helm itself are theirs too. Their stone is smooth and pale and its edges are
   worn; quartz runs in channels through the joints. A machine that is **asleep** has dark quartz and
   does not move, and neither its console nor its lamp glows. An **awake** one glows the island's
   quartz colour, console and lamp with it.
-- **The castaway's marks.** What the player and Lumen add is little, and all of it is for measuring:
+- **The castaway's marks.** What the player and Vernier add is little, and all of it is for measuring:
   survey orange paint on the old stone wherever a number lives: markers, timing
   posts, the quarry drop lips, the target strip, the rating plate, and the handles painted on
   what can be carried. Orange means "a number lives here" (or "this moves"), and it is always ours:
@@ -156,7 +156,7 @@ the island beautiful must leave them the first thing the eye finds at a puzzle.
 
 ## Title and intro
 
-The game opens on a title menu (for now only Start). Behind it the intro plays on a loop, in attract
+The game opens on a title menu (Continue/Start, 3-slot save management, audio settings and Quit). Behind it the intro plays on a loop, in attract
 mode: how the castaway came to be here, going back through the levels from the last to the first,
 seen from above.
 
@@ -168,7 +168,7 @@ seen from above.
 
 Played backwards, the levels are the way the castaway arrived: out of orbit, over the mainland,
 onto the island. The game then plays them forwards, island first. Start hands over at once: the
-camera glides down to the player's view and Lumen says its first line. The placeholder sets are swapped for the real levels as they are built.
+camera glides down to the player's view and Vernier says its first line. The placeholder sets are swapped for the real levels as they are built.
 
 ## The story
 
@@ -184,7 +184,7 @@ north island's northern shore.
 machines are asleep. Through its console, one does exactly what it is told and works nothing out:
 every number still has to come from the player. When a machine's job is done right (the cart stops on
 the marker, the casket lands in the strip), its quartz lights, and the light runs along the road to
-the next machine, which wakes. Why the way answers work done right is never explained. Lumen notices
+the next machine, which wakes. Why the way answers work done right is never explained. Vernier notices
 the pattern, wonders about it in a line or two, and is honest that it does not know. The way runs
 through the whole tier: each chapter wakes another part of it, the gate on the north shore points at
 the main hull, and the mainland may hold more of the builders' work in tier 2. The builders never
@@ -192,21 +192,21 @@ give a number, a relation or an answer (pillar 1), and nothing that wakes does t
 A few smaller machines of theirs stand off the road and wake nothing further on (see
 [Side-machines](#side-machines)): when one wakes, its light runs to the road and joins it.
 
-**Lumen.** What survived in the forward section is a backup of Lumen, a sliver of it running on that
+**Vernier.** What survived in the forward section is a backup of Vernier, a sliver of it running on that
 section's cells: sensors, no hands, and tables made for home. It does not know this planet, and it
 relearns it with the player, one constant at a time, always the player's own measurement. The road
 is as new to it as the planet. Its core is
 in the main hull: its memory, its full instruments and the fabricator's controls. The core is silent.
-Lumen looks across at it now and then, and worries about it more than it lets on. It is warm and
+Vernier looks across at it now and then, and worries about it more than it lets on. It is warm and
 human, a friend beside the engineer: fond of them, glad of their hands, honestly excited when something
 wakes, curious about the builders, open about what it does not know, and never mopey. Its voice is in
 [writing.md](writing.md).
 
 **Tier 1, the Skiff: cross the strait.** The skiff is the builders', and it lies asleep on its
 slipway on the north shore. Nobody builds it: each chapter wakes one part of it (and more of the way),
-and Lumen learns one thing about this world.
+and Vernier learns one thing about this world.
 
-| Chapter | Part | Why the crossing needs it | What Lumen learns |
+| Chapter | Part | Why the crossing needs it | What Vernier learns |
 |---|---|---|---|
 | 1.1 The Helm | helm | the skiff has no helm: it sits in a casket on a launcher on the wrong side of the channel | local g |
 | 1.2 First Light | its lamps and power loop | the skiff's quartz is drained, the backup's cells are fading, and the crossing runs into the night | what the salvaged cells can deliver |
@@ -216,7 +216,7 @@ and Lumen learns one thing about this world.
 | 1.6 The Beacon | beacon | reefs lie under the strait and the crossing runs into the night, so the skiff needs a steered beam to read the channel | how the builders' crystal bends light |
 | 1.7 Skiff Trial | skiff awake | the crossing itself is the test flight | — |
 
-The tier ends when the skiff reaches the main hull and the backup joins its core. Lumen is whole, but
+The tier ends when the skiff reaches the main hull and the backup joins its core. Vernier is whole, but
 the core took damage, and the drive section is still in orbit. The main hull's fabricator builds the
 orbiter in tier 2, and the restored core brings the grapher, tier 2's instrument.
 
@@ -249,7 +249,7 @@ few seconds), the way wakes, in a short scene behind letterbox bars:
    sight off its back and sets it down at its foot; after the casket's, the bridge's pylons rise out
    of the water and its deck runs out from both banks to meet in the middle, so the light can cross;
    after the tiller's, the seal in the pass sinks, so the light can run through it).
-2. A light runs up the road's quartz to the next machine; the camera and Lumen's eye follow it. Its
+2. A light runs up the road's quartz to the next machine; the camera and Vernier's eye follow it. Its
    head is a bright point that leaves motes of light drifting behind it along the road.
 3. That machine wakes: its quartz lights and its parts move (the stone gate's leaf sinks and the
    cart rolls through, the ramp's steps rise out of the ground, the north gate's beam reaches
@@ -258,7 +258,7 @@ few seconds), the way wakes, in a short scene behind letterbox bars:
    stonework raises dust, or spray where it stands in the water.
 4. The camera glides back to the player's own view, and the letterbox goes.
 
-Only then does Lumen point on to the next job. `E` or `Esc` skips the scene. The island visibly
+Only then does Vernier point on to the next job. `E` or `Esc` skips the scene. The island visibly
 fills in from south to north. While the ramp sleeps the ledge cannot be reached at all: the outcrop
 is sheer all round, too tall to climb even with this planet's highest jump. Until the bridge stands
 the north island cannot be reached: the channel's water is too deep to wade, all the way from coast
@@ -269,9 +269,9 @@ spine, and nothing goes round it. The castaway reaches the skiff only once its h
 |---|---|---|
 | The supply rail | their cart, and the one console that still glows; the cart will not run empty, so a block of theirs goes on it (and how every station works) | the marker's quartz lights and the stone gate grinds open; the cart rolls on through and becomes the haul cart |
 | Catch the crawler | the builders' crawler, still walking its rounds, carries the sight: the piece the launchers aim with | the crane arm wakes and lifts the sight off; the light runs to the sea-cliff quarry |
-| Local gravity | the launchers work nothing out, and Lumen's backup only knows home's gravity | the counterweight plunges cleanly through the water shutter into the cove, the quartz vein lights up the cliff face to the outcrop, and the ramp onto the outcrop surfaces; the player's g is in the notebook and Lumen uses it; the sight is set on the ledge launcher |
+| Local gravity | the launchers work nothing out, and Vernier's backup only knows home's gravity | the counterweight plunges cleanly through the water shutter into the cove, the quartz vein lights up the cliff face to the outcrop, and the ramp onto the outcrop surfaces; the player's g is in the notebook and Vernier uses it; the sight is set on the ledge launcher |
 | Across the channel | the helm, in its casket, has to cross the channel to the north island; the first real shot with the player's g | both banks light and the bridge rises across the channel; the casket stays on the platform and the tiller waits on the tilting launcher |
-| Over the ridge | the tiller itself, on to the skiff | the tiller lands in the landing circle and the north gate wakes, its light pointing at the main hull; the skiff takes its helm, which settles into the socket at the stern, and the helm's quartz lights (the rest of the skiff stays dark); Lumen hears the core for the first time; the seal in the pass through the spine sinks, and the castaway can walk to the skiff (the seal only ever stood in the castaway's way, not the helm's) |
+| Over the ridge | the tiller itself, on to the skiff | the tiller lands in the landing circle and the north gate wakes, its light pointing at the main hull; the skiff takes its helm, which settles into the socket at the stern, and the helm's quartz lights (the rest of the skiff stays dark); Vernier hears the core for the first time; the seal in the pass through the spine sinks, and the castaway can walk to the skiff (the seal only ever stood in the castaway's way, not the helm's) |
 
 ## Pillars
 
@@ -282,7 +282,7 @@ spine, and nothing goes round it. The castaway reaches the skiff only once its h
    marked right or wrong by a teacher; the casket either lands on the platform or it does not.
 3. **Understanding beats guessing.** The game is built so that calculating is the fast route and trial
    and error is the slow, expensive one.
-4. **The tutor explains, the player acts.** Lumen never solves a puzzle and has no way to touch the game.
+4. **The tutor explains, the player acts.** Vernier never solves a puzzle and has no way to touch the game.
 5. **Difficulty rises evenly.** All four domains advance together, tier by tier; no domain reaches
    university level while another is still at its first lesson.
 
@@ -334,7 +334,7 @@ builds it, and the exact simulator judges what was built.
 | Pattern | What the player does | Where |
 |---|---|---|
 | Build, then compute | Work out what the world must hold, build it, then calculate the rest for what was built: blocks under a launcher whose dial only turns within a band set its height, and the speed for that height is typed. | 1.1 Across the channel (built) |
-| Drop to measure | Pick up a quarry stone (`F`) and release it straight down off either orange drop lip (a 1 m step beside the console or the deep sea-cliff rim) while Lumen's stopwatch times the fall (`t`), then measure the height (`h`) with the ruler. | 1.1 Local gravity (built) |
+| Drop to measure | Pick up a quarry stone (`F`) and release it straight down off either orange drop lip (a 1 m step beside the console or the deep sea-cliff rim) while Vernier's stopwatch times the fall (`t`), then measure the height (`h`) with the ruler. | 1.1 Local gravity (built) |
 | Place the catcher | The setting is fixed and read off a plate; carry the target (net, stop, bin) to where the load will end up. | 1.3, the sled: place the stop where it comes to rest under friction (planned; see the curriculum) |
 
 The verb is taught first with nothing at stake: the tutorial's cart will not run until the player
@@ -366,8 +366,6 @@ worked with the fall time into the typed answer.
   looked up or shared.
 - **Dimension check is free.** An answer with the wrong dimension (a time where a speed is needed) is
   refused with an explanation and costs nothing. This teaches unit discipline without punishing it.
-- **Quality.** A first-test pass makes a pristine part; later passes make a serviceable one. Part
-  quality feeds the tier's final test flight (margins are tighter with serviceable parts).
 
 ### Instruments
 
@@ -392,8 +390,8 @@ Unlocked as the curriculum needs them.
 - **Handbook.** Materials table and the concept pages found so far (definitions and relations,
   no worked answers). A page is written when the player sees what it describes happen: an
   experiment, or for the first page, the tutorial's first commit. Until then it is listed as locked,
-  with where to find it. Lumen announces new pages, each station has buttons for the pages its job
-  uses, and after a miss Lumen names the page worth rereading.
+  with where to find it. Vernier announces new pages, each station has buttons for the pages its job
+  uses, and after a miss Vernier names the page worth rereading.
   Each page reads as words with its relations set apart in boxes, and shows a short looping
   picture of the idea in a scene from Earth (a cyclist past distance posts, an apple dropped from a
   balcony, two kicks landing on one spot), strobed like the stations' experiments, with pause and
@@ -403,7 +401,7 @@ Unlocked as the curriculum needs them.
   an optional quiz of two or three multiple-choice questions, some on ideas and some small sums with
   Earth's numbers (Earth's g may appear; the island's never comes near it). A right answer shows why;
   a wrong one sends the player back to the page. Answering every question right ticks the page, and
-  Lumen says so. The quizzes change nothing in the world.
+  Vernier says so. The quizzes change nothing in the world.
 - **Launchers show the blueprint.** As a value is typed, the tilting launcher's arm swings to the
   angle and its gauge fills to the speed, against the launcher's rating. The ledge launcher's gauge
   marks the bottom of its band too and turns red outside it, and the launcher itself rides up its jack
@@ -414,9 +412,9 @@ Unlocked as the curriculum needs them.
 ## Side-machines
 
 Off the road stand a few small machines of the builders that the way never needed: **side-machines**.
-They are side-tracks. Nothing on the main route needs them, and they give no charges, no part
-quality and nothing else the stations use. What they give is a handbook page, a line or two from
-Lumen and a small change in the world.
+They are side-tracks. Nothing on the main route needs them, and they give no charges or anything
+else the stations use. What they give is a handbook page, a line or two from
+Vernier and a small change in the world.
 
 - **No typed answer.** A side-machine is solved by moving things in the world. The world stays
   measurable as always, and counting or measuring helps, but the console never asks for a value.
@@ -427,7 +425,7 @@ Lumen and a small change in the world.
 - **The builders', asleep.** Each has its own console and lamp. The console answers from the start,
   like the supply rail's, but the lamp and the machine's quartz are dark, and it wakes when its job
   is done right, like every machine on the way. It doesn't wake the next machine. Instead a short
-  channel of quartz runs from it and joins the road, so it was part of the way all along. Lumen
+  channel of quartz runs from it and joins the road, so it was part of the way all along. Vernier
   wonders whether the builders made these to learn on, which hints that the whole way teaches without
   ever saying so.
 - **Commit, then find out, for free.** What the player builds is held until they release it at the
@@ -437,9 +435,9 @@ Lumen and a small change in the world.
   machine accepts are many, few of them are right, each wrong one costs a walk with blocks, and the
   last case can't be reached from the one before by moving a single block. A test in
   `physics_core` checks this for every seed.
-- **Found, not shown.** Lumen's beam never points at a side-machine, and nothing counts them. Each
-  can be seen from the road, dark, and Lumen remarks on it once when the player walks near.
-- **Lumen in conversation** knows that a side-machine exists and that it must not solve it for the
+- **Found, not shown.** Vernier's beam never points at a side-machine, and nothing counts them. Each
+  can be seen from the road, dark, and Vernier remarks on it once when the player walks near.
+- **Vernier in conversation** knows that a side-machine exists and that it must not solve it for the
   player; it isn't in the snapshot the way a station is. (An answer that is an arrangement of blocks
   is a new kind of leak, which the filter doesn't guard yet.)
 - **Afterwards** it stays a toy: what was built can be moved, and releases still answer, so the
@@ -452,7 +450,7 @@ are listed there too.
 
 Third-person view of a blocky engineer. Walk, jump, look around; `E` uses a station; `F` picks up
 and puts down; `R` measures with the ruler; `N` notebook and calculator; `H` handbook; `T` (or a click
-on Lumen's eye) talks to Lumen. The avatar carries one thing at a time, in its hands; there is no
+on Vernier's eye) talks to Vernier. The avatar carries one thing at a time, in its hands; there is no
 inventory.
 
 - **Stations.** While a station is open the engineer stays at its console: the movement keys do
@@ -482,17 +480,17 @@ inventory.
 - **Water.** The castaway wades in the shallows. Where the water gets too deep (deeper than about a
   metre) it can walk or jump off the edge, but it falls in with a splash and comes back on the bank
   where it last stood on dry ground. A jump never carries it across deep water: out over it, the
-  castaway can only get back onto the ground it stepped off. The first time, Lumen remarks on it,
+  castaway can only get back onto the ground it stepped off. The first time, Vernier remarks on it,
   once a session.
-- **Notebook, handbook, Lumen.** Always on screen. The notebook and the handbook sit in a fixed column
+- **Notebook, handbook, Vernier.** Always on screen. The notebook and the handbook sit in a fixed column
   at the top left under the chapter's progress, reduced to a header; `N` and `H` (or a click on the
-  header) expand and reduce them. Lumen reduced is its eye; `T` expands its conversation.
+  header) expand and reduce them. Vernier reduced is its eye; `T` expands its conversation.
 
 The engineer is a jointed figure of blocks, animated in code. Its stride follows its speed, it
 tucks on a jump and gives at the knees on landing, and it works the panel of an open station. It carries a
 block in both hands, arms forward. It turns to watch a test in flight, then cheers a pass or hangs its
 head at a miss. When idle, it glances where
-Lumen is pointing.
+Vernier is pointing.
 
 ## The ship and progression
 
@@ -504,7 +502,7 @@ launcher).
 
 | Stage | Purpose in the story | Unlocks |
 |---|---|---|
-| Skiff | cross the strait to the main hull, where Lumen's core is | tier 2 stations and salvage |
+| Skiff | cross the strait to the main hull, where Vernier's core is | tier 2 stations and salvage |
 | Orbiter | reach orbit, recover the drifting drive section | tier 3 stations |
 | Starship | leave the system | ending |
 
@@ -517,10 +515,10 @@ prerequisites are now met, so there are usually two or three open at once.
 ## Failure and tone
 
 Failure is information. A failed test shows the physical outcome and leaves the experiment standing so
-the player can look at it. Lumen is warm and brief, never condescending,
+the player can look at it. Vernier is warm and brief, never condescending,
 and honest when the player is wrong (see [writing.md](writing.md)).
 
 ## Out of scope for the slice
 
-Mining or free building (only what we have marked moves, and only where a puzzle has room for it), inventory, multiplayer, sound, saving more than chapter progress, tiers 2 and 3
+Mining or free building (only what we have marked moves, and only where a puzzle has room for it), inventory, multiplayer, saving more than chapter progress, tiers 2 and 3
 content, the relay server for the tutor.

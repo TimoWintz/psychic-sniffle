@@ -22,31 +22,12 @@ pub struct Attempt {
     pub detail: String,
 }
 
-/// How good the fabricated part is. Decided by how many tests it took.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Quality {
-    /// Solved on the first test.
-    Pristine,
-    Serviceable,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PuzzleProgress {
     pub attempts: Vec<Attempt>,
     /// Tests used since the station last recharged.
     pub charges_used: u32,
     pub solved: bool,
-}
-
-impl PuzzleProgress {
-    pub fn quality(&self) -> Option<Quality> {
-        if !self.solved {
-            return None;
-        }
-        // Attempts made after solving do not change the part that was built.
-        let first_pass = self.attempts.iter().position(|a| a.pass)?;
-        Some(if first_pass == 0 { Quality::Pristine } else { Quality::Serviceable })
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -63,9 +44,8 @@ pub struct Save {
     #[serde(default)]
     pub demos: BTreeMap<String, Option<usize>>,
     /// What the player has placed at each station, by puzzle id: the block on the rail cart
-    /// (0 or 1), the light gate's notch on the drop tower (its drop below the release point in metres,
-    /// 0 for none), the number of blocks under the ledge launcher. Kept between sessions so the world
-    /// looks as it was left.
+    /// (0 or 1) and the number of blocks under the ledge launcher. Kept between sessions so the
+    /// world looks as it was left.
     #[serde(default)]
     pub placed: BTreeMap<String, u32>,
     /// Handbook quizzes: for each page id, the questions answered right at least once. Optional
@@ -274,22 +254,22 @@ mod tests {
     }
 
     #[test]
-    fn charges_and_quality() {
+    fn charges_and_solving() {
         let chapter = chapter_1_1();
         let mut save = Save::new(42);
         assert_eq!(save.charges_left(&chapter, "1.1.3"), 3);
         assert!(!attempt(&mut save, "1.1.3", PuzzleKind::Channel, 0.5));
         assert!(!attempt(&mut save, "1.1.3", PuzzleKind::Channel, 1.5));
         assert_eq!(save.charges_left(&chapter, "1.1.3"), 1);
-        assert_eq!(save.progress("1.1.3").quality(), None);
+        assert!(!save.is_solved("1.1.3"));
         assert!(attempt(&mut save, "1.1.3", PuzzleKind::Channel, 1.0));
         assert_eq!(save.charges_left(&chapter, "1.1.3"), 0);
-        assert_eq!(save.progress("1.1.3").quality(), Some(Quality::Serviceable));
+        assert!(save.is_solved("1.1.3"));
         save.recharge("1.1.3");
         assert_eq!(save.charges_left(&chapter, "1.1.3"), 3);
 
         assert!(attempt(&mut save, "1.1.2", PuzzleKind::Gravity, 1.0));
-        assert_eq!(save.progress("1.1.2").quality(), Some(Quality::Pristine));
+        assert!(save.is_solved("1.1.2"));
     }
 
     #[test]

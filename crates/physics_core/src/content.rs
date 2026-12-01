@@ -44,7 +44,7 @@ impl Found {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Concept {
     pub id: String,
-    /// Spoken by Lumen when the page is found, so it holds no digits.
+    /// Spoken by Vernier when the page is found, so it holds no digits.
     pub title: String,
     /// Handbook text: definitions and relations, never a worked answer.
     pub card: String,
@@ -111,24 +111,24 @@ pub struct DemoDef {
     pub choices: Vec<String>,
     /// Index of the choice that matches what happens.
     pub answer: usize,
-    /// What the world showed, in words. Spoken by Lumen, so it holds no digits.
+    /// What the world showed, in words. Spoken by Vernier, so it holds no digits.
     pub reveal: String,
 }
 
-/// A question the player can ask Lumen at a station, and Lumen's spoken reply.
+/// A question the player can ask Vernier at a station, and Vernier's spoken reply.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Topic {
     /// Short question label shown on a clickable dialogue chip.
     pub ask: String,
-    /// One or more lines Lumen speaks in reply (spoken, so no digits).
+    /// One or more lines Vernier speaks in reply (spoken, so no digits).
     pub lines: Vec<Spoken>,
 }
 
-/// Lumen's briefing at a station or side-machine: a short presentation when it first opens,
+/// Vernier's briefing at a station or side-machine: a short presentation when it first opens,
 /// followed by clickable questions the player can ask.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Dialogue {
-    /// Short beats Lumen presents when the station first opens (wait for click / Enter).
+    /// Short beats Vernier presents when the station first opens (wait for click / Enter).
     #[serde(default)]
     pub present: Vec<Spoken>,
     /// Optional questions shown as clickable chips after the presentation and on demand.
@@ -150,7 +150,7 @@ pub struct PuzzleDef {
     pub title: String,
     /// One line for the objective display and the station console.
     pub task: String,
-    /// Lumen's interactive station presentation and clickable Q&A topics.
+    /// Vernier's interactive station presentation and clickable Q&A topics.
     #[serde(default)]
     pub dialogue: Dialogue,
     /// Ids of the concepts this puzzle exercises.
@@ -162,7 +162,7 @@ pub struct PuzzleDef {
     /// The free experiment to try before any calculation, if the station has one.
     #[serde(default)]
     pub demo: Option<DemoDef>,
-    /// Lumen's line when the puzzle is passed: what it got us, and what it leads to. Spoken.
+    /// Vernier's line when the puzzle is passed: what it got us, and what it leads to. Spoken.
     #[serde(default)]
     pub done: String,
 }
@@ -185,14 +185,14 @@ pub struct SideDef {
     pub title: String,
     /// One imperative line for the console's objective.
     pub task: String,
-    /// Lumen's interactive presentation and clickable Q&A topics when its console opens.
+    /// Vernier's interactive presentation and clickable Q&A topics when its console opens.
     #[serde(default)]
     pub dialogue: Dialogue,
-    /// Lumen's line when it wakes. Spoken.
+    /// Vernier's line when it wakes. Spoken.
     pub done: String,
 }
 
-/// A line Lumen says, with a place its eye holds while it says it (a landmark's name).
+/// A line Vernier says, with a place its eye holds while it says it (a landmark's name).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Spoken {
     pub text: String,
@@ -210,7 +210,7 @@ pub enum RemarkWhen {
     After(String),
 }
 
-/// Something Lumen says once, unprompted, when the player comes near a place and nothing else is
+/// Something Vernier says once, unprompted, when the player comes near a place and nothing else is
 /// going on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Remark {
@@ -263,13 +263,13 @@ pub struct Chapter {
     /// One line for the dock: what the chapter is for in the story.
     #[serde(default)]
     pub goal: String,
-    /// Lumen's first lines in a fresh game.
+    /// Vernier's first lines in a fresh game.
     #[serde(default)]
     pub opening: Vec<Spoken>,
-    /// Lumen's lines when the chapter's last puzzle is passed.
+    /// Vernier's lines when the chapter's last puzzle is passed.
     #[serde(default)]
     pub closing: Vec<Spoken>,
-    /// Lumen's remarks about places, each said once.
+    /// Vernier's remarks about places, each said once.
     #[serde(default)]
     pub remarks: Vec<Remark>,
     pub concepts: Vec<Concept>,
@@ -334,10 +334,10 @@ impl Chapter {
                 }
             }
             if puzzle.dialogue.present.is_empty() || puzzle.done.trim().is_empty() {
-                problems.push(format!("puzzle {}: Lumen needs presentation lines and a done line", puzzle.id));
+                problems.push(format!("puzzle {}: Vernier needs presentation lines and a done line", puzzle.id));
             }
             if puzzle.dialogue.spoken_lines().any(|l| l.text.trim().is_empty()) {
-                problems.push(format!("puzzle {}: Lumen's dialogue has an empty line", puzzle.id));
+                problems.push(format!("puzzle {}: Vernier's dialogue has an empty line", puzzle.id));
             }
             for topic in &puzzle.dialogue.topics {
                 if topic.ask.trim().is_empty() || topic.lines.is_empty() {
@@ -364,10 +364,10 @@ impl Chapter {
                 problems.push(format!("side-machine id {} is used more than once", side.id));
             }
             if side.dialogue.present.is_empty() || side.done.trim().is_empty() {
-                problems.push(format!("side-machine {}: Lumen needs presentation lines and a done line", side.id));
+                problems.push(format!("side-machine {}: Vernier needs presentation lines and a done line", side.id));
             }
             if side.dialogue.spoken_lines().any(|l| l.text.trim().is_empty()) {
-                problems.push(format!("side-machine {}: Lumen's dialogue has an empty line", side.id));
+                problems.push(format!("side-machine {}: Vernier's dialogue has an empty line", side.id));
             }
             for topic in &side.dialogue.topics {
                 if topic.ask.trim().is_empty() || topic.lines.is_empty() {
@@ -410,7 +410,7 @@ impl Chapter {
         let spoken = self.opening.iter().chain(&self.closing).chain(self.remarks.iter().map(|r| &r.line));
         for line in spoken {
             if has_digit(&line.text) {
-                problems.push(format!("Lumen's line \"{}\" must hold no digits", line.text));
+                problems.push(format!("Vernier's line \"{}\" must hold no digits", line.text));
             }
         }
         for remark in &self.remarks {
@@ -534,12 +534,12 @@ impl Chapter {
     }
 }
 
-/// Lumen's scripted lines never contain a number, so they cannot give an answer away.
+/// Vernier's scripted lines never contain a number, so they cannot give an answer away.
 fn has_digit(text: &str) -> bool {
     text.chars().any(|c| c.is_ascii_digit())
 }
 
-/// Phrases Lumen says as one word: it talks like a person, with contractions. See `docs/writing.md`.
+/// Phrases Vernier says as one word: it talks like a person, with contractions. See `docs/writing.md`.
 const UNCONTRACTED: [&str; 21] = [
     "i am", "i have not", "i do not", "i did not", "i will", "i would", "do not", "does not", "did not", "is not", "are not", "was not", "cannot", "can not",
     "will not", "would not", "it is", "that is", "we are", "you are", "let us",
@@ -551,7 +551,7 @@ const STOCK: [&str; 18] = [
     "moreover", "furthermore", "additionally", "not just", "it's worth",
 ];
 
-/// The longest line Lumen says, in words: its lines play in a bubble, one after another.
+/// The longest line Vernier says, in words: its lines play in a bubble, one after another.
 const LONGEST_SPOKEN: usize = 35;
 
 /// The text's words, lower case, with apostrophes kept inside them.
@@ -565,7 +565,7 @@ fn has_phrase(words: &[String], phrase: &str) -> bool {
     words.windows(wanted.len()).any(|w| w.iter().zip(&wanted).all(|(a, b)| a == b))
 }
 
-/// What breaks the rules for a line Lumen says.
+/// What breaks the rules for a line Vernier says.
 fn spoken_style(text: &str) -> Vec<String> {
     let found = words(text);
     let mut problems: Vec<String> = UNCONTRACTED.iter().filter(|p| has_phrase(&found, p)).map(|p| format!("\"{p}\" should be a contraction")).collect();
@@ -596,7 +596,7 @@ const NOT_IMPERATIVE: [&str; 24] = [
 ];
 
 /// What breaks the rules for a puzzle's `task`: one imperative sentence that ends with a full stop,
-/// since Lumen reads it inside a sentence of its own ("Next we need to load the rail cart...").
+/// since Vernier reads it inside a sentence of its own ("Next we need to load the rail cart...").
 fn task_style(task: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let task = task.trim();
@@ -665,7 +665,7 @@ mod tests {
         for puzzle in &chapter.puzzles {
             assert!(!puzzle.concepts.iter().any(|c| c == "a_rule_predicts"), "{} needs the beam's page", puzzle.id);
         }
-        // Lumen remarks on it, asleep and awake.
+        // Vernier remarks on it, asleep and awake.
         let remarks: Vec<&RemarkWhen> = chapter.remarks.iter().map(|r| &r.when).collect();
         assert!(remarks.contains(&&RemarkWhen::Before(beam.id.clone())) && remarks.contains(&&RemarkWhen::After(beam.id.clone())));
 
@@ -724,7 +724,7 @@ mod tests {
         assert!(problems.iter().any(|p| p.contains("found only later")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("must hold no digits")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("an answer among them")), "{problems:?}");
-        assert!(problems.iter().any(|p| p.contains("1.1.3: Lumen needs presentation lines and a done line")), "{problems:?}");
+        assert!(problems.iter().any(|p| p.contains("1.1.3: Vernier needs presentation lines and a done line")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("1.1.4: dialogue and done lines")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("Only 3 more.")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("unknown puzzle 1.1.9")), "{problems:?}");
@@ -793,7 +793,7 @@ mod tests {
         assert!(problems.iter().any(|p| p.contains("page units card: stock phrase \"crucial\"")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("page units card: a dash")), "{problems:?}");
         assert!(problems.iter().any(|p| p.contains("page velocity derivation: stock phrase \"delve\"")), "{problems:?}");
-        // Contractions are only asked of Lumen: the handbook may spell words out.
+        // Contractions are only asked of Vernier: the handbook may spell words out.
         chapter.concepts[1].card = "It is a speed, and that is all.".into();
         assert!(!chapter.style_problems().iter().any(|p| p.contains("page velocity card")));
         // A word that only contains a stock word is fine.

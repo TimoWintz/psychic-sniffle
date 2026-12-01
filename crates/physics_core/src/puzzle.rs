@@ -355,7 +355,7 @@ impl Ch1Layout {
         Self::WATER_DROP + self.ledge_h as f64
     }
 
-    /// Puzzle 2: fall time for a stone dropped `drop` metres from rest, as Lumen's stopwatch shows
+    /// Puzzle 2: fall time for a stone dropped `drop` metres from rest, as Vernier's stopwatch shows
     /// it (hundredths of a second).
     pub fn drop_time(&self, drop: f64) -> f64 {
         stopwatch(fall_time(drop, self.g))

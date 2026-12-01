@@ -95,7 +95,7 @@ impl Default for OrbitCamera {
 const STORY_PAN_CANCEL_PX: f32 = 18.0;
 
 /// Whether button-free mouse look may engage: focused window, exploring with no panel, ruler,
-/// hidden HUD (wake/test/swing), pause menu, or Lumen line waiting to be advanced. While a line
+/// hidden HUD (wake/test/swing), pause menu, or Vernier line waiting to be advanced. While a line
 /// waits the cursor is free, so the player can click the bubble as well as press Tab.
 pub fn can_free_look(
     window_focused: bool,
@@ -104,9 +104,9 @@ pub fn can_free_look(
     ruler_in_use: bool,
     hud_hidden: bool,
     paused: bool,
-    lumen_waiting: bool,
+    vernier_waiting: bool,
 ) -> bool {
-    window_focused && !at_console && !panel_open && !ruler_in_use && !hud_hidden && !paused && !lumen_waiting
+    window_focused && !at_console && !panel_open && !ruler_in_use && !hud_hidden && !paused && !vernier_waiting
 }
 
 /// Automated screenshot/test scripts drive the camera themselves and should not lock the OS cursor.
@@ -429,7 +429,7 @@ pub(crate) fn fallen_in(world: &VoxelWorld, dry: Vec3, feet: Vec3, grounded: boo
 }
 
 /// Where the avatar last stood on dry ground, which is where it comes back to after falling into
-/// deep water, and how often it has fallen in this session (Lumen remarks on the first time).
+/// deep water, and how often it has fallen in this session (Vernier remarks on the first time).
 #[derive(Resource, Default)]
 pub struct Shore {
     pub dry: Vec3,
@@ -795,7 +795,7 @@ mod tests {
         assert!(!can_free_look(true, false, false, true, false, false, false), "ruler in use releases cursor");
         assert!(!can_free_look(true, false, false, false, true, false, false), "hidden HUD (wake/run/swing) releases cursor");
         assert!(!can_free_look(true, false, false, false, false, true, false), "pause menu releases cursor");
-        assert!(!can_free_look(true, false, false, false, false, false, true), "a waiting Lumen line releases cursor");
+        assert!(!can_free_look(true, false, false, false, false, false, true), "a waiting Vernier line releases cursor");
     }
 
     #[test]

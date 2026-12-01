@@ -4,7 +4,7 @@
 //! shoulders, elbows, spine, neck) so they can move. Poses are plain data produced by small
 //! functions (idle, gait, air, typing, cheer, slump) and blended by weights that follow what the
 //! avatar is doing. On top of that the head turns toward what is worth looking at: a test in flight,
-//! the open console, or the place Lumen is pointing at.
+//! the open console, or the place Vernier is pointing at.
 //!
 //! Nothing here moves the avatar: `player` owns its position, and the rig only follows.
 
@@ -88,7 +88,7 @@ const STRIDE_WALK: f32 = 1.9;
 const STRIDE_RUN: f32 = 2.8;
 /// How long the avatar must be off the ground before it takes the air pose (a step down is shorter).
 const AIR_DELAY: f32 = 0.1;
-/// Lumen's gaze is followed only to places this close.
+/// Vernier's gaze is followed only to places this close.
 const GAZE_REACH: f32 = 30.0;
 const REACTION_SECONDS: f32 = 1.8;
 

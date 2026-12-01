@@ -1,12 +1,12 @@
 //! `GAME_SCRIPT=prefill`: you play by hand while the bookkeeping is done for you. Development only.
 //!
 //! On taking over from the menu, the ruler readings the tour takes go into the notebook (on a fresh
-//! save: `d1` along the rail; `d2`, `d3`, `d4` at the haul track; `h1` up the drop tower; `d5`, `h2`
+//! save: `d1` along the rail; `d2`, `d3`, `d4` at the haul track; `h1` down the sea cliff; `d5`, `h2`
 //! across the channel; `d6` to the ridge's landing circle), and the ledge launcher's rating plate is
 //! noted. A reading is known by its label, as the ruler writes it, so one the notebook already holds
 //! is not noted again, and a name the notebook already uses for something else is not taken. Each
 //! station's blueprint is then kept filled with the tour's formula, built from the readings the
-//! notebook holds: the crawler's speed waits for its stopwatch time, `g` for a light gate reading,
+//! notebook holds: the crawler's speed waits for its stopwatch time, `g` for a cliff drop reading,
 //! the channel's speed for the stack in the jack frame and the calibrated `g`. A blueprint you type
 //! into is yours and is left alone; clear it to get the formula back. While a station's panel is
 //! open, the calculator offers the tour's working there in the same way, until its result is noted.

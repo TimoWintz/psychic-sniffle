@@ -4,7 +4,7 @@
 //! island: they can be stood on and measured. Each block belongs to a yard (the channel ledge's pile,
 //! the cart's block beside the supply rail, or the beam's pile) and is put down only there. Beside
 //! the sea-cliff quarry console sits a stack of smaller quarry stones: carry one to either orange
-//! drop lip and press `F` to release it straight down while Lumen times the fall.
+//! drop lip and press `F` to release it straight down while Vernier times the fall.
 //!
 //! What a station reads is a [`Slot`]: the cart on the supply rail (its one block) and the jack
 //! frame under the ledge launcher (a stack of blocks). `F` facing a slot puts in what is carried,

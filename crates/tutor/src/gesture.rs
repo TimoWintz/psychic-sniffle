@@ -1,7 +1,7 @@
-//! Lumen's one gesture: turning its gaze to a named place.
+//! Vernier's one gesture: turning its gaze to a named place.
 //!
 //! A reply may contain `[look: NAME]`. The tag is cut out before the text is shown, and NAME counts
-//! only if it is one of the places the game listed in the snapshot. The game moves Lumen's eye and
+//! only if it is one of the places the game listed in the snapshot. The game moves Vernier's eye and
 //! nothing else, so the tag cannot act in the world; and because the names come from a closed list
 //! it cannot carry text around the leak filter either.
 

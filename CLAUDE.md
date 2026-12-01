@@ -2,13 +2,13 @@
 
 ## Words the player reads or hears
 
-Any text the player sees or hears follows [docs/writing.md](docs/writing.md): Lumen's voice, the
+Any text the player sees or hears follows [docs/writing.md](docs/writing.md): Vernier's voice, the
 handbook's textbook voice, the briefs' plain instructions, and the habits to avoid in all of them.
 Read it before you write or change any of these:
 
 - chapter and tier files in `assets/curriculum/*.ron` (and any new ones)
-- Lumen's lines in `game/src/companion.rs`
-- Lumen's persona, `POLICY` in `crates/tutor/src/prompt.rs`
+- Vernier's lines in `game/src/companion.rs`
+- Vernier's persona, `POLICY` in `crates/tutor/src/prompt.rs`
 - hints and labels in `game/src/ui.rs`, `game/src/handbook.rs` and `game/src/carry.rs`
 - the intro captions in `game/src/cinematic.rs`
 - the station's refusals, results and blueprint lines in `crates/physics_core/src/puzzle.rs`, and the

@@ -1,10 +1,10 @@
 //! Interface panels: the dock at the top left (heads-up display, notebook and calculator), the
 //! handbook beside it (its pages are drawn by `handbook`),
-//! the station, the ruler's reading, and the body of the conversation with Lumen (drawn by the
-//! companion, attached to Lumen's eye).
+//! the station, the ruler's reading, and the body of the conversation with Vernier (drawn by the
+//! companion, attached to Vernier's eye).
 //!
-//! The notebook, the handbook and Lumen are always on screen. Reduced, they show only their header
-//! (Lumen: its eye); their key, or a click on the header, expands and reduces them. The handbook has
+//! The notebook, the handbook and Vernier are always on screen. Reduced, they show only their header
+//! (Vernier: its eye); their key, or a click on the header, expands and reduces them. The handbook has
 //! its own place beside the dock's column, where it opens downward to read at full height.
 
 use crate::carry::Carry;
@@ -12,7 +12,7 @@ use crate::companion::Landmarks;
 use crate::ruler::Ruler;
 use crate::sim::{CLIFF_DROP_TIME, CRAWLER_TIME, LOW_DROP_TIME, Request, Sim, StopwatchCue, StopwatchState, StopwatchToast};
 use crate::state::{Game, InputTarget, Mode, SessionAction, SessionControl, Ui};
-use crate::tutor_bridge::Lumen;
+use crate::tutor_bridge::Vernier;
 use crate::waking::Waking;
 use avian3d::prelude::{Physics, PhysicsTime};
 use bevy::app::AppExit;
@@ -33,8 +33,8 @@ pub(crate) const GOOD: Color32 = Color32::from_rgb(110, 220, 130);
 pub(crate) const WARN: Color32 = Color32::from_rgb(240, 190, 80);
 pub(crate) const BAD: Color32 = Color32::from_rgb(240, 110, 100);
 pub(crate) const DIM: Color32 = Color32::from_rgb(160, 165, 175);
-/// Lumen's colour, the cyan of its eye, for its words in the panels.
-pub(crate) const LUMEN: Color32 = Color32::from_rgb(110, 205, 240);
+/// Vernier's colour, the cyan of its eye, for its words in the panels.
+pub(crate) const VERNIER: Color32 = Color32::from_rgb(110, 205, 240);
 
 pub struct UiPlugin;
 
@@ -47,7 +47,7 @@ impl Plugin for UiPlugin {
     }
 }
 
-/// Tab advances Lumen's lines (see `companion::advance_speech`), so egui only sees it while a text
+/// Tab advances Vernier's lines (see `companion::advance_speech`), so egui only sees it while a text
 /// field has focus. Otherwise egui would use it to give keyboard focus to the first button on
 /// screen, and while a button holds focus the game ignores the keyboard: the player could not walk
 /// until Esc cleared it.
@@ -71,12 +71,12 @@ fn sync_pause_physics(ui: Res<Ui>, mut physics: ResMut<Time<Physics>>) {
 /// Width of the dock's panels when expanded, and of its headers when reduced.
 const DOCK_WIDTH: f32 = 460.0;
 const DOCK_HEADER_WIDTH: f32 = 250.0;
-/// Height kept free at the bottom of the screen for Lumen's eye, and how much more while the ruler's
+/// Height kept free at the bottom of the screen for Vernier's eye, and how much more while the ruler's
 /// card is up (the eye rises above it).
 const DOCK_BOTTOM_RESERVE: f32 = 170.0;
 const DOCK_RULER_RESERVE: f32 = 140.0;
-/// And while Lumen's conversation is open above the eye.
-const DOCK_LUMEN_RESERVE: f32 = 190.0;
+/// And while Vernier's conversation is open above the eye.
+const DOCK_VERNIER_RESERVE: f32 = 190.0;
 /// The handbook's reading window: its width, and the height kept free under it for the hints.
 const HANDBOOK_WIDTH: f32 = 540.0;
 /// Where the handbook starts: clear of the column's widest panel, whose frame adds its margins and
@@ -181,7 +181,7 @@ fn clear_rename(ui: &mut Ui) {
     ui.rename_submit_error = None;
 }
 
-/// Record a HUD panel's screen rectangle so Lumen's world-space labels stay clear of it.
+/// Record a HUD panel's screen rectangle so Vernier's world-space labels stay clear of it.
 fn record_rect(ui_state: &mut Ui, rect: egui::Rect) {
     ui_state.occupied.push([rect.min.x, rect.min.y, rect.max.x, rect.max.y]);
 }
@@ -290,7 +290,7 @@ fn approach_badge(ctx: &egui::Context, text: &str) {
 fn stopwatch_badge(ctx: &egui::Context, sw: StopwatchCue) {
     let (time_text, border, accent, status) = match sw.state {
         StopwatchState::Armed => ("0.00 s".to_string(), Color32::from_rgb(90, 104, 124), DIM, "Ready"),
-        StopwatchState::Running(s) => (format!("{s:.2} s"), LUMEN, Color32::from_rgb(235, 244, 252), "Timing"),
+        StopwatchState::Running(s) => (format!("{s:.2} s"), VERNIER, Color32::from_rgb(235, 244, 252), "Timing"),
         StopwatchState::Stopped(s) => (format!("{s:.2} s"), GOOD, GOOD, "Recorded"),
     };
     egui::Area::new(egui::Id::new("live-stopwatch")).anchor(Align2::CENTER_BOTTOM, egui::vec2(0.0, -24.0)).interactable(false).show(ctx, |ui| {
@@ -408,7 +408,7 @@ fn pause_menu(
 /// The column at the top left: where the chapter stands, then the notebook. Its place is fixed.
 fn dock(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, ruler: &mut Ruler) {
     let screen = ctx.content_rect();
-    let reserve = DOCK_BOTTOM_RESERVE + if ruler.in_use() { DOCK_RULER_RESERVE } else { 0.0 } + if ui_state.tutor_open { DOCK_LUMEN_RESERVE } else { 0.0 };
+    let reserve = DOCK_BOTTOM_RESERVE + if ruler.in_use() { DOCK_RULER_RESERVE } else { 0.0 } + if ui_state.tutor_open { DOCK_VERNIER_RESERVE } else { 0.0 };
     let floor = screen.bottom() - reserve;
     let area = egui::Area::new(egui::Id::new("dock")).anchor(Align2::LEFT_TOP, [10.0, 10.0]).movable(false).show(ctx, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -593,8 +593,8 @@ fn controls_help(ctx: &egui::Context, ui_state: &mut Ui, panel_hidden: bool) {
                     ("R", "Measure with the ruler"),
                     ("N", "Notebook"),
                     ("H", "Handbook"),
-                    ("T", "Lumen"),
-                    ("Tab", "Next Lumen line"),
+                    ("T", "Vernier"),
+                    ("Tab", "Next Vernier line"),
                     ("M", "Mute or unmute audio"),
                     ("Esc", "Close panel or pause menu"),
                     ("F1", "Show or hide controls"),
@@ -748,7 +748,7 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
         .show(ctx, |ui| {
             ui.set_width(400.0);
             ui.horizontal_wrapped(|ui| {
-                if ui.button(RichText::new("Briefing").color(LUMEN)).on_hover_text("Talk through this station with Lumen").clicked() {
+                if ui.button(RichText::new("Briefing").color(VERNIER)).on_hover_text("Talk through this station with Vernier").clicked() {
                     ui_state.request_briefing = true;
                 }
                 if def.demo.is_some() {
@@ -769,7 +769,7 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                         ui_state.request_experiment = true;
                     }
                 }
-                let ruler_label = if ruler.in_use() { RichText::new("Ruler (R)").color(LUMEN) } else { RichText::new("Ruler (R)") };
+                let ruler_label = if ruler.in_use() { RichText::new("Ruler (R)").color(VERNIER) } else { RichText::new("Ruler (R)") };
                 if ui.add_enabled(!sim.busy(), egui::Button::new(ruler_label)).on_hover_text("Measure distances with the ruler (R)").clicked() {
                     toggle_ruler(ruler);
                 }
@@ -1064,7 +1064,7 @@ fn shutter_diagram(ui: &mut egui::Ui, pass: bool, actual_earlier: bool) {
     } else {
         "Opened early"
     };
-    painter.text(egui::pos2(window.center().x, rect.top() + 12.0), Align2::CENTER_CENTER, win_label, egui::FontId::proportional(11.0), LUMEN);
+    painter.text(egui::pos2(window.center().x, rect.top() + 12.0), Align2::CENTER_CENTER, win_label, egui::FontId::proportional(11.0), VERNIER);
 
     // Counterweight arrival marker.
     let ax = x_at(arrival);
@@ -1490,7 +1490,7 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                     }
                 } else {
                     let name_text =
-                        if pinned { RichText::new(&entry.name).strong().monospace().color(LUMEN) } else { RichText::new(&entry.name).strong().monospace() };
+                        if pinned { RichText::new(&entry.name).strong().monospace().color(VERNIER) } else { RichText::new(&entry.name).strong().monospace() };
                     let tip = if pinned {
                         "Planet constant (pinned). Click to insert into the calculator or blueprint."
                     } else {
@@ -1499,7 +1499,7 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                     if ui.small_button(name_text).on_hover_text(tip).clicked() {
                         insert = Some(entry.name.clone());
                     }
-                    let val_text = if pinned { RichText::new(entry.quantity.display()).color(LUMEN) } else { RichText::new(entry.quantity.display()) };
+                    let val_text = if pinned { RichText::new(entry.quantity.display()).color(VERNIER) } else { RichText::new(entry.quantity.display()) };
                     ui.label(val_text);
                     ui.label(RichText::new(&entry.label).small().color(DIM)).on_hover_text(format!("Source: {}", entry.source));
                     ui.horizontal(|ui| {
@@ -1689,49 +1689,49 @@ fn valid_name(name: &str) -> bool {
     starts_well && chars.all(|c| c.is_ascii_alphanumeric() || c == '_') && !is_function(name) && (name == "g" || lookup_unit(name).is_none())
 }
 
-/// The conversation with Lumen: drawn by the companion inside the panel that grows out of its eye.
-pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, lumen: &mut Lumen, landmarks: &Landmarks, history: &[String], room: f32) {
+/// The conversation with Vernier: drawn by the companion inside the panel that grows out of its eye.
+pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, vernier: &mut Vernier, landmarks: &Landmarks, history: &[String], room: f32) {
     let puzzle = ui_state.focus(game);
     ui.set_width(430.0);
-    if !lumen.tutor.is_online() {
+    if !vernier.tutor.is_online() {
         ui.label(RichText::new("Recent lines").strong());
         if history.is_empty() {
-            ui.label(RichText::new("Lumen hasn't said anything yet this session.").small().color(DIM));
+            ui.label(RichText::new("Vernier hasn't said anything yet this session.").small().color(DIM));
         } else {
             let log_room = (room - 70.0).max(60.0);
-            egui::ScrollArea::vertical().id_salt("lumen-history-offline").max_height(log_room).stick_to_bottom(true).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("vernier-history-offline").max_height(log_room).stick_to_bottom(true).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 for line in history {
-                    ui.label(RichText::new(line).color(LUMEN));
+                    ui.label(RichText::new(line).color(VERNIER));
                     ui.add_space(4.0);
                 }
             });
         }
         ui.separator();
-        ui.colored_label(WARN, "Lumen's chat is offline.");
-        ui.label(RichText::new(lumen.tutor.status()).small().color(DIM));
+        ui.colored_label(WARN, "Vernier's chat is offline.");
+        ui.label(RichText::new(vernier.tutor.status()).small().color(DIM));
         ui.label(RichText::new("Add [tutor] to settings.toml for live chat (docs/tutor.md). Handbook (H) works offline.").small().color(DIM));
         return;
     }
-    ui.label(RichText::new(format!("Looking at: {} · {}", game.def(puzzle).title, lumen.tutor.status())).small().color(DIM));
-    ui.label(RichText::new("Lumen can see this puzzle and explain it, but can't act.").small().color(DIM));
+    ui.label(RichText::new(format!("Looking at: {} · {}", game.def(puzzle).title, vernier.tutor.status())).small().color(DIM));
+    ui.label(RichText::new("Vernier can see this puzzle and explain it, but can't act.").small().color(DIM));
     if !history.is_empty() {
-        egui::CollapsingHeader::new(RichText::new(format!("Recent lines ({})", history.len())).small().color(DIM)).id_salt("lumen-history-online").show(
+        egui::CollapsingHeader::new(RichText::new(format!("Recent lines ({})", history.len())).small().color(DIM)).id_salt("vernier-history-online").show(
             ui,
             |ui| {
-                egui::ScrollArea::vertical().id_salt("lumen-history-scroll").max_height(110.0).stick_to_bottom(true).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("vernier-history-scroll").max_height(110.0).stick_to_bottom(true).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     for line in history {
-                        ui.label(RichText::new(line).small().color(LUMEN));
+                        ui.label(RichText::new(line).small().color(VERNIER));
                         ui.add_space(2.0);
                     }
                 });
             },
         );
     }
-    let conversation = &lumen.conversations[puzzle];
+    let conversation = &vernier.conversations[puzzle];
     let (mut send, mut stop) = (false, false);
-    egui::ScrollArea::vertical().id_salt("lumen-conversation").max_height(room).stick_to_bottom(true).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("vernier-conversation").max_height(room).stick_to_bottom(true).show(ui, |ui| {
         ui.set_width(ui.available_width());
         for turn in &conversation.turns {
             match turn {
@@ -1756,11 +1756,11 @@ pub fn tutor_body(ui: &mut egui::Ui, game: &Game, ui_state: &mut Ui, lumen: &mut
         }
     });
     if stop {
-        lumen.conversations[puzzle].cancel();
+        vernier.conversations[puzzle].cancel();
     }
     if send && !ui_state.chat.trim().is_empty() {
         let text = std::mem::take(&mut ui_state.chat);
-        lumen.ask(game, ui_state, landmarks, puzzle, &text);
+        vernier.ask(game, ui_state, landmarks, puzzle, &text);
     }
 }
 

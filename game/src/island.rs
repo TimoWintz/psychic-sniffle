@@ -2380,7 +2380,7 @@ mod tests {
 
     #[test]
     fn from_the_landing_site_the_skiff_and_the_main_hull_are_in_sight() {
-        // Lumen points them out at the start: nothing of the island stands in the way, from the
+        // Vernier points them out at the start: nothing of the island stands in the way, from the
         // castaway's eyes to the skiff on its slipway, or out over the strait to the main hull.
         let hull = crate::intro::Mainland::wreck() + Vec3::Y * 6.0;
         for seed in 0..200 {

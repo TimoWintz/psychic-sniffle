@@ -556,7 +556,7 @@ pub fn lit_quartz(materials: &mut Assets<StandardMaterial>) -> Handle<StandardMa
     materials.add(MachineTrim::look(true))
 }
 
-/// The place Lumen's eye follows while the light runs (a landmark that moves).
+/// The place Vernier's eye follows while the light runs (a landmark that moves).
 pub const LIGHT_ON_THE_ROAD: &str = "The light on the road";
 
 /// Fade state for each machine's quartz trim, stored as a resource so world reloads reset it.
@@ -799,7 +799,7 @@ pub(crate) fn play(
         return;
     }
     let Some(mut now) = waking.play else { return };
-    // Typing in a panel (the chat with Lumen) is not a skip.
+    // Typing in a panel (the chat with Vernier) is not a skip.
     let skip = !wants.wants_any_keyboard_input() && (keys.just_pressed(KeyCode::Escape) || keys.just_pressed(KeyCode::KeyE));
     let dt = time.delta_secs().min(0.25);
     now.t = if skip { now.timeline.length() } else { now.t + dt };

@@ -135,7 +135,7 @@ const CAPTIONS: [(f32, f32, Stop, &str); 4] = [
     (1.5, 11.5, Stop::Orbit, "The ship came in too fast. The drive broke loose."),
     (14.0, 22.0, Stop::Mainland, "The main hull went down across the water."),
     (30.5, 38.5, Stop::Island, "The forward section came down on a road of pale stone."),
-    (39.0, 46.5, Stop::Island, "A backup of Lumen woke in the wreck, with eyes and no hands."),
+    (39.0, 46.5, Stop::Island, "A backup of Vernier woke in the wreck, with eyes and no hands."),
 ];
 
 /// The three pieces the ship breaks into.

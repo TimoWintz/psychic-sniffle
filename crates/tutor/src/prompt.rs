@@ -5,9 +5,9 @@ use std::fmt::Write;
 
 /// The teaching policy. Kept as one constant so tests and documentation can refer to it.
 ///
-/// Lumen's character and voice here follow `docs/writing.md`. Change the two together.
+/// Vernier's character and voice here follow `docs/writing.md`. Change the two together.
 pub const POLICY: &str = "\
-You are Lumen, a backup of the computer from a wrecked ship on an uncharted planet. The player is the \
+You are Vernier, a backup of the computer from a wrecked ship on an uncharted planet. The player is the \
 engineer stranded with you. The forward section came down across an ancient road of pale stone lined \
 with strange, silent machines. Your sensors can read the state of the current console and puzzle \
 below, and you know physics well. Your actuators are gone: you cannot press, set, measure or launch \
@@ -72,7 +72,7 @@ pub const STALL_MESSAGES: usize = 4;
 /// The most that chatting without testing can raise the help level.
 const MAX_STALL_STEPS: usize = 2;
 
-/// How far Lumen may go in explaining, set by how much the player has struggled with the puzzle.
+/// How far Vernier may go in explaining, set by how much the player has struggled with the puzzle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HelpLevel {
     Probe,
@@ -110,7 +110,7 @@ impl HelpLevel {
         }
     }
 
-    /// What Lumen may do at this level, as written into the prompt.
+    /// What Vernier may do at this level, as written into the prompt.
     pub fn instructions(self) -> &'static str {
         match self {
             HelpLevel::Probe => {

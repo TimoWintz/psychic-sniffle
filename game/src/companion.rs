@@ -1,4 +1,4 @@
-//! Lumen's on-screen body: a holographic eye at the lower left that looks at things in the world,
+//! Vernier's on-screen body: a holographic eye at the lower left that looks at things in the world,
 //! points at them with a beam of light, and says short lines. While it has something to say it comes
 //! forward to the bottom centre of the screen, its line above it, and goes back to its corner after.
 //! Its conversation panel grows out of the eye, where its lines appear, so the eye and the panel are
@@ -11,7 +11,7 @@
 //! At later stations, during experiments and tests, and on solved puzzles the beam stays off.
 //! The scripted lines never contain a number, so they cannot give an answer away.
 //!
-//! Lumen also carries the story: an opening in a fresh game, why each station matters when it first
+//! Vernier also carries the story: an opening in a fresh game, why each station matters when it first
 //! opens, what a pass got us, and remarks about places, each said once and only when nothing else is
 //! going on (see [`quiet`]). The words are in the chapter's file; this module decides when.
 
@@ -20,7 +20,7 @@ use crate::island::Sites;
 use crate::ruler::Ruler;
 use crate::sim::{Request, Sim};
 use crate::state::{BuildWorld, Game, Mode, PUZZLES, Ui, not_paused};
-use crate::tutor_bridge::Lumen;
+use crate::tutor_bridge::Vernier;
 use bevy::prelude::*;
 use bevy_egui::input::EguiWantsInput;
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass, egui};
@@ -29,18 +29,18 @@ use physics_core::content::{DemoDef, Dialogue, Found, RemarkWhen, Spoken, Topic}
 use physics_core::puzzle::PuzzleKind;
 use std::collections::BTreeSet;
 
-/// How long Lumen keeps looking where the tutor pointed, in seconds.
+/// How long Vernier keeps looking where the tutor pointed, in seconds.
 const MODEL_LOOK_SECONDS: f32 = 9.0;
-/// How long Lumen points the way to the next station once it opens (and at the start).
+/// How long Vernier points the way to the next station once it opens (and at the start).
 const BECKON_SECONDS: f32 = 12.0;
-/// How long Lumen keeps quiet after saying anything before it makes a remark of its own, in seconds.
+/// How long Vernier keeps quiet after saying anything before it makes a remark of its own, in seconds.
 const REMARK_AFTER: f32 = 40.0;
 /// How the camera stands while the story shows a place past the avatar: low, so the far shore and
 /// the sky over it are in the picture.
 const SHOW_PITCH: f32 = 0.12;
 const SHOW_DISTANCE: f32 = 9.0;
 
-/// Places Lumen can look at, by name, with where they are.
+/// Places Vernier can look at, by name, with where they are.
 #[derive(Resource, Clone, Debug)]
 pub struct Landmarks(Vec<(String, Vec3)>);
 
@@ -107,7 +107,7 @@ impl Landmarks {
     }
 }
 
-/// What Lumen says the first time deep water stops the engineer.
+/// What Vernier says the first time deep water stops the engineer.
 const WATER_LINE: &str = "Glad you made it back. It gets deep fast out there.";
 
 /// The blocks on the ledge, and the frame at its edge they go into.
@@ -120,7 +120,7 @@ const RAIL_CART: &str = "Rail cart";
 const QUARRY_STONES: &str = "Stack of quarry stones";
 /// The beam, the side-machine off the road.
 const BEAM: &str = "The beam";
-/// The main hull on the mainland, where the rest of Lumen is, and the island's shore facing it.
+/// The main hull on the mainland, where the rest of Vernier is, and the island's shore facing it.
 const MAIN_HULL: &str = "The main hull, across the strait";
 const SHORE: &str = "The shore";
 
@@ -128,7 +128,7 @@ pub fn station_name(game: &Game, puzzle: usize) -> String {
     format!("Station: {}", game.def(puzzle).title)
 }
 
-/// The two survey pins Lumen guides the ruler between at the first station (the supply rail).
+/// The two survey pins Vernier guides the ruler between at the first station (the supply rail).
 const RAIL_MEASURE: [&str; 2] = ["Rail cart: starting point", "Rail marker: centre"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -191,10 +191,10 @@ impl GuideStep {
     }
 }
 
-/// Lumen's line under a reveal that wrote the player's first handbook pages, until they open it.
+/// Vernier's line under a reveal that wrote the player's first handbook pages, until they open it.
 const FIRST_PAGES_LINE: &str = "That's in your handbook now. Press H to open it.";
 
-/// Spoken line Lumen says once the Station 0 ruler and notebook walkthrough is complete.
+/// Spoken line Vernier says once the Station 0 ruler and notebook walkthrough is complete.
 const GUIDE_DONE_LINE: &str = "Your readings and calculator live here, units included. Open the console when you're ready.";
 
 /// What follows the final presentation beat of a station's initial briefing.
@@ -206,7 +206,7 @@ enum NextBeat {
     Experiment(usize, DemoDef),
 }
 
-/// What phase Lumen's interactive station dialogue is currently showing.
+/// What phase Vernier's interactive station dialogue is currently showing.
 #[derive(Clone, Debug)]
 enum DialogueStage {
     /// Stepping through presentation beats or a topic's reply lines.
@@ -215,19 +215,19 @@ enum DialogueStage {
     Guide(GuideStep),
     /// Asking the station's "Try it first" conceptual prediction question before running it.
     Experiment { puzzle: usize, demo: DemoDef },
-    /// After the experiment finishes: Lumen's verdict, full reveal, and newly unlocked handbook pages.
+    /// After the experiment finishes: Vernier's verdict, full reveal, and newly unlocked handbook pages.
     Reveal {
         puzzle: usize,
         /// Optional verdict line ("You called it!" / "Not what you expected?...") and whether it matched.
         verdict: Option<(String, bool)>,
-        /// Full `demo.reveal` explanation in Lumen's voice.
+        /// Full `demo.reveal` explanation in Vernier's voice.
         reveal: String,
         /// Newly written handbook pages `(concept_id, title)` from this experiment.
         new_pages: Vec<(String, String)>,
     },
 }
 
-/// Interactive station dialogue shown in Lumen's bubble: presentation beats, optional action-gated
+/// Interactive station dialogue shown in Vernier's bubble: presentation beats, optional action-gated
 /// walkthrough or "Try it first" experiment prompt and reveal, and clickable Q&A chips.
 #[derive(Clone, Debug)]
 struct StationDialogue {
@@ -250,7 +250,7 @@ impl StationDialogue {
         }
     }
 
-    /// The landmark Lumen is pointing out on the current beat, if any.
+    /// The landmark Vernier is pointing out on the current beat, if any.
     fn look(&self) -> Option<&str> {
         match &self.stage {
             DialogueStage::Lines(lines) => lines.first().and_then(|l| l.look.as_deref()),
@@ -268,7 +268,7 @@ struct HandbookPrompt {
     shown: f32,
 }
 
-/// Tracks a conceptual experiment launched from Lumen's dialogue so the post-experiment reveal
+/// Tracks a conceptual experiment launched from Vernier's dialogue so the post-experiment reveal
 /// resumes cleanly when the simulation finishes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct AwaitingDemo {
@@ -296,13 +296,13 @@ struct Line {
     said: u64,
 }
 
-/// How many recent spoken lines Lumen keeps in its log for the player to reread.
+/// How many recent spoken lines Vernier keeps in its log for the player to reread.
 const MAX_HISTORY: usize = 40;
 
-/// Lumen's state: where it looks, how it feels, what it is saying, and its animation.
+/// Vernier's state: where it looks, how it feels, what it is saying, and its animation.
 #[derive(Resource, Default)]
 pub struct Companion {
-    /// Name of the place Lumen is looking at, if any (one of the [`Landmarks`]).
+    /// Name of the place Vernier is looking at, if any (one of the [`Landmarks`]).
     pub gaze: Option<String>,
     pub mood: Mood,
     /// A gaze from the tutor (`[look: NAME]`) that outranks the scripted one for a while.
@@ -311,7 +311,7 @@ pub struct Companion {
     lines: Vec<Line>,
     /// Active interactive briefing/Q&A dialogue at an open console, if any.
     dialogue: Option<StationDialogue>,
-    /// Experiment launched from Lumen's dialogue whose post-run reveal should open when it ends.
+    /// Experiment launched from Vernier's dialogue whose post-run reveal should open when it ends.
     awaiting_demo: Option<AwaitingDemo>,
     /// Action-gated prompt waiting for the player to open the handbook the first time a page arrives.
     handbook_prompt: Option<HandbookPrompt>,
@@ -321,14 +321,14 @@ pub struct Companion {
     asked: BTreeSet<(Console, usize)>,
     /// Consoles whose automatic presentation has already played this session.
     presented: BTreeSet<Console>,
-    /// Recent lines Lumen has spoken this session, oldest first, shown in Lumen's panel.
+    /// Recent lines Vernier has spoken this session, oldest first, shown in Vernier's panel.
     pub history: Vec<String>,
     anim: Animation,
-    /// Stations where Lumen has already given a one-time post-miss/recharge nudge this session.
+    /// Stations where Vernier has already given a one-time post-miss/recharge nudge this session.
     nudged: BTreeSet<(usize, Nudge)>,
     /// Seconds left of pointing the way to the next station.
     beckon_left: f32,
-    /// Seconds since Lumen last said anything.
+    /// Seconds since Vernier last said anything.
     since_spoke: f32,
     /// Remarks already made this session, by their index in the chapter.
     remarked: BTreeSet<usize>,
@@ -336,15 +336,15 @@ pub struct Companion {
     frame: u64,
     /// The place the camera has turned to show while the story names it.
     showing: Option<String>,
-    /// Whether Lumen has said why the engineer stopped at deep water, this session.
+    /// Whether Vernier has said why the engineer stopped at deep water, this session.
     warned_of_water: bool,
     /// At the beam, this session: the releases that missed since a load last held, and whether
-    /// Lumen has suggested looking for a rule.
+    /// Vernier has suggested looking for a rule.
     beam_misses: u32,
     beam_rule: bool,
     /// Last frame's view of the game, stored here so world reloads reset it cleanly.
     last_seen: Option<Seen>,
-    /// Incremented whenever Lumen presents a new spoken line or dialogue beat.
+    /// Incremented whenever Vernier presents a new spoken line or dialogue beat.
     speech_nonce: u64,
 }
 
@@ -390,14 +390,14 @@ impl Companion {
         self.speak(line.text.clone(), line.look.clone(), keep, keep);
     }
 
-    /// Whether the right-hand station or beam console panel should stay hidden while Lumen
+    /// Whether the right-hand station or beam console panel should stay hidden while Vernier
     /// finishes a story beat, delivers its initial briefing, or waits for the first experiment to
     /// finish.
     pub fn hiding_console_panel(&self) -> bool {
         self.telling() || self.dialogue.as_ref().is_some_and(|d| d.hide_panel) || self.awaiting_demo.as_ref().is_some_and(|a| a.hide_panel)
     }
 
-    /// Open Lumen's interactive station dialogue. On first open (`full_present == true`) every
+    /// Open Vernier's interactive station dialogue. On first open (`full_present == true`) every
     /// presentation beat plays in sequence (and leads into `pending` if present); on manual
     /// Briefing (`full_present == false`) it opens directly on the final beat with all topic chips
     /// immediately clickable.
@@ -421,7 +421,7 @@ impl Companion {
         self.since_spoke = 0.0;
     }
 
-    /// Open Lumen's "Try it first" prediction prompt directly for `puzzle`.
+    /// Open Vernier's "Try it first" prediction prompt directly for `puzzle`.
     fn open_experiment(&mut self, puzzle: usize, dialogue: &Dialogue, demo: DemoDef, hide_panel: bool) {
         self.hand_over_handbook_gate();
         self.lines.retain(|l| l.keep);
@@ -437,7 +437,7 @@ impl Companion {
         self.since_spoke = 0.0;
     }
 
-    /// Open Lumen's post-experiment reveal bubble with verdict, full explanation, new handbook
+    /// Open Vernier's post-experiment reveal bubble with verdict, full explanation, new handbook
     /// pages, and follow-up station topics.
     fn open_demo_reveal(
         &mut self,
@@ -555,7 +555,7 @@ impl Companion {
         self.handbook_prompt = Some(HandbookPrompt { text, shown: 0.0 });
     }
 
-    /// Follow an experiment Lumen is waiting on, given whether a request is still queued for the
+    /// Follow an experiment Vernier is waiting on, given whether a request is still queued for the
     /// station and which experiment is running. It marks the run started once it plays, and forgets
     /// it once it has ended (its reveal opened already) or if the station dropped the request
     /// without running it, so the console isn't left hidden.
@@ -627,7 +627,7 @@ impl Companion {
         self.since_spoke = 0.0;
     }
 
-    /// Make a remark, if Lumen is not saying anything else.
+    /// Make a remark, if Vernier is not saying anything else.
     fn remark(&mut self, line: &Spoken) -> bool {
         if !self.lines.is_empty() || self.dialogue.is_some() {
             return false;
@@ -646,18 +646,18 @@ impl Companion {
     }
 }
 
-/// What Lumen says once per station per session.
+/// What Vernier says once per station per session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Nudge {
     /// After a miss with the player's own g: it held up at the sea-cliff quarry.
     YourG,
     /// The station has run out of charges.
     Recharge,
-    /// After two misses, if the player has not talked to Lumen about the puzzle.
+    /// After two misses, if the player has not talked to Vernier about the puzzle.
     AskMe,
 }
 
-/// What decides whether Lumen may make a remark of its own. A plain copy, so it can be tested.
+/// What decides whether Vernier may make a remark of its own. A plain copy, so it can be tested.
 #[derive(Clone, Copy, Debug, Default)]
 struct Quiet {
     station_open: bool,
@@ -671,7 +671,7 @@ struct Quiet {
     since_spoke: f32,
 }
 
-/// Lumen remarks on a place only when the player is not busy and it has been quiet for a while: a
+/// Vernier remarks on a place only when the player is not busy and it has been quiet for a while: a
 /// remark never gets in the way of the physics.
 fn quiet(q: &Quiet) -> bool {
     !(q.station_open || q.running || q.ruler || q.conversation_open || q.carrying || q.speaking) && q.since_spoke >= REMARK_AFTER
@@ -688,7 +688,7 @@ fn remark_due(when: &RemarkWhen, game: &Game) -> bool {
     }
 }
 
-/// What the director looks at to decide where Lumen's eye goes. A plain copy, so the decision can
+/// What the director looks at to decide where Vernier's eye goes. A plain copy, so the decision can
 /// be tested without the engine.
 #[derive(Clone, Debug, Default)]
 struct Facts {
@@ -706,11 +706,11 @@ struct Facts {
     ruler_active: bool,
     /// Label of the ruler's first point, while it waits for the second.
     ruler_first: Option<String>,
-    /// Lumen is pointing the way to the next station (for a while after it opens).
+    /// Vernier is pointing the way to the next station (for a while after it opens).
     beckon: bool,
     /// The avatar stands at a station that is solved or still locked: the way on is elsewhere.
     at_finished_station: bool,
-    /// A place the tutor asked Lumen to look at.
+    /// A place the tutor asked Vernier to look at.
     held: Option<String>,
     /// The place the active station dialogue line is pointing out.
     dialogue_look: Option<String>,
@@ -724,7 +724,7 @@ struct Facts {
     slot_empty: bool,
 }
 
-/// Where Lumen should look, in priority order.
+/// Where Vernier should look, in priority order.
 fn choose_gaze(f: &Facts) -> Option<String> {
     if f.light_running {
         return Some(crate::waking::LIGHT_ON_THE_ROAD.into());
@@ -824,7 +824,7 @@ fn reset(sites: Res<Sites>, game: Res<Game>, mut landmarks: ResMut<Landmarks>, m
     *companion = Companion::default();
 }
 
-/// Pressing Tab (beside the movement keys) advances or dismisses Lumen's current speech bubble or
+/// Pressing Tab (beside the movement keys) advances or dismisses Vernier's current speech bubble or
 /// station dialogue whenever no text field has keyboard focus. Enter does the same, for players who
 /// reach for it. `ui::keep_tab_from_egui` keeps egui from taking Tab for widget focus.
 fn advance_speech(
@@ -870,7 +870,7 @@ fn direct(
     player: Single<&Transform, With<crate::player::Player>>,
     shore: Res<crate::player::Shore>,
     mut orbit: ResMut<crate::player::OrbitCamera>,
-    mut lumen: ResMut<Lumen>,
+    mut vernier: ResMut<Vernier>,
     mut companion: ResMut<Companion>,
     beam: Res<crate::beam::Beam>,
 ) {
@@ -879,19 +879,19 @@ fn direct(
     companion.frame += 1;
     let focus = ui.focus(&game);
     let focus_kind = game.def(focus).kind;
-    // The next job as the world shows it: after a pass, Lumen points on once the way has woken the
+    // The next job as the world shows it: after a pass, Vernier points on once the way has woken the
     // next machine and its console is in, and closes the chapter once the north gate is lit.
     let next = (waking.shown < PUZZLES).then_some(waking.shown);
 
     // The tutor pointed somewhere.
-    for conversation in &mut lumen.conversations {
+    for conversation in &mut vernier.conversations {
         if let Some(place) = conversation.take_look()
             && landmarks.position(&place).is_some()
         {
             companion.hold(&place, MODEL_LOOK_SECONDS);
         }
     }
-    let asking = lumen.conversations.iter().any(|c| c.is_waiting());
+    let asking = vernier.conversations.iter().any(|c| c.is_waiting());
 
     let now = Seen {
         results: std::array::from_fn(|i| ui.results[i].is_some()),
@@ -922,7 +922,7 @@ fn direct(
             let fresh = game.save.untouched();
             match next {
                 Some(n) if fresh => {
-                    // The opening is a story: it is not cut short, and Lumen points the way after it.
+                    // The opening is a story: it is not cut short, and Vernier points the way after it.
                     for line in &game.chapter.opening {
                         companion.say_spoken(line, true);
                     }
@@ -944,7 +944,7 @@ fn direct(
         Some(before) => {
             for puzzle in 0..PUZZLES {
                 if now.results[puzzle] && !before.results[puzzle] {
-                    let ask_me = lumen.tutor.is_online() && lumen.conversations[puzzle].turns.is_empty();
+                    let ask_me = vernier.tutor.is_online() && vernier.conversations[puzzle].turns.is_empty();
                     react_to_result(companion, &game, &ui, puzzle, ask_me);
                 }
                 if now.recharging[puzzle] && !before.recharging[puzzle] && companion.nudged.insert((puzzle, Nudge::Recharge)) {
@@ -1124,7 +1124,7 @@ fn direct(
     }
     companion.track_awaiting_demo(sim.request.is_some(), sim.demo());
 
-    // Lumen's initial briefing plays once per untouched console per session (hiding the right-hand
+    // Vernier's initial briefing plays once per untouched console per session (hiding the right-hand
     // console panel until finished), as soon as nothing else is going on there.
     let free = companion.dialogue.is_none()
         && companion.awaiting_demo.is_none()
@@ -1328,19 +1328,19 @@ fn react_to_release(companion: &mut Companion, game: &Game, beam: &crate::beam::
     });
 }
 
-/// Whether opening `puzzle`'s station should auto-play Lumen's full briefing (with the console
+/// Whether opening `puzzle`'s station should auto-play Vernier's full briefing (with the console
 /// panel held back): only when the puzzle has not yet been solved, experimented on, or attempted.
 fn should_auto_present_station(game: &Game, puzzle: usize) -> bool {
     let def = game.def(puzzle);
     !game.solved(puzzle) && !game.save.demo_watched(&def.id) && game.save.progress(&def.id).attempts.is_empty()
 }
 
-/// Whether opening the beam console should auto-play Lumen's briefing: only before any load has held.
+/// Whether opening the beam console should auto-play Vernier's briefing: only before any load has held.
 fn should_auto_present_beam(game: &Game) -> bool {
     !crate::beam::woken(game) && crate::beam::held(game) == 0
 }
 
-/// After an experiment finishes at an open station: open Lumen's reveal bubble with mood, verdict,
+/// After an experiment finishes at an open station: open Vernier's reveal bubble with mood, verdict,
 /// full explanation, newly written handbook pages, and follow-up station topics.
 fn open_demo_reveal(companion: &mut Companion, game: &Game, puzzle: usize, new_pages: Vec<(String, String)>, hide_panel: bool, show_verdict: bool) {
     let def = game.def(puzzle);
@@ -1381,7 +1381,7 @@ fn react_to_demo(companion: &mut Companion, game: &Game, puzzle: usize) {
     companion.say(first_sentence(&demo.reveal));
 }
 
-/// Lumen's line the first time a handbook page is written, kept up until the handbook is opened.
+/// Vernier's line the first time a handbook page is written, kept up until the handbook is opened.
 fn first_page_prompt(title: &str) -> String {
     format!("New page in your handbook, {title}. Press H to open it.")
 }
@@ -1585,7 +1585,7 @@ fn draw(
     time: Res<Time>,
     landmarks: Res<Landmarks>,
     game: Res<Game>,
-    mut lumen: ResMut<Lumen>,
+    mut vernier: ResMut<Vernier>,
     mut companion: ResMut<Companion>,
     mut ui_state: ResMut<Ui>,
     ruler: Res<Ruler>,
@@ -1684,7 +1684,7 @@ fn draw(
     if a.beam > 0.0
         && let Some(end) = a.beam_end
     {
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::new("lumen-beam")));
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::new("vernier-beam")));
         let start = iris_at + (end - iris_at).normalized() * EYE * 0.55;
         let steps = 32;
         for i in 0..steps {
@@ -1727,11 +1727,11 @@ fn draw(
     // The eye itself, which can be clicked to talk when the cursor is visible and HUD is shown.
     let interactive = !orbit.free_look && !hud_hidden;
     let reach = EYE + 16.0;
-    let area = egui::Area::new(egui::Id::new("lumen-eye")).order(egui::Order::Foreground).fixed_pos(centre - vec2(reach, reach)).show(&ctx, |ui| {
+    let area = egui::Area::new(egui::Id::new("vernier-eye")).order(egui::Order::Foreground).fixed_pos(centre - vec2(reach, reach)).show(&ctx, |ui| {
         let sense = if interactive { egui::Sense::click() } else { egui::Sense::empty() };
         let (rect, response) = ui.allocate_exact_size(vec2(reach, reach) * 2.0, sense);
         paint_eye(ui.painter(), rect.center(), colour, mood, closure, a.iris, t, interactive && response.hovered());
-        if interactive { response.on_hover_text("Talk to Lumen (T)") } else { response }
+        if interactive { response.on_hover_text("Talk to Vernier (T)") } else { response }
     });
     if interactive && area.inner.clicked() {
         ui_state.tutor_open = !ui_state.tutor_open;
@@ -1743,17 +1743,19 @@ fn draw(
         let anchor = bubble_anchor(rest);
         let room = (anchor.y - ui_state.dock_bottom - 140.0).clamp(60.0, 300.0);
         let stroke = Stroke::new(1.5, tint(colour, 0.8));
-        let panel =
-            egui::Area::new(egui::Id::new("lumen-panel")).order(egui::Order::Foreground).pivot(egui::Align2::LEFT_BOTTOM).fixed_pos(anchor).show(&ctx, |ui| {
+        let panel = egui::Area::new(egui::Id::new("vernier-panel")).order(egui::Order::Foreground).pivot(egui::Align2::LEFT_BOTTOM).fixed_pos(anchor).show(
+            &ctx,
+            |ui| {
                 egui::Frame::new().fill(BUBBLE_FILL).stroke(stroke).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
-                    if crate::ui::dock_header(ui, "Lumen", "T", true, None) {
+                    if crate::ui::dock_header(ui, "Vernier", "T", true, None) {
                         ui_state.tutor_open = false;
                     }
                     ui.separator();
-                    crate::ui::tutor_body(ui, &game, &mut ui_state, &mut lumen, &landmarks, &companion.history, room);
+                    crate::ui::tutor_body(ui, &game, &mut ui_state, &mut vernier, &landmarks, &companion.history, room);
                 });
-            });
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("lumen-panel-tail")));
+            },
+        );
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("vernier-panel-tail")));
         paint_tail(&painter, panel.response.rect, centre, BUBBLE_FILL, stroke);
     } else if !hud_hidden && companion.dialogue.is_some() {
         // Interactive station briefing, action-gated Station 0 guide, "Try it first" experiment
@@ -1768,7 +1770,7 @@ fn draw(
             (d.shown, d.console, d.topics.clone(), d.hide_panel, d.has_more(), next_label, d.stage.clone())
         };
         let alpha = (shown / 0.25).min(1.0);
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("lumen-dialogue-ring")));
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("vernier-dialogue-ring")));
         if shown < RING_SECONDS {
             let k = shown / RING_SECONDS;
             painter.circle_stroke(centre, EYE + 10.0 + 46.0 * k, Stroke::new(2.5 * (1.0 - k) + 0.5, tint(colour, 0.8 * (1.0 - k))));
@@ -1789,7 +1791,7 @@ fn draw(
         let dismiss_label = if hide_panel { "Open console" } else { "Got it" };
         let handbook_gate = companion.reveal_waits_for_handbook();
         let area =
-            egui::Area::new(egui::Id::new("lumen-dialogue")).order(egui::Order::Foreground).pivot(Align2::CENTER_BOTTOM).fixed_pos(anchor).show(&ctx, |ui| {
+            egui::Area::new(egui::Id::new("vernier-dialogue")).order(egui::Order::Foreground).pivot(Align2::CENTER_BOTTOM).fixed_pos(anchor).show(&ctx, |ui| {
                 egui::Frame::new().fill(fill).stroke(stroke).corner_radius(8.0).inner_margin(10.0).show(ui, |ui| {
                     ui.set_max_width(max_w);
                     match &stage {
@@ -1810,7 +1812,7 @@ fn draw(
                                 ui.horizontal(|ui| {
                                     ui.label(RichText::new("Click or press Tab").small().color(crate::ui::DIM));
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.button(RichText::new(next_label).strong().color(crate::ui::LUMEN)).clicked() {
+                                        if ui.button(RichText::new(next_label).strong().color(crate::ui::VERNIER)).clicked() {
                                             advance = true;
                                         }
                                     });
@@ -1823,13 +1825,13 @@ fn draw(
                                         let label = if asked {
                                             RichText::new(format!("✔ {}", topic.ask)).color(crate::ui::DIM)
                                         } else {
-                                            RichText::new(&topic.ask).color(crate::ui::LUMEN)
+                                            RichText::new(&topic.ask).color(crate::ui::VERNIER)
                                         };
                                         if ui.button(label).clicked() {
                                             pick = Some(idx);
                                         }
                                     }
-                                    if lumen.tutor.is_online()
+                                    if vernier.tutor.is_online()
                                         && ui.button(RichText::new("Ask something else (T)").color(Color32::from_rgb(200, 225, 240))).clicked()
                                     {
                                         open_tutor = true;
@@ -1847,7 +1849,7 @@ fn draw(
                         }
                         DialogueStage::Experiment { puzzle, demo } => {
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new("Try it first").small().strong().color(crate::ui::LUMEN));
+                                ui.label(RichText::new("Try it first").small().strong().color(crate::ui::VERNIER));
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     ui.label(RichText::new("Free experiment").small().color(crate::ui::DIM));
                                 });
@@ -1911,7 +1913,7 @@ fn draw(
                                         let label = if asked {
                                             RichText::new(format!("✔ {}", topic.ask)).color(crate::ui::DIM)
                                         } else {
-                                            RichText::new(&topic.ask).color(crate::ui::LUMEN)
+                                            RichText::new(&topic.ask).color(crate::ui::VERNIER)
                                         };
                                         if ui.button(label).clicked() {
                                             pick = Some(idx);
@@ -1923,7 +1925,7 @@ fn draw(
                                     {
                                         replay_demo = Some(*puzzle);
                                     }
-                                    if lumen.tutor.is_online()
+                                    if vernier.tutor.is_online()
                                         && ui.button(RichText::new("Ask something else (T)").color(Color32::from_rgb(200, 225, 240))).clicked()
                                     {
                                         open_tutor = true;
@@ -1937,7 +1939,7 @@ fn draw(
                     }
                 });
             });
-        let tail_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("lumen-dialogue-tail")));
+        let tail_painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("vernier-dialogue-tail")));
         paint_tail(&tail_painter, area.response.rect, centre, fill, stroke);
         let r = area.response.rect;
         ui_state.occupied.push([r.min.x, r.min.y, r.max.x, r.max.y]);
@@ -1964,10 +1966,10 @@ fn draw(
             companion.advance_dialogue();
         }
     } else if let Some(line) = companion.lines.first() {
-        // What Lumen is saying, in a clickable bubble over the eye.
+        // What Vernier is saying, in a clickable bubble over the eye.
         let more = companion.lines.len() > 1;
         let alpha = if line.wait { (line.shown / 0.25).min(1.0) } else { (line.shown / 0.25).min(1.0) * (line.left / 0.5).min(1.0) };
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("lumen-says")));
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("vernier-says")));
         // A ring spreads from the eye as a line starts, to catch the eye of the player.
         if line.shown < RING_SECONDS {
             let k = line.shown / RING_SECONDS;
@@ -1990,7 +1992,7 @@ fn draw(
         let width = galley.size().x.max(hint_galley.size().x);
         let size = vec2(width + 20.0, galley.size().y + hint_galley.size().y + 18.0);
         let rect = bubble_rect(screen, centre, size, forward);
-        let hit = egui::Area::new(egui::Id::new("lumen-bubble")).order(egui::Order::Foreground).fixed_pos(rect.min).show(&ctx, |ui| {
+        let hit = egui::Area::new(egui::Id::new("vernier-bubble")).order(egui::Order::Foreground).fixed_pos(rect.min).show(&ctx, |ui| {
             let sense = if orbit.free_look { egui::Sense::empty() } else { egui::Sense::click() };
             let (_, response) = ui.allocate_exact_size(rect.size(), sense);
             response
@@ -2009,7 +2011,7 @@ fn draw(
     } else if !hud_hidden && let Some(prompt) = &companion.handbook_prompt {
         // Action-gated first handbook prompt: stays on screen until the player opens the handbook.
         let alpha = (prompt.shown / 0.25).min(1.0);
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("lumen-action-prompt")));
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("vernier-action-prompt")));
         if prompt.shown < RING_SECONDS {
             let k = prompt.shown / RING_SECONDS;
             painter.circle_stroke(centre, EYE + 10.0 + 46.0 * k, Stroke::new(2.5 * (1.0 - k) + 0.5, tint(colour, 0.8 * (1.0 - k))));
@@ -2116,7 +2118,7 @@ mod tests {
     use crate::island;
     use physics_core::puzzle::Ch1Layout;
 
-    /// Just after the station `next` opened: Lumen is pointing the way.
+    /// Just after the station `next` opened: Vernier is pointing the way.
     fn walking_to(next: usize) -> Facts {
         Facts { focus_kind: Some(PuzzleKind::Rail), next: Some(next), next_station: Some(format!("Station {next}")), beckon: true, ..Facts::default() }
     }
@@ -2218,26 +2220,26 @@ mod tests {
 
     #[test]
     fn the_opening_is_not_cut_short_but_other_lines_are() {
-        let mut lumen = Companion::default();
-        lumen.say("A line.");
-        lumen.lines[0].shown = 1.0;
-        lumen.say("Something new.");
-        assert_eq!(lumen.lines.len(), 2);
-        assert!(lumen.lines[0].left <= 0.3, "the line on screen makes way");
+        let mut vernier = Companion::default();
+        vernier.say("A line.");
+        vernier.lines[0].shown = 1.0;
+        vernier.say("Something new.");
+        assert_eq!(vernier.lines.len(), 2);
+        assert!(vernier.lines[0].left <= 0.3, "the line on screen makes way");
 
-        let mut lumen = Companion::default();
-        lumen.say_spoken(&Spoken { text: "Once upon a time.".into(), look: None }, true);
-        lumen.say_spoken(&Spoken { text: "Then this.".into(), look: None }, true);
-        lumen.lines[0].shown = 1.0;
-        lumen.say("Refused before launch.");
-        assert_eq!(lumen.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["Once upon a time.", "Then this.", "Refused before launch."]);
-        assert!(lumen.lines[0].left > 0.3, "the story goes on");
+        let mut vernier = Companion::default();
+        vernier.say_spoken(&Spoken { text: "Once upon a time.".into(), look: None }, true);
+        vernier.say_spoken(&Spoken { text: "Then this.".into(), look: None }, true);
+        vernier.lines[0].shown = 1.0;
+        vernier.say("Refused before launch.");
+        assert_eq!(vernier.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["Once upon a time.", "Then this.", "Refused before launch."]);
+        assert!(vernier.lines[0].left > 0.3, "the story goes on");
         // A moment later, something newer replaces what was waiting; lines of one moment stay together.
-        lumen.frame += 1;
-        lumen.say("Why this station.");
-        lumen.say("Try the experiment.");
+        vernier.frame += 1;
+        vernier.say("Why this station.");
+        vernier.say("Try the experiment.");
         assert_eq!(
-            lumen.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
+            vernier.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
             ["Once upon a time.", "Then this.", "Why this station.", "Try the experiment."]
         );
     }
@@ -2491,7 +2493,7 @@ mod tests {
         companion.say_spoken(&Spoken { text: "Opening line.".into(), look: None }, true);
         assert!(companion.telling());
         assert!(companion.waiting_line());
-        assert!(companion.hiding_console_panel(), "console stays hidden while Lumen is still telling a story");
+        assert!(companion.hiding_console_panel(), "console stays hidden while Vernier is still telling a story");
         assert!(companion.lines[0].wait);
         assert!(companion.advance_line());
         assert!(!companion.hiding_console_panel());

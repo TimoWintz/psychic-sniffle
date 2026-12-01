@@ -135,9 +135,9 @@ pub struct TutorContext {
     pub puzzle_title: String,
     /// One-line objective shown on the station console.
     pub task: String,
-    /// What Lumen presents when the station first opens.
+    /// What Vernier presents when the station first opens.
     pub presentation: Vec<String>,
-    /// Clickable station Q&A topics (`ask`, joined reply) that Lumen can share.
+    /// Clickable station Q&A topics (`ask`, joined reply) that Vernier can share.
     pub topics: Vec<(String, String)>,
     pub concepts: Vec<ConceptCard>,
     pub experiment: Option<ExperimentLine>,
@@ -157,10 +157,10 @@ pub struct TutorContext {
     /// Private: true values of everything measurable, so the tutor can spot a mismeasurement.
     pub true_measurements: Vec<String>,
 
-    /// Places Lumen can turn its eye to, by name. Filled in by the game, which knows where they are.
+    /// Places Vernier can turn its eye to, by name. Filled in by the game, which knows where they are.
     pub landmarks: Vec<String>,
     /// The chapter's side-machines, by title, and whether each has woken: optional machines off the
-    /// road that Lumen knows of and must not solve (see "Side-machines" in the game design).
+    /// road that Vernier knows of and must not solve (see "Side-machines" in the game design).
     pub side_machines: Vec<(String, bool)>,
 
     /// Used by the leak filter, not sent to the model.
@@ -226,7 +226,7 @@ impl TutorContext {
 
         let mut known_numbers: Vec<f64> = save.notebook.entries.iter().map(|e| e.quantity.value).collect();
         // What the player committed in this puzzle's tests, in SI and in the unit it was shown in,
-        // so Lumen can repeat a near miss back to them.
+        // so Vernier can repeat a near miss back to them.
         for value in progress.attempts.iter().flat_map(|a| &a.values) {
             known_numbers.push(value.quantity.value);
             if let Some(unit) = physics_core::units::lookup_unit(&value.unit)

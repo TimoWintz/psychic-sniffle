@@ -17,7 +17,7 @@ use crate::player::{Player, Shore};
 use crate::ruler::Ruler;
 use crate::sim::Sim;
 use crate::state::{BuildWorld, Game, Mode, PUZZLES, Ui};
-use crate::tutor_bridge::Lumen;
+use crate::tutor_bridge::Vernier;
 use crate::ui::{DIM, WARN};
 use crate::voxel::VoxelWorld;
 use crate::waking::{Phase, Waking};
@@ -31,7 +31,7 @@ use music::{MusicEngine, MusicState, WakeStagePhase};
 use output::{AudioRender, OutputThread};
 use physics_core::materials::Material;
 pub use settings::AudioSettings;
-pub use sfx::{Cue, FootstepSurface, LumenMood, Sound};
+pub use sfx::{Cue, FootstepSurface, Sound, VernierMood};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Sender, channel};
 use synth::{Bus, DcBlocker, INV_SAMPLE_RATE, ReverbBus, Rng, VoicePool, soft_clip, spatial_attenuation};
@@ -218,7 +218,7 @@ struct ObserverState {
     last_quiz_done: BTreeSet<String>,
     last_speech_nonce: u64,
     last_gaze: Option<String>,
-    last_lumen_waiting: bool,
+    last_vernier_waiting: bool,
 }
 
 #[derive(Resource, Default)]
@@ -483,7 +483,7 @@ fn observe_cues(
     ruler: Res<Ruler>,
     waking: Res<Waking>,
     companion: Res<Companion>,
-    lumen: Res<Lumen>,
+    vernier: Res<Vernier>,
     shore: Res<Shore>,
     player: Single<(&Player, &Transform, &AvatarState), Without<Camera3d>>,
     camera: Single<&Transform, With<Camera3d>>,
@@ -532,7 +532,7 @@ fn observe_cues(
         obs.last_quiz_done = game.chapter.concepts.iter().filter(|c| game.save.quiz_done(&game.chapter, &c.id)).map(|c| c.id.clone()).collect();
         obs.last_speech_nonce = companion.speech_nonce();
         obs.last_gaze = companion.gaze.clone();
-        obs.last_lumen_waiting = lumen.conversations.iter().any(|c| c.is_waiting());
+        obs.last_vernier_waiting = vernier.conversations.iter().any(|c| c.is_waiting());
         return;
     }
 
@@ -673,23 +673,23 @@ fn observe_cues(
     if nonce != obs.last_speech_nonce {
         obs.last_speech_nonce = nonce;
         let mood = match companion.mood {
-            Mood::Neutral => LumenMood::Neutral,
-            Mood::Pleased => LumenMood::Pleased,
-            Mood::Concerned => LumenMood::Concerned,
-            Mood::Thinking => LumenMood::Thinking,
+            Mood::Neutral => VernierMood::Neutral,
+            Mood::Pleased => VernierMood::Pleased,
+            Mood::Concerned => VernierMood::Concerned,
+            Mood::Thinking => VernierMood::Thinking,
         };
-        cues.write(Sound { cue: Cue::LumenSpeak { mood }, gain: 1.0 });
+        cues.write(Sound { cue: Cue::VernierSpeak { mood }, gain: 1.0 });
     }
     if companion.gaze.is_some() && obs.last_gaze.is_none() && !waking.light_running() {
-        cues.write(Sound { cue: Cue::LumenBeamPing, gain: 1.0 });
+        cues.write(Sound { cue: Cue::VernierBeamPing, gain: 1.0 });
     }
     obs.last_gaze = companion.gaze.clone();
 
-    let waiting = lumen.conversations.iter().any(|c| c.is_waiting());
-    if obs.last_lumen_waiting && !waiting {
-        cues.write(Sound { cue: Cue::LumenReply, gain: 1.0 });
+    let waiting = vernier.conversations.iter().any(|c| c.is_waiting());
+    if obs.last_vernier_waiting && !waiting {
+        cues.write(Sound { cue: Cue::VernierReply, gain: 1.0 });
     }
-    obs.last_lumen_waiting = waiting;
+    obs.last_vernier_waiting = waiting;
 }
 
 /// Shared egui audio volume & mute widget used by both the title menu and pause menu.

@@ -65,7 +65,7 @@ shows the verdict, and counts the puzzle solved, only once the world has played 
 | `props` | the shapes of what tests move and of the wreck's loose debris, each inside the box the simulation reasons with |
 | `voxel` | fixed-size block grid, island generator driven by the chapter layout, face-culling mesher (each vertex carries its block's material in its first UVs, for the blocks' shader), ray cast; glowing blocks that are dark for now (the way's sleeping quartz) |
 | `player` | avatar, kinematic movement against the block grid, orbit camera |
-| `avatar` | the avatar's jointed body and its animation: idle, walk and run, jump and land, working a console, watching a test, reacting to the result, looking where Lumen looks |
+| `avatar` | the avatar's jointed body and its animation: idle, walk and run, jump and land, working a console, watching a test, reacting to the result, looking where Vernier looks |
 | `stations` | the builders' consoles and lamps (their quartz lit as each machine wakes), proximity and interaction, the active puzzle, and the camera's view of its puzzle while a station is open |
 | `sim` | experiment and test playback, hand-off to the physics engine (whose view of the island is built again when the way's blocks come or go), handbook pages written by what is seen |
 | `rig` | launchers that show the blueprint: the tilting arm and the speed gauges |
@@ -77,7 +77,7 @@ shows the verdict, and counts the puzzle solved, only once the world has played 
 | `vessel` | the builders' skiff on its slipway, which takes its helm once the north gate wakes, and the sight the crawler carries (where it is, `waking` says) |
 | `waking` | the ancient way's machines asleep and awake: everything follows from the stage (how many puzzles are solved). Each machine's quartz has a wake set (lit when the light reaches it) and a done set (lit when its own job is done); its stonework rises or sinks step by step (layer by layer for the ramp, the stone gate's leaf and the seal in the pass through the spine; the bridge over the channel rises pylons first, then its deck out from both banks, with its cables, which are meshes); each machine's console and lamps light as it wakes (`stations` draws them). The wake that plays after a pass (a pure timeline: the job's quartz lighting, the crane lifting the sight off after the crawler's pass, the bridge rising after the casket's, the light running up the road, the machine waking and its console lighting, the camera gliding home), its camera (its view is picked by playing the wake ahead, so that as little as possible comes between the camera and what it follows) and its letterbox; the quartz on the machines' moving parts |
 | `tutor_bridge` | builds the snapshot, starts a request, polls for streamed text |
-| `companion` | Lumen's on-screen eye: the landmarks it can look at, the director that picks where it looks and what it says, drawing the eye, beam and speech |
+| `companion` | Vernier's on-screen eye: the landmarks it can look at, the director that picks where it looks and what it says, drawing the eye, beam and speech |
 | `devscript` | scripted run for automated screenshots (development only); `way` photographs each machine asleep, waking and awake; `look` photographs fixed views and times their frames, the benchmark for the look |
 | `prefill` | `GAME_SCRIPT=prefill` (development only): notes the tour's ruler readings and keeps each blueprint filled with the tour's formula, while the player plays by hand |
 
@@ -116,7 +116,7 @@ drop-stones are carried (`Item::QuarryStone`) and released directly off either d
   runs that check before anything typed is read, so such a refusal writes no handbook page.
 - Things that move with what is placed follow `Sites` changing: `ruler::follow_pins` (pins by index,
   such as `Sites::channel_release_pin`; a pin at `Pin::AWAY` is not in the world),
-  `sim::follow_launcher`, `rig::ride_the_stack`. Lumen's director (`companion::choose_gaze`) is pure
+  `sim::follow_launcher`, `rig::ride_the_stack`. Vernier's director (`companion::choose_gaze`) is pure
   and tested; its `Facts` say what is carried and whether the puzzle's slot is empty.
 
 Rules learned the hard way:
@@ -131,7 +131,7 @@ Rules learned the hard way:
    is the ledge launcher's).
 4. **Stay on the flat ground the island keeps.** Shots and placements stay inside the `Plan` zones in
    `island.rs`; island tests compare the terrain along each launch line with the simulator's profile.
-5. **Hide placed answers from Lumen without over-redacting.** A small whole number is too common to
+5. **Hide placed answers from Vernier without over-redacting.** A small whole number is too common to
    redact everywhere: scope each secret by the unit words that follow it (`tutor/src/context.rs`, the
    ridge and the channel), and put numbers in plain view (plates) in `known_numbers`.
 6. **Stations freeze the avatar.** Carrying happens with the panel closed, and a commit reads what is
@@ -155,12 +155,12 @@ the way and no charges, so nothing that counts puzzles sees it.
 - In the game it is one module (`beam`): its place in `Sites` (built by `island`, with a zone of
   flat ground and a path of quartz to the road, which `beam::settle` darkens in `main` until it wakes),
   its console (`Ui::beam_open` and `Ui::near_beam`; `Ui::at_console` covers stations and it alike,
-  for what freezes the avatar or quiets Lumen), and its own pieces of `carry` (a `Yard`, and targets
-  of its own instead of a `Slot`). Lumen's director watches its releases and its wake; the tutor's
+  for what freezes the avatar or quiets Vernier), and its own pieces of `carry` (a `Yard`, and targets
+  of its own instead of a `Slot`). Vernier's director watches its releases and its wake; the tutor's
   snapshot names it, and whether it is awake, and nothing more.
 
 The game starts in `Mode::Menu` (title menu, intro playing). The avatar, camera, stations, panels and
-Lumen only run in `Mode::Playing`, which Start switches to once the camera has glided to the player's
+Vernier only run in `Mode::Playing`, which Start switches to once the camera has glided to the player's
 view. Everything the intro made is despawned then, except the mainland, which stays as the far shore of
 the strait.
 

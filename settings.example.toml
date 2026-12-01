@@ -1,5 +1,5 @@
-# Copy to settings.toml (next to where you run the game) to give Lumen a language model or to
-# change the graphics. Without a [tutor] section the game runs with Lumen offline.
+# Copy to settings.toml (next to where you run the game) to give Vernier a language model or to
+# change the graphics. Without a [tutor] section the game runs with Vernier offline.
 
 [graphics]
 # "low" (the default) runs on integrated graphics. "high" adds ambient occlusion, sharper
@@ -14,7 +14,7 @@ ambience = 0.80
 sfx = 0.90
 mute = false
 
-# Lumen's language model. Any service that accepts the "chat completions" request format works.
+# Vernier's language model. Any service that accepts the "chat completions" request format works.
 
 [tutor]
 base_url    = "https://openrouter.ai/api/v1"

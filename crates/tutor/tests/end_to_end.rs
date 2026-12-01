@@ -443,7 +443,7 @@ fn small_whole_numbers_in_formulas_are_left_alone() {
 }
 
 #[test]
-fn lumen_knows_of_the_beam_and_not_to_solve_it() {
+fn vernier_knows_of_the_beam_and_not_to_solve_it() {
     let chapter = chapter_1_1();
     let layout = Ch1Layout::generate(3);
     let instance = Instance::new(PuzzleKind::Rail, &layout);

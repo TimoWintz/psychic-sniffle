@@ -58,7 +58,7 @@ pub struct Beam {
     pub swinging: Option<Swinging>,
     /// What the last release did, shown under the button.
     pub last: Option<Swing>,
-    /// Releases this session, so Lumen notices each one.
+    /// Releases this session, so Vernier notices each one.
     pub releases: u32,
     /// Seconds into the wake, while it plays.
     pub waking: Option<f32>,
@@ -471,7 +471,7 @@ pub(crate) fn panel(
     }
     let ctx = contexts.ctx_mut()?.clone();
     let Some(def) = game.chapter.side(BEAM_ID).cloned() else { return Ok(()) };
-    use crate::ui::{DIM, GOOD, LUMEN, WARN};
+    use crate::ui::{DIM, GOOD, VERNIER, WARN};
     use egui::RichText;
     if let Some(resp) = egui::Window::new(format!("Console: {}", def.title))
         .id(egui::Id::new("beam console"))
@@ -481,7 +481,7 @@ pub(crate) fn panel(
         .show(&ctx, |panel| {
             panel.set_width(400.0);
             panel.horizontal(|panel| {
-                if panel.button(RichText::new("Briefing").color(LUMEN)).on_hover_text("Talk through this console with Lumen").clicked() {
+                if panel.button(RichText::new("Briefing").color(VERNIER)).on_hover_text("Talk through this console with Vernier").clicked() {
                     ui.request_briefing = true;
                 }
                 panel.with_layout(egui::Layout::right_to_left(egui::Align::Center), |panel| {

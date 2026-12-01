@@ -235,7 +235,7 @@ pub enum VoiceSpec {
         attack: f32,
         duration: f32,
     },
-    /// Smooth oscillator voice with envelope and optional pitch glide (Lumen chirps, pads, alerts).
+    /// Smooth oscillator voice with envelope and optional pitch glide (Vernier chirps, pads, alerts).
     Tone {
         wave: Wave,
         freq_start: f32,

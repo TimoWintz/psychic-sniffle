@@ -509,11 +509,11 @@ pub struct Ui {
     pub near_skiff: bool,
     /// Whether the notebook filters entries to the open station (calibrated constants always stay visible).
     pub notebook_station_only: bool,
-    /// Set by a console's "Briefing" button to reopen Lumen's station dialogue chips.
+    /// Set by a console's "Briefing" button to reopen Vernier's station dialogue chips.
     pub request_briefing: bool,
-    /// Set by a station's "Try it first" button to open Lumen's conceptual experiment prompt.
+    /// Set by a station's "Try it first" button to open Vernier's conceptual experiment prompt.
     pub request_experiment: bool,
-    /// Set by a station's "Replay experiment" button, beside the run it queues, so Lumen opens the
+    /// Set by a station's "Replay experiment" button, beside the run it queues, so Vernier opens the
     /// reveal again when that run ends.
     pub request_replay: bool,
     /// Text typed into the blueprint, per puzzle and input.
@@ -528,8 +528,8 @@ pub struct Ui {
     pub scroll_to_result: [bool; PUZZLES],
     /// Time left until a station has recharged.
     pub recharging: [Option<f32>; PUZZLES],
-    /// Whether the notebook, the handbook and Lumen's panel are expanded. They are always on
-    /// screen; reduced, they show only their header (Lumen: its eye).
+    /// Whether the notebook, the handbook and Vernier's panel are expanded. They are always on
+    /// screen; reduced, they show only their header (Vernier: its eye).
     pub notebook_open: bool,
     pub handbook_open: bool,
     pub tutor_open: bool,
@@ -540,9 +540,9 @@ pub struct Ui {
     /// Tracks whether the handbook was open on the previous frame so closing it clears unread badges.
     pub handbook_was_open: bool,
     /// Screen rectangles (`[min_x, min_y, max_x, max_y]`, interface points) covered by HUD panels
-    /// this frame, so Lumen's floating target labels stay clear of them.
+    /// this frame, so Vernier's floating target labels stay clear of them.
     pub occupied: Vec<[f32; 4]>,
-    /// Bottom edge of the dock at the top left, in interface points, so Lumen's panel can stay
+    /// Bottom edge of the dock at the top left, in interface points, so Vernier's panel can stay
     /// clear of it.
     pub dock_bottom: f32,
     pub calculator: String,

@@ -4,7 +4,7 @@ A physics game. You are stranded on a block planet, beside an ancient road whose
 asleep, and wake the skiff they left on its slipway, part by part; every part is earned by doing the
 physics it depends on.
 Measure the world, work out the values, commit, and see whether the world agrees.
-The ship's computer, Lumen, can explain anything and touch nothing.
+The ship's computer, Vernier, can explain anything and touch nothing.
 
 This repository holds the design and a playable slice: tier 1, chapter 1 (kinematics: a tutorial and four puzzles).
 
@@ -38,7 +38,7 @@ and came down, seen from orbit, over the mainland and on the island. Start (or E
 
 WASD move · Shift run · Space jump · right-drag or arrow keys look · scroll zoom ·
 E use a station (E or Esc leaves) · F pick up, put down or drop · R measure once with the ruler ·
-N notebook and calculator · H handbook · T (or click the eye) Lumen · M mute audio · F1 controls ·
+N notebook and calculator · H handbook · T (or click the eye) Vernier · M mute audio · F1 controls ·
 Esc close panel or pause. N, H and T expand and reduce panels that stay on screen.
 
 The road's machines sleep at the start. Each pass wakes the next one: a light runs up the road's
@@ -51,7 +51,7 @@ Some things are done with your hands. The supply rail's cart will not run until 
 block onto it. On the haul track the road builders' crawler walks at one steady speed you can only
 measure: time it between two posts, then set the haul cart's speed so it catches the crawler on the
 transfer marker. At the sea-cliff quarry you can pick up quarry stones and drop them off either
-orange lip (the 1 m step beside the console or the deep sea-cliff rim over the cove) while Lumen's
+orange lip (the 1 m step beside the console or the deep sea-cliff rim over the cove) while Vernier's
 stopwatch times each fall. At the channel between the islands the launcher's dial only turns within a band, too
 slow for the bare ledge: work out how high it must stand, carry the builders' stone blocks into the jack frame
 under it (one metre each), then set the speed for the height you built.
@@ -61,16 +61,16 @@ under it (one metre each), then set the speed for the height you built.
 Progress is saved across three slots (`saves/slot1.ron` to `slot3.ron`), manageable from the title
 menu. Delete a slot to start over on a new planet (new numbers).
 
-### Lumen
+### Vernier
 
-Lumen, the ship's computer, is the eye in the lower left: or what is left of it on the island, a
+Vernier, the ship's computer, is the eye in the lower left: or what is left of it on the island, a
 backup whose core lies in the main hull across the strait. The builders' skiff, woken in tier 1, is how
-the two of you get there. Lumen points at what to do next with a beam of light, says why each station
+the two of you get there. Vernier points at what to do next with a beam of light, says why each station
 matters, comments on your tests and, now and then, on where you are, with or without a language model.
 When it has something to say it comes forward to the bottom centre of the screen, and goes back to
 its corner after.
 
-![Lumen speaks up after a shot that struck the ridge](docs/screenshots/lumen.png)
+![Vernier speaks up after a shot that struck the ridge](docs/screenshots/vernier.png)
 
 To talk to it, copy `settings.example.toml` to `settings.toml`, fill in a service and model, and set the environment
 variable it names. No model vendor is built in; see [docs/tutor.md](docs/tutor.md).

@@ -1,5 +1,5 @@
 // Tier 1, chapter 1: kinematics. Words only; the numbers are generated per save.
-// Every line of text here follows docs/writing.md: Lumen's lines in its own voice, the handbook pages
+// Every line of text here follows docs/writing.md: Vernier's lines in its own voice, the handbook pages
 // as a textbook, the tasks and prompts as plain instructions. `cargo test` checks the rules it can.
 Chapter(
     id: "1.1",
@@ -10,9 +10,9 @@ Chapter(
     light: Afternoon,
     intro: "Your forward section came down across an ancient pale stone road. Silent stone machines line the way north to a stone hull on a slipway across the channel.",
     goal: "Follow the pale road north.",
-    // Lumen's words. Spoken, so no digits; `look` is a place its eye holds while it speaks.
+    // Vernier's words. Spoken, so no digits; `look` is a place its eye holds while it speaks.
     opening: [
-        Spoken(text: "You're awake. I'm Lumen, the backup from the nose. Eyes work, no hands left, so you'll have to be both of us."),
+        Spoken(text: "You're awake. I'm Vernier, the backup from the nose. Eyes work, no hands left, so you'll have to be both of us."),
         Spoken(text: "That's the main hull across the strait. My core's in there, and it's silent.", look: Some("The main hull, across the strait")),
         Spoken(text: "And across the bay, a boat on a slipway. Worth a closer look if we're crossing.", look: Some("The boat on the slipway")),
     ],

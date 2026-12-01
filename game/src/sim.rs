@@ -56,7 +56,7 @@ enum Running {
         guess: Option<usize>,
     },
     /// Dropping a loose quarry stone off either ledge with F: falls from rest to the bench or
-    /// tidal slab and notes `t` in the notebook via Lumen's stopwatch.
+    /// tidal slab and notes `t` in the notebook via Vernier's stopwatch.
     QuarryDrop {
         ledge: DropLedge,
         t: f32,
@@ -265,11 +265,11 @@ pub struct Sim {
     watch_left: f32,
     /// Where the moving object of the running test or experiment is.
     action: Option<Vec3>,
-    /// Counts of completed quarry stone drops per ledge (read by Lumen to comment on each drop).
+    /// Counts of completed quarry stone drops per ledge (read by Vernier to comment on each drop).
     pub low_drops: u32,
     pub cliff_drops: u32,
     /// Whether the last quarry stone drop gave a reading the notebook did not hold yet. The notebook
-    /// is saved, so Lumen's first-drop remark is not repeated after a restart.
+    /// is saved, so Vernier's first-drop remark is not repeated after a restart.
     pub last_drop_new: bool,
     /// Brief confirmation toast shown after a stopwatch reading finishes.
     pub stopwatch_toast: Option<StopwatchToast>,
@@ -2014,7 +2014,7 @@ pub fn note_crawler(game: &mut Game) -> (String, Quantity, bool) {
     record_stopwatch(game, CRAWLER_TIME, game.layout.crawler_time())
 }
 
-/// Write Lumen's stopwatch reading of a quarry stone dropped off `ledge` into the notebook: time
+/// Write Vernier's stopwatch reading of a quarry stone dropped off `ledge` into the notebook: time
 /// only (`t1`, `t2`, ...), so the player measures the drop height with the ruler. A reading
 /// already in the notebook is not noted again. Returns its notebook name, quantity, and whether it
 /// was newly added.

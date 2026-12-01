@@ -366,8 +366,6 @@ worked with the fall time into the typed answer.
   looked up or shared.
 - **Dimension check is free.** An answer with the wrong dimension (a time where a speed is needed) is
   refused with an explanation and costs nothing. This teaches unit discipline without punishing it.
-- **Quality.** A first-test pass makes a pristine part; later passes make a serviceable one. Part
-  quality feeds the tier's final test flight (margins are tighter with serviceable parts).
 
 ### Instruments
 
@@ -414,8 +412,8 @@ Unlocked as the curriculum needs them.
 ## Side-machines
 
 Off the road stand a few small machines of the builders that the way never needed: **side-machines**.
-They are side-tracks. Nothing on the main route needs them, and they give no charges, no part
-quality and nothing else the stations use. What they give is a handbook page, a line or two from
+They are side-tracks. Nothing on the main route needs them, and they give no charges or anything
+else the stations use. What they give is a handbook page, a line or two from
 Lumen and a small change in the world.
 
 - **No typed answer.** A side-machine is solved by moving things in the world. The world stays

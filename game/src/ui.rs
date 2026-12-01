@@ -24,7 +24,7 @@ use physics_core::ballistics::FlightEnd;
 use physics_core::content::PuzzleDef;
 use physics_core::expr::{evaluate, is_function};
 use physics_core::notebook::{Entry, source};
-use physics_core::progress::{Attempt, Quality};
+use physics_core::progress::Attempt;
 use physics_core::puzzle::{Ch1Layout, InputSource, Inputs, Instance, Outcome, Playback, PuzzleKind};
 use physics_core::units::{Quantity, lookup_unit, sig};
 use tutor::Turn;
@@ -660,15 +660,9 @@ fn skiff_panel(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mu
                 ui.add_space(8.0);
                 ui.label(RichText::new("Skiff systems").strong());
                 ui.add_space(4.0);
-                let helm_quality = game.chapter.puzzles.last().and_then(|p| game.save.progress(&p.id).quality());
-                let helm_status = match helm_quality {
-                    Some(Quality::Pristine) => "Awake · pristine",
-                    Some(Quality::Serviceable) => "Awake · serviceable",
-                    None => "Awake",
-                };
                 egui::Grid::new("skiff-parts").num_columns(2).spacing([14.0, 4.0]).striped(true).show(ui, |ui| {
                     ui.label(RichText::new("Helm (1.1)").strong());
-                    ui.label(RichText::new(helm_status).strong().color(GOOD));
+                    ui.label(RichText::new("Awake").strong().color(GOOD));
                     ui.end_row();
                     for (part, chapter) in [
                         ("Lamps and power loop", "1.2 First Light"),
@@ -692,11 +686,7 @@ fn skiff_panel(ctx: &egui::Context, game: &Game, ui_state: &mut Ui, session: &mu
                 egui::Grid::new("chapter-recap").num_columns(3).spacing([12.0, 4.0]).striped(true).show(ui, |ui| {
                     for def in &game.chapter.puzzles {
                         let progress = game.save.progress(&def.id);
-                        let (label, colour) = match progress.quality() {
-                            Some(Quality::Pristine) => ("Pristine", GOOD),
-                            Some(Quality::Serviceable) => ("Serviceable", LUMEN),
-                            None => ("Unsolved", DIM),
-                        };
+                        let (label, colour) = if progress.solved { ("Awake", GOOD) } else { ("Asleep", DIM) };
                         let tests = progress.attempts.len();
                         let word = if tests == 1 { "test" } else { "tests" };
                         ui.label(&def.title);
@@ -901,13 +891,9 @@ fn station_panel(ctx: &egui::Context, game: &mut Game, ui_state: &mut Ui, sim: &
                         ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
                     }
                 }
-                if let Some(quality) = progress.quality() {
+                if progress.solved {
                     ui.separator();
-                    let words = match quality {
-                        Quality::Pristine => "pristine (first test)",
-                        Quality::Serviceable => "serviceable",
-                    };
-                    ui.colored_label(GOOD, format!("Solved. Part quality: {words}."));
+                    ui.colored_label(GOOD, "Solved.");
                     if game.save.chapter_complete(&game.chapter) {
                         ui.label(format!("The {} is in place.", game.chapter.part.to_lowercase()));
                     }

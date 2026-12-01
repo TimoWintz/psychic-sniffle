@@ -15,6 +15,14 @@ pub struct Entry {
     pub source: String,
 }
 
+impl Entry {
+    /// Whether this entry is a calibrated planetary constant (such as `g`) that stays pinned at the
+    /// top of the notebook and cannot be deleted.
+    pub fn is_pinned(&self) -> bool {
+        self.source == source::CALIBRATED
+    }
+}
+
 /// Where a notebook entry came from. Saved as text, so these are the words the save holds.
 pub mod source {
     pub const RULER: &str = "ruler";
@@ -69,8 +77,9 @@ impl Notebook {
         names
     }
 
+    /// Remove an entry by name. Pinned calibrated constants (such as `g`) cannot be removed.
     pub fn remove(&mut self, name: &str) {
-        self.entries.retain(|e| e.name != name);
+        self.entries.retain(|e| e.name != name || e.is_pinned());
     }
 
     /// Rename `old` to `new` in place. Returns `false` if `old` does not exist or `new` is already
@@ -152,5 +161,19 @@ mod tests {
         assert!(!nb.rename("span", "d2"), "cannot overwrite another entry");
         assert!(!nb.rename("missing", "other"));
         assert!(nb.rename("span", "span"));
+    }
+
+    #[test]
+    fn pinned_constants_cannot_be_removed() {
+        let mut nb = Notebook::default();
+        nb.add_numbered("d", "distance", Quantity::metres(10.0), source::RULER);
+        nb.set("g", "gravitational acceleration (your calibration)", Quantity::acceleration(11.2), source::CALIBRATED);
+        assert!(nb.get("g").unwrap().is_pinned());
+        assert!(!nb.get("d1").unwrap().is_pinned());
+
+        nb.remove("d1");
+        nb.remove("g");
+        assert!(nb.get("d1").is_none());
+        assert!(nb.get("g").is_some(), "calibrated planet constants stay pinned and cannot be deleted");
     }
 }

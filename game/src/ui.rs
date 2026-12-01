@@ -1405,12 +1405,12 @@ fn ordered_notebook_indices(entries: &[Entry], filter_kind: Option<PuzzleKind>) 
     let keep = |e: &Entry| filter_kind.is_none_or(|kind| entry_relevant_to_station(e, kind));
     let mut out = Vec::with_capacity(entries.len());
     for (i, entry) in entries.iter().enumerate() {
-        if entry.source == source::CALIBRATED && keep(entry) {
+        if entry.is_pinned() && keep(entry) {
             out.push(i);
         }
     }
     for (i, entry) in entries.iter().enumerate() {
-        if entry.source != source::CALIBRATED && keep(entry) {
+        if !entry.is_pinned() && keep(entry) {
             out.push(i);
         }
     }
@@ -1470,7 +1470,7 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
         egui::Grid::new("notebook").num_columns(4).striped(true).show(ui, |ui| {
             for idx in indices {
                 let entry = &game.save.notebook.entries[idx];
-                let pinned = entry.source == source::CALIBRATED;
+                let pinned = entry.is_pinned();
                 let editing = ui_state.renaming_entry.as_ref().is_some_and(|(orig, _)| orig == &entry.name);
                 if editing {
                     let (orig, draft) = ui_state.renaming_entry.as_mut().expect("checked above");
@@ -1517,11 +1517,15 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                     ui.label(val_text);
                     ui.label(RichText::new(&entry.label).small().color(DIM)).on_hover_text(format!("Source: {}", entry.source));
                     ui.horizontal(|ui| {
-                        if ui.small_button("Rename").on_hover_text("Rename this entry").clicked() {
-                            start_rename = Some(entry.name.clone());
-                        }
-                        if ui.small_button("×").on_hover_text("Remove this entry").clicked() {
-                            remove = Some(entry.name.clone());
+                        if pinned {
+                            ui.label(RichText::new("Pinned").small().color(DIM)).on_hover_text("Calibrated planet constant");
+                        } else {
+                            if ui.small_button("Rename").on_hover_text("Rename this entry").clicked() {
+                                start_rename = Some(entry.name.clone());
+                            }
+                            if ui.small_button("×").on_hover_text("Remove this entry").clicked() {
+                                remove = Some(entry.name.clone());
+                            }
                         }
                     });
                 }
@@ -1650,6 +1654,9 @@ fn notebook_body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, ruler: &
                     }
                 });
                 match name {
+                    Some(name) if game.save.notebook.get(&name).is_some_and(Entry::is_pinned) => {
+                        ui.colored_label(WARN, format!("'{name}' is a pinned planet constant and cannot be overwritten."));
+                    }
                     Some(name) if valid_name(&name) => {
                         if ui.button(format!("Note as {name}")).clicked() || submitted {
                             game.save.notebook.set(&name, &expression, q, source::CALCULATED);

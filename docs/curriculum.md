@@ -4,7 +4,8 @@ Ordered by difficulty, not by domain. Three tiers; each tier visits mechanics (M
 thermodynamics (T) and optics (O) at a deeper level. A chapter unlocks when its prerequisites are complete.
 
 Each chapter has 4 to 6 puzzles and ends in a capstone that installs a ship part. Only tier 1,
-chapter 1 is built in the slice; its tutorial and four puzzles are specified at the end of this document.
+chapter 1 is built in the slice; its tutorial and four puzzles are specified at the end of this document,
+followed by the design of chapter 1.2, which is the next to build.
 
 A chapter's words (Vernier's lines, the handbook pages, the briefs) follow [writing.md](writing.md),
 and `cargo test` checks every chapter file against the rules it can check.
@@ -20,7 +21,7 @@ its slipway; each chapter wakes the part the crossing needs (see "The story" in 
 | # | Chapter | Concepts | Maths | Needs | Ship part | Example puzzles |
 |---|---|---|---|---|---|---|
 | 1.1 | M — The Helm | position, velocity, relative velocity, acceleration; free fall; projectile motion | quadratics, basic trigonometry | — | skiff's helm | time a crawler and catch it on a marker; measure local gravity from a timed drop; launch a casket across a channel to the next island; clear a ridge and land in the circle |
-| 1.2 | E — First Light | charge, current, voltage, resistance; Ohm's law; series and parallel; electrical power | linear equations | — | skiff's lamps and power loop | size a resistor so a lamp runs at its rating; voltage drop along a long block wire; three lamps, one supply: series or parallel?; choose a fuse |
+| 1.2 | E — First Light | charge, current, voltage, resistance; Ohm's law; series and parallel; electrical power; internal resistance | linear equations | 1.1 (for the road, not the physics) | skiff's lamps and power loop | size a resistor so a lamp runs at its rating; voltage drop along a long cable; what worn cells can deliver; three lamps, one supply: series or parallel?; choose a fuse |
 | 1.3 | M — The Haul | Newton's three laws; weight; normal force; static and kinetic friction; inclines | vectors in components | 1.1 | haul winch, hull stones up the slipway | mass of a block stack from density; friction coefficient from the tilt angle at which a sled slips; winch tension up a ramp; pull needed to cover a distance in a set time |
 | 1.4 | T — The Forge | temperature; heat; specific heat; mixing; latent heat | linear equations | 1.2 | hull stones refired | energy to bring a stone to firing temperature in the builders' kiln; final temperature of a quench bath; energy to melt a charge; heating time with an electric element |
 | 1.5 | M — The Lift | work; kinetic and potential energy; conservation; power; efficiency | quadratics | 1.3 | skiff drive | counterweight for an elevator; spring compression for a launch speed; motor power to raise a load in a set time; braking distance |
@@ -319,14 +320,327 @@ railway, between the wreck and the sea-cliff quarry, and can be used from the st
   which end went down), and says the `done` line at the wake. In conversation it knows the beam exists
   and must not be solved for the player, nothing more.
 
+## Specification: 1.2 First Light
+
+Design only; nothing here is in code yet. [What it needs first](#what-12-needs-before-it-can-be-built)
+lists what the game lacks. The figures for guessing and for the player's own errors come from a
+prototype of the draws below, run over 3,000 seeds, and the prototype isn't in the repository. Tests in
+`physics_core` have to confirm them when the chapter is built.
+
+**The chapter in one paragraph.** The sun is going down, the skiff's quartz is drained, and the only
+power the castaway owns is the pack of emergency cells in the wreck, which Vernier's backup is running
+on. The player follows a new branch of the road from the quay, wakes the builders' machines that move
+current along it, brings the cells across the island, finds out what they can really deliver, and lights
+the skiff.
+
+**What the player finds out.** Three numbers of this world, each the player's own measurement and each
+pinned in the notebook like `g`:
+
+| Name | What it is | Found at | Used at |
+|---|---|---|---|
+| `rm` | resistance of one metre of the builders' dark stone, in ohm/m | puzzle 1 | puzzles 2 and 5 |
+| `emf` | voltage of the cells with nothing drawing on them, in V | puzzle 4 | puzzle 5 |
+| `rc` | the cells' own resistance, in ohm | puzzle 4 | puzzle 5 |
+
+### The world of the chapter
+
+- **When it opens.** After 1.1. The physics needs nothing from 1.1, but the road does: the quay is
+  behind the seal, which sinks only when the tiller lands.
+- **Light: Dusk**, a new preset. The sun has just gone, the sky keeps some light in the west, and the
+  shadows are deep blue. The afternoon fades into it once, during the opening, and a save loaded later
+  starts in it. Lamps and quartz matter for the first time, but the orange paint must still be the first
+  thing the eye finds at a puzzle, so every site has a lamp of its own that wakes with its console.
+- **Where it is.** East of the quay, on ground the first chapter leaves empty. A branch of the road,
+  dark until 1.1 is done, runs from the north gate past the pile and the long bar, up to the harbour
+  lamp on the north shore, then east over a hollow to the cradle on the north-east headland. The break
+  is where it crosses the hollow, which the island already has: about 20 to 40 m across and 2 to 6 m
+  deep. The last stretch, from the headland back to the skiff, lies sunk in the hollow until puzzle 4
+  raises it and the branch becomes a loop.
+- **What the place asks for.** The tilting launcher's side view looks west across this ground, so
+  nothing in it south of the north shore stands taller than a console's lamp; the harbour lamp is clear
+  of the view. The new sites are zones in the island's `Plan`. Saves from 1.1 keep every number, but the
+  scenery there changes for them.
+- **Dark stone.** The builders' conductor: a near-black stone, cut in bars one block wide and one block
+  high, always set in pale stone, which carries nothing. A bar's resistance is `rm` times its length.
+  `rm` is drawn per save, 0.30 to 0.80 ohm/m. It is a new material, modelled on graphite-rich rock, and
+  Vernier's tables have never heard of it: its resistivity in the handbook's materials table reads "not
+  measured yet" until puzzle 1 is passed, then shows the player's own value.
+- **Seeing a current.** While a circuit is closed, motes of light drift along its conductors from the
+  source's positive side round to its negative side, at a speed in proportion to the current. They are
+  as close together everywhere in a loop, so nothing looks used up on the way. Quartz in the path
+  brightens with the power. This is a picture: the page on current says that real charges drift far more
+  slowly.
+- **The builders still give no numbers.** The rating plates are the castaway's, in orange, as at the
+  ledge launcher. The cable and the fuses came from the ship and are printed with their own.
+
+### The meter
+
+The chapter's instrument, brought out with `V` as the ruler is with `R`, and put away by the same
+things.
+
+- **Voltage:** click two pinned contacts. **Current:** click one conductor. Both read to 0.01, take one
+  reading at a time and offer it to the notebook (`v1`, `i1`), as the ruler does.
+- **No resistance setting.** That range burned out in the crash, so the player gets every resistance
+  from `V / I`, the way the stopwatch gives a time and never `g`.
+- It reads the circuit as it stands at that moment. With nothing closed, the current is zero, and the
+  voltage across the cells is their `emf`.
+- It is put away during a test, like the ruler. Between tests the job's own circuit stands open, and
+  only what a puzzle's **Investigate** line names can be read, so a miss can't be measured into an
+  answer.
+
+### Puzzle 1 — The long bar
+
+- **Story.** The light that ran out of the north gate stops at a stack of pale and dark stone rounds,
+  with a bar of dark stone running on from it under the road. Vernier has never met this stone. Pass:
+  the first stretch of the branch is lit, and Vernier has a number for it.
+- **Wakes.** The quartz along the bar, end to end; then the light runs on to the harbour lamp.
+- **Purpose.** Voltage, current and Ohm's law, with one step beyond `V = I R`: resistance grows with
+  length.
+- **Brief.** The pile pushes current through whatever is joined to it, at exactly the voltage it is
+  told. Set the voltage that drives the rated current through the long bar.
+- **Investigate.** The pile idles at a low voltage through a short sample of the same bar, set beside
+  it. Meter: the voltage across the sample and the current through it. Ruler: the sample's length `a`
+  and the long bar's length `b`, both whole metres. The plate gives the rated current, with a button to
+  note it (`i0`).
+- **Try it first.** "The pile pushes twice as hard on the same bar. What happens to the current?" Stays
+  the same / doubles / more than doubles. The sample at its idle voltage, then at twice that, with the
+  motes running twice as fast. Then the same voltage across a sample twice as long, with the motes at
+  half the speed: this is where the player sees that resistance grows with length. Writes *Electric
+  current*, *Voltage* and *Ohm's law*.
+- **Predict.** Enter the pile's voltage. The pile goes up to 60 V; more is refused for free.
+- **Pass.** The current is within 1.5 % of the rated one, and the bar's quartz lights along its whole
+  length. A miss says which way: too little current leaves the bar glimmering, too much makes the pile
+  let go. The player's `rm`, which is their voltage divided by `i0 b`, then goes to the notebook.
+- **Relations.** `rm = v / (i a)` for the sample; `V = i0 rm b`.
+- **Design of the numbers.** The sample is 2 or 3 m and idles at 2 to 4 V, the bar is 5 to 8 m, the
+  rated current 4 to 8 A in half amps. Draws whose answer is outside 10 to 45 V are drawn again. The
+  player's own readings give the answer to 0.6 % at worst.
+- **Guessing.** Halving the pile's range after each miss takes 5.7 tests on average, and is done within
+  three in 9 % of saves.
+- **Gates.** Puzzle 2 requires it.
+
+### Puzzle 2 — The harbour lamp
+
+- **Story.** A tall lamp of the builders' at the edge of the strait, and it's getting hard to see. Pass:
+  it lights the shore, and the player sees where the road beyond it is broken.
+- **Wakes.** The harbour lamp; then the light runs on, and stops at the near post of the break.
+- **Purpose.** A series circuit, and power as `V I`.
+- **Brief.** The pile now holds a steady voltage, too high for the lamp. The bar beside the lamp has a
+  sliding contact, so more or less of it can be put in the lamp's path. Set how many metres of bar the
+  current goes through, so that the lamp runs at its rating.
+- **Investigate.** Meter: the voltage the pile holds (`Vs`). The lamp's plate: its rated voltage `VL`
+  and power `PL`. `rm` is in the notebook.
+- **Try it first.** "The current goes through the bar and then the lamp. Where is it largest?" Before
+  the bar / between the bar and the lamp / after the lamp / the same everywhere. The meter is clipped on
+  at each place in turn. Then the contact slides, and the lamp brightens as the voltage across it and
+  the current through it both rise. Writes *Series circuits* and *Electrical power*.
+- **Predict.** Enter the length of bar in the path. The bar is 24 m long; more is refused for free.
+- **Test.** The contact grinds along to the length entered and the circuit closes.
+- **Pass.** The lamp's current is within 1.5 % of its rating, and it burns steadily. A miss says only
+  that the lamp is too dim, or that it flares and shuts itself off.
+- **Relations.** `I = PL / VL`; the bar takes the voltage the lamp doesn't, so `x = (Vs − VL) / (I rm)`.
+- **Design of the numbers.** `Vs` is 24 to 36 V, the lamp 9 to 14 V and 30 to 80 W. Draws are kept when
+  the lamp takes 2.5 to 6 A and the answer is 5 to 21 m. The lamp is a plain resistance, `VL² / PL`.
+  Dividing the whole of `Vs` by the current, as if the lamp weren't there, is at least 20 % out. An `rm`
+  as far out as puzzle 1 allows moves the lamp's current by 1.2 % at most, so a pass there is always
+  good enough here.
+- **Guessing.** 4.9 tests on average, within three in 15 % of saves.
+- **Gates.** Puzzle 3 requires it.
+
+### Puzzle 3 — The break
+
+- **Story.** A slip has carried away a stretch of the road, with the bar and the quartz in it. Beyond it
+  the road goes on, dark. A reel of the ship's own cable has washed up on the shore. Pass: the
+  castaway's cable carries the builders' light, and Vernier is rather proud of it.
+- **Wakes.** The road past the break, then the cradle at its end.
+- **Purpose.** The resistance of a wire from its material, length and thickness, and the voltage lost
+  along it. This is the chapter's "build, then compute" (see the game design).
+- **Brief.** The near post passes on exactly the voltage it is told, up to the top painted on it. Lay
+  cable across the break, then set the near post so that the far post gets the voltage it needs.
+- **Laying cable.** Take the end from the reel by the near post (`F`), walk it over the slip and fix it
+  to the far post (`F`). That is one run: a cable with two cores, one for the current going out and one
+  for it coming back. The posts take up to four runs side by side, and the reel holds four. A run can be
+  taken off again, and the save keeps how many are laid. The slip is rough ground the avatar can walk
+  over, so each run costs one crossing.
+- **Investigate.** Ruler: post to post (`L`, whole metres). The reel's plate: the cross-section of one
+  core, 1.5 or 2.5 mm². The handbook's materials table: copper's resistivity, needed here for the first
+  time. The far post's plate: the voltage it needs and the current it draws there. The near post's
+  plate: its top voltage.
+- **Try it first.** "The same lamp on the same supply, joined by a short cable and then by a long one.
+  How does it look on the long one?" Brighter / the same / dimmer. Then a second cable is laid beside
+  the long one, and the lamp gains some of it back. Writes *Resistance of a wire*.
+- **Build, then compute.** Work out how many runs bring the voltage under the near post's top, lay them,
+  then enter the voltage for the runs laid. More runs than needed also work, for a different voltage,
+  and cost only the walk. A voltage above the top is refused for free, so too few runs show up as soon
+  as the right voltage for them is entered. With no run laid the test is refused.
+- **Pass.** The far post gets its voltage within 2 %. A miss says that the light died along the road, or
+  that the post shut itself against too much.
+- **Relations.** One run is `2 L` of core, so `R = ρ 2L / A`; `n` runs side by side have `n` times the
+  copper, so `R / n`; `V = Vn + In R / n`.
+- **Design of the numbers.** The break is 24 to 34 m wide; the post needs 18 to 24 V at 8 to 14 A. One
+  run is 0.33 to 0.77 ohm. The top voltage sits halfway between what two neighbouring counts of runs
+  need, at least 2 % from both, so that two or three runs are the fewest that will do (two in 58 % of
+  saves). Forgetting the way back is always at least 3 % out, for every count that works.
+- **Guessing.** 7.0 tests on average, and never within three.
+- **Gates.** Puzzle 4 requires it.
+
+### Puzzle 4 — What the cells can give
+
+- **Story.** The machine at the end of the branch is a cradle, and it's empty. The skiff needs something
+  in it that can hold a charge, and all we have is the pack Vernier is running on. Vernier says so
+  itself, and it's Vernier who suggests it. The player walks back over the lit road to the wreck and
+  carries the pack to the cradle, with Vernier aboard. Pass: Vernier knows what its own cells can do,
+  and the news is worse than its log says.
+- **Wakes.** The last stretch of the branch rises out of the hollow and closes the loop. The cradle,
+  which is a cart, rolls along it to the quay with the pack in it, and the light follows it to the
+  fitting stand beside the skiff.
+- **Purpose.** A real supply: its voltage drops as more current is drawn, as if a resistance were sealed
+  inside it.
+- **The walk.** From the cradle to the wreck is roughly 250 m by the road, half a minute at a run each
+  way. It happens once and nothing is measured on it. Vernier has two or three remarks for it (leaving
+  the wreck, the bridge at dusk, the quay again), and it is the player's first look at the whole road
+  alight. The player can run with the pack, and can put it down and pick it up anywhere on the road.
+- **Brief.** Set the pack in the cradle and find out what it can deliver: its voltage with nothing
+  drawing on it, and its own resistance.
+- **Investigate.** The cradle's tray takes one to four blocks of dark stone in a row (`F`), from a stack
+  of four beside it. Each is one metre of bar. The cells drive a current through whatever is in the
+  tray. Meter: the voltage across the pack and the current, with the tray empty and with any load.
+- **Try it first.** "The cells light one lamp, and a second is joined beside it. What happens to the
+  voltage across the cells?" It rises / stays the same / drops. It drops, the first lamp dims a little,
+  and so does Vernier's eye. Writes *Cells have resistance too*.
+- **Predict.** Enter `emf` and `rc`. An empty cradle is refused for free.
+- **Test.** The machine draws 4 A from the cells and then 18 A, through bars of its own. Beside the
+  cradle stands a column of quartz with a stone pointer. For each load the pointer moves to the voltage
+  the player's two numbers imply, and the light climbs to the voltage there is. At 18 A Vernier's eye
+  goes dim until the load comes off.
+- **Pass.** Light and pointer agree within 1 % at both loads. A miss says at which load they parted, and
+  whether the light stood above or below the pointer.
+- **Relations.** `V = emf − I rc`. With the tray empty `V = emf`; two different loads give two linear
+  equations, which is the other way to do it.
+- **Design of the numbers.** `emf` is 24 to 32 V and `rc` 0.40 to 1.00 ohm, drawn together with puzzle
+  5's numbers. One block in the tray draws up to 43 A, two up to 30 A. The player's readings give both
+  voltages to 0.2 %.
+- **Guessing.** The meter gives `emf` outright. Halving a range of 0 to 3 ohm for `rc` takes 6.5 tests
+  on average, within three in 3 % of saves.
+- **Gates.** Puzzle 5 requires it.
+
+### Puzzle 5 — First light (capstone)
+
+- **Story.** The skiff at last. Three lamps, one pack, and it is almost night. Pass: the lamps light
+  along the skiff, and the quartz in its gunwales fills from the road. The pack stays aboard, so the
+  skiff is where Vernier lives from now on.
+- **Wakes.** The three lamps in their places on the skiff (bow and both sides), then the skiff's power
+  loop: the quartz along the gunwales, from the stern round the bow and back to the helm. The loop is
+  fed by the road while the skiff lies on the slipway, so the cells charge again, and Vernier notices.
+- **Brief.** On the stand beside the skiff, join the three lamps to the cells, choose a fuse, and set
+  the sliding contact so that every lamp runs at its rating.
+- **The stand.** A stone table with two copper rails along it, one from the cells through the fuse and
+  the bar, and one back to them. Between the rails stand the three lamps in a row, each with a contact
+  on its left and on its right. There are eight gaps a copper bar fits: from the first rail to each
+  lamp's left contact, from each lamp's right contact to the second rail, and between neighbouring
+  lamps. Six bars lie beside it. The bar of dark stone has a sliding contact, as at the harbour lamp,
+  and is 12 m long.
+- **Investigate.** The lamps' plates: one voltage `VL` for all three, and two different powers, a bright
+  one for the bow and a pair for the sides. The ship's fuses, one each of 5, 10, 20 and 40 A, printed
+  with their rating. `rm`, `emf` and `rc` are in the notebook.
+- **Try it first.** "Two equal lamps on one supply: first one after the other, then side by side. When
+  are they brighter?" One after the other / side by side / the same. Then a bar falls across the lamps
+  and the fuse in the path goes. Writes *Parallel circuits* and *Fuses*.
+- **Build, then compute.** Lay the bars (`F`), put a fuse in the holder (`F`), then enter the length of
+  bar in the path.
+- **Test.** The loop closes and the lamps come up. If each is right, the stand lays a bar of its own
+  across them, as a fault would, and the fuse has to blow.
+- **Pass.** Every lamp's current is within 3 % of its rating, and the fuse holds while they burn and
+  blows when they are bridged. A miss names what happened first: which lamps were dim, too bright or
+  dark, that the fuse blew as the loop closed, or that it held with the lamps bridged until the stand
+  cut the loop. A stand with no fuse, or with no way round, is refused for free.
+- **Relations.** Side by side, every lamp has the voltage `VL`, so `I = (P1 + P2 + P3) / VL`. Round
+  the loop, `emf = I (rc + rm x) + VL`, so `x = ((emf − VL) / I − rc) / rm`. With the lamps bridged
+  the current is `emf / (rc + rm x)`, and the fuse's rating has to lie between the two.
+- **Judged as a network.** The simulator solves whatever is laid, short circuits included. Of the 247
+  ways to lay up to six bars, two light every lamp properly at some length of bar. One is the ladder.
+  The other is a ladder too, with the middle lamp joined the other way round, and a lamp doesn't mind
+  which way the current runs. Three in a row never get more than 65 % of the bow lamp's current.
+- **Design of the numbers.** The lamps are 10 to 14 V, the bow lamp 50 to 90 W and the sides 20 to 40 W
+  each, which makes 6 to 17 A. Draws are kept when the answer is 1.0 to 6.5 m and exactly one fuse lies
+  between the two currents, with at least 10 % to spare on each side (the 10 A fuse in 74 % of saves,
+  otherwise the 20 A). Leaving out `rc` is at least 8 % out. If every earlier constant is as far out as
+  its pass allows, the lamps are 2.3 % out at worst, so the tolerance is 3 %.
+- **Guessing.** With the wiring already right, halving the bar and swapping the fuse takes 4.7 tests on
+  average, within three in 21 % of saves. The wiring comes on top of that.
+
+### Side-machine: the matching lamp
+
+Id `1.2.s1`. It replaces the sketch in the table of planned side-machines, and follows "Side-machines"
+in the game design.
+
+- **The machine.** Two small lamps side by side. One burns at a brightness the machine sets. The other
+  is fed through four sockets in the ground, and each socket takes one block of stone from a pile of
+  twelve: three each of four kinds, told apart by their bands (rust, violet, pale and black). Which kind
+  carries how well is drawn per save. One socket, also drawn, isn't on the lamp's path at all, and what
+  stands in it makes no difference.
+- **The job.** Fill the four sockets so that the second lamp matches the first, then close the path at
+  the console. The result is one line: brighter than the other lamp, dimmer, or matched. Three matches,
+  each at a new brightness, wake it.
+- **Why it can't be fiddled.** The kinds resist as 1, 2, 4 and 7 (in the machine's own units), and what
+  counts is the sum over the three sockets on the path. Of the 252 ways to fill the sockets, at most one
+  in ten matches the last brightness, and none of them is a single swap away from an answer to the one
+  before. Changing one block at a time finds the idle socket and the order of the stones quickly.
+  Changing two at once can't tell which of them did it.
+- **Page.** *Change one thing at a time*: if two things change and the result does too, either could be
+  the cause; keep everything else the same; finding that something makes no difference is a result as
+  well. The picture is two pots of seedlings on a windowsill, then a third that differs in both light
+  and water. It gives no relation from the chapter.
+- **Wake.** As the beam's: its quartz and lamp, then a path to the road.
+
+### Handbook pages: Earth pictures and quizzes
+
+| Page | Written by | Picture | Quiz |
+|---|---|---|---|
+| *Electric current* | 1, experiment | people through a turnstile, counted each second | charge over time; the current in two places of one loop; charges drift slowly, yet the lamp lights at once |
+| *Voltage* | 1, experiment | a ski lift raising skiers, who give the height back on the way down | energy for each unit of charge; what a 12 V battery gives 2 C; voltage is between two points |
+| *Ohm's law* | 1, experiment | a dimmer turned in even steps, the current rising in even steps | `V = I R` each way round; half the resistance |
+| *Series circuits* | 2, experiment | an old string of tree lights that all go out with one bulb | current is the same all along; voltages add; total resistance |
+| *Electrical power* | 2, experiment | a kettle and a phone charger on two meters | `P = V I`; the current of a 60 W lamp at 12 V; twice the current through the same resistance is four times the power |
+| *Resistance of a wire* | 3, experiment | a garden hose, short and long, thin and thick | twice the length; twice the cross-section; why an extension lead warms up |
+| *Cells have resistance too* | 4, experiment | a car's headlights dimming as the starter turns | voltage with nothing connected; `V = emf − I r`; why old batteries fail under load first |
+| *Parallel circuits* | 5, experiment | the lamps of a house, one switched off while the rest stay lit | voltage is the same; currents add; adding a branch lowers the total resistance |
+| *Fuses* | 5, experiment | a toaster with a short, and the fuse box in the hall | where a fuse goes; too small a rating; too large a rating |
+
+### What 1.2 needs before it can be built
+
+In this order; each step can be merged by itself.
+
+1. **Room for a second chapter.** The game loads chapter 1.1 by name, counts stations with one constant
+   (`PUZZLES`), and works out what is awake from one number, the count of solved puzzles. Chapter 1.2
+   needs a list of chapters, a stage for each, a `Ch2Layout` drawn from the save's seed by its own
+   generator (as the beam's numbers are, so that `Ch1Layout` doesn't change), and the dock, the save
+   slots and the handbook working over all chapters. Saves at version 2 must load, with 1.2 untouched.
+2. **`physics_core::circuit`.** A solver for resistances and supplies joined at nodes, tested against
+   series and parallel results in closed form. It decides puzzles 1 to 5, and later the circuits of tier
+   2.
+3. **The meter**, with pins for contacts and conductors, and a current of motes along a path.
+4. **Puzzle 1 from end to end**, with dark stone and the Dusk preset. This is the point to play it and
+   decide whether the loop holds up outside mechanics.
+5. **Puzzles 2 to 5** in order. New things to carry: a cable's end, the pack, dark stone blocks, copper
+   bars and fuses. Each placed answer gets its guesser test.
+6. **The side-machine**, any time after 4.
+
+For the tutor: `V`, `x`, `emf`, `rc`, the number of runs and the fuse's rating are answers to guard,
+each with its unit. Plates, prints and the copper row of the materials table are known numbers. `rm`,
+`emf` and `rc` become known once they are pinned. The wiring is an arrangement, which the filter can't
+guard (the beam has the same gap), so the policy has to say that Vernier doesn't tell the player which
+gaps to fill.
+
 ## Planned: side-machines in tier 1
 
-One per chapter, each with a method page. Direction only; none of these is in code.
+One per chapter, each with a method page. The beam is built and 1.2's is designed above. The rest are
+direction only.
 
 | Chapter | Method page | Idea | Sketch |
 |---|---|---|---|
 | 1.1 | *A rule is a guess until it predicts* | balance (2.1, by feel) | the beam (built) |
-| 1.2 | *Change one thing at a time* | a lamp's brightness | a builders' lamp fed through blocks of different stone: find which choice of blocks lights it, changing one at a time |
+| 1.2 | *Change one thing at a time* | a lamp's brightness | the matching lamp (designed; see [the specification](#side-machine-the-matching-lamp)) |
 | 1.3 | *Repeat and take the spread* | sliding | the same block slid down a builders' chute again and again stops in a spread of places: place the catcher where most of them land |
 | 1.4 | *Estimate before you measure* | heat flow | a row of stones warming from a quartz hearth: guess which reaches warm first, then watch |
 | 1.5 | *Look for what stays the same* | conservation | a builders' water clock: arrange its vessels so the level ends where it started |

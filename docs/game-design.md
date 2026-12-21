@@ -147,7 +147,8 @@ stands at it.
 - **Afternoon** (1.1): a low sun in the south-west, about 35 degrees up, throws long
   shadows to the north-east. Its light is only a little warm, so the turf stays teal; the gold is in
   the sky low around the sun and in the haze towards it. The shadows are the cool blue of the sky.
-- Dusk and night come with the chapters that need them: the crossing runs into the night (1.2).
+- **Dusk** (1.2, designed): the sun has just gone, so lamps and quartz matter for the first time. Night
+  comes with the chapters that need it.
 
 Sleeping quartz is dark and has no halo. **The castaway's marks never glow:** the orange paint, the
 yellow pins, the handles and the stakes are lit like the stone around them. They stay readable
@@ -333,7 +334,7 @@ builds it, and the exact simulator judges what was built.
 
 | Pattern | What the player does | Where |
 |---|---|---|
-| Build, then compute | Work out what the world must hold, build it, then calculate the rest for what was built: blocks under a launcher whose dial only turns within a band set its height, and the speed for that height is typed. | 1.1 Across the channel (built) |
+| Build, then compute | Work out what the world must hold, build it, then calculate the rest for what was built: blocks under a launcher whose dial only turns within a band set its height, and the speed for that height is typed. | 1.1 Across the channel (built); 1.2 The break and First light (designed) |
 | Drop to measure | Pick up a quarry stone (`F`) and release it straight down off either orange drop lip (a 1 m step beside the console or the deep sea-cliff rim) while Vernier's stopwatch times the fall (`t`), then measure the height (`h`) with the ruler. | 1.1 Local gravity (built) |
 | Place the catcher | The setting is fixed and read off a plate; carry the target (net, stop, bin) to where the load will end up. | 1.3, the sled: place the stop where it comes to rest under friction (planned; see the curriculum) |
 
@@ -376,7 +377,7 @@ Unlocked as the curriculum needs them.
 | Ruler | horizontal and vertical separation of two points | tier 1 |
 | Stopwatch | duration of an experiment | tier 1 |
 | Scale | mass | tier 1 |
-| Multimeter | voltage, current, resistance | tier 1 |
+| Multimeter | voltage and current; no resistance until tier 2, so that tier 1 works it out from the two | tier 1 |
 | Thermometer | temperature | tier 1 |
 | Protractor | angles between surfaces and light rays | tier 1 |
 | Force gauge, tachometer, pressure gauge | force, angular speed, pressure | tier 2 |

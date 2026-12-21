@@ -23,7 +23,6 @@ use bevy::prelude::*;
 use bevy_egui::input::EguiWantsInput;
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass, egui};
 use physics_core::beam::{Arm, CASES, Load, MOST_LOAD, MOST_ON_A_SEAT, SEATS, Swing, cases, current, release};
-use physics_core::content::Found;
 use physics_core::materials::Material;
 
 /// The beam's id in the chapter and the save.
@@ -381,14 +380,7 @@ fn play(
 
 /// The beam has woken: keep it, and write its page.
 fn wake(game: &mut Game, ui: &mut Ui) {
-    game.save.sides.entry(BEAM_ID.to_string()).or_default().woken = true;
-    let pages: Vec<String> = game.chapter.concepts.iter().filter(|c| c.found == Found::Side(BEAM_ID.to_string())).map(|c| c.id.clone()).collect();
-    for page in pages {
-        if game.save.find(&page) {
-            ui.unread_pages.push(page);
-        }
-    }
-    game.persist();
+    game.wake_side(ui, BEAM_ID);
 }
 
 /// Release the beam against the load on it now. Also used by the scripted runs.
@@ -470,7 +462,7 @@ pub(crate) fn panel(
         return Ok(());
     }
     let ctx = contexts.ctx_mut()?.clone();
-    let Some(def) = game.chapter.side(BEAM_ID).cloned() else { return Ok(()) };
+    let Some(def) = game.side(BEAM_ID).cloned() else { return Ok(()) };
     use crate::ui::{DIM, GOOD, VERNIER, WARN};
     use egui::RichText;
     if let Some(resp) = egui::Window::new(format!("Console: {}", def.title))
@@ -515,7 +507,7 @@ pub(crate) fn panel(
                 panel.colored_label(if swing.holds() { GOOD } else { WARN }, swing.line());
             }
             if woken(&game)
-                && let Some(page) = game.chapter.concepts.iter().find(|c| c.found == Found::Side(BEAM_ID.to_string()))
+                && let Some(page) = game.pages_of_side(BEAM_ID).first()
             {
                 panel.add_space(6.0);
                 if panel.button(format!("Handbook: {}", page.title)).clicked() {
@@ -558,7 +550,7 @@ mod tests {
 
     #[test]
     fn the_consoles_view_fits_on_screen() {
-        let (_, sites) = crate::island::build(&physics_core::puzzle::Ch1Layout::generate(5));
+        let (_, sites) = crate::island::build_seed(5);
         let (min, max) = view(&sites.beam);
         let mut orbit = OrbitCamera::default();
         orbit.frame_side_view(min, max, Vec3::NEG_X, false);
@@ -570,7 +562,7 @@ mod tests {
 
     #[test]
     fn the_path_lights_only_once_the_beam_has_woken() {
-        let (mut world, sites) = crate::island::build(&physics_core::puzzle::Ch1Layout::generate(8));
+        let (mut world, sites) = crate::island::build_seed(8);
         let cells: Vec<IVec3> = sites.beam.path.cells.iter().map(|&(c, _)| c).collect();
         assert!(cells.iter().all(|c| !world.is_dark(*c)), "the island is built awake");
         let changes = settle(&mut world, &sites.beam, false);
@@ -584,7 +576,7 @@ mod tests {
 
     #[test]
     fn the_console_is_reached_from_the_path_and_not_from_the_road() {
-        let (_, sites) = crate::island::build(&physics_core::puzzle::Ch1Layout::generate(2));
+        let (_, sites) = crate::island::build_seed(2);
         let beam = &sites.beam;
         assert!(near_console(beam, beam.console.as_vec3() + Vec3::new(0.5, 0.0, 1.8)));
         let road = beam.path.cells.iter().map(|&(c, _)| c).max_by_key(|c| c.z).unwrap();

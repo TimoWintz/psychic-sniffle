@@ -466,14 +466,12 @@ pub fn glide(from: (Vec3, Vec3), to: (Vec3, Vec3), t: f32) -> (Vec3, Vec3) {
 mod tests {
     use super::*;
     use crate::intro::Mainland;
-    use crate::island::build;
     use crate::player::OrbitCamera;
-    use physics_core::puzzle::Ch1Layout;
 
     const STEP: f32 = 1.0 / 60.0;
 
     fn sets(seed: u64) -> (VoxelWorld, Mainland, Sets) {
-        let (world, sites) = build(&Ch1Layout::generate(seed));
+        let (world, sites) = crate::island::build_seed(seed);
         let mainland = Mainland::new(sites.wreck);
         let focus = sites.spawn + Vec3::Y * 1.5;
         let sets = Sets::new(&world, sites.wreck, sites.spawn, Mainland::wreck(), (OrbitCamera::default().eye(focus), focus));

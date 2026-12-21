@@ -12,13 +12,43 @@ pub enum Domain {
     Integrated,
 }
 
-/// The light a chapter is played in. Each is a preset the game draws (the sun, the sky, the haze), so
-/// a chapter chooses a mood and the look is tuned in one place. More come with the chapters that
-/// need them: the crossing runs into the night.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// The light the island stands in. Each is a preset the game draws (the sun, the sky, the haze), so
+/// the story chooses a mood and the look is tuned in one place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Light {
-    /// Late afternoon: a low, warm sun and long shadows under a turquoise sky.
+    /// A low, warm sun and long shadows under a turquoise sky.
     Afternoon,
+    /// The sun lower and golder, and the shadows longer.
+    LateAfternoon,
+    /// The sun on the horizon, red on the water.
+    Sunset,
+    /// The sun gone and the west still glowing.
+    Dusk,
+    /// Deep blue, with the first stars.
+    LateDusk,
+    /// Stars, and the ringed giant for a moon.
+    Night,
+}
+
+impl Light {
+    /// From day to night.
+    pub const ALL: [Light; 6] = [Light::Afternoon, Light::LateAfternoon, Light::Sunset, Light::Dusk, Light::LateDusk, Light::Night];
+}
+
+/// How the light of a tier moves: one step for each puzzle solved of the chapter that moves it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayAndNight {
+    /// Id of the chapter whose solved puzzles are counted.
+    pub follows: String,
+    /// The light for each count, from none solved.
+    pub steps: Vec<Light>,
+}
+
+impl DayAndNight {
+    /// The light once `solved` of the chapter's puzzles are done.
+    pub fn at(&self, solved: usize) -> Light {
+        self.steps[solved.min(self.steps.len() - 1)]
+    }
 }
 
 /// What writes a concept's page into the handbook. A page is locked until then.
@@ -84,6 +114,26 @@ pub enum Scene {
     TwinKicks,
     /// A ball dropped on a floor, each bounce a set fraction of the last, the next one predicted.
     Bounce,
+    /// People through a turnstile, counted each second.
+    Turnstile,
+    /// A ski lift raising skiers, who give the height back on the way down.
+    SkiLift,
+    /// A dimmer turned in even steps, the current rising in even steps.
+    Dimmer,
+    /// An old string of tree lights that all go out with one bulb.
+    TreeLights,
+    /// A kettle and a phone charger on two meters.
+    TwoMeters,
+    /// Garden hoses, short and long, thin and thick.
+    GardenHose,
+    /// A car's headlights dimming as the starter turns.
+    Headlights,
+    /// The lamps of a house, one switched off while the rest stay lit.
+    HouseLamps,
+    /// A toaster with a short, and the fuse box in the hall.
+    Toaster,
+    /// Pots of seedlings on a windowsill, with different light and water.
+    Seedlings,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -172,6 +222,8 @@ pub struct PuzzleDef {
 pub enum SideKind {
     /// A beam on a pivot, balanced with blocks (see `beam`).
     Beam,
+    /// Two lamps, the second fed through sockets that take blocks of stone (see `matching`).
+    MatchingLamp,
 }
 
 /// A side-machine of the builders off the road: optional, answered by moving things, never by a
@@ -208,6 +260,29 @@ pub enum RemarkWhen {
     Before(String),
     /// Once this puzzle is solved (or this side-machine woken).
     After(String),
+    /// While all of these hold.
+    All(Vec<RemarkWhen>),
+}
+
+impl RemarkWhen {
+    /// Whether it holds, given what is done.
+    pub fn holds(&self, done: &impl Fn(&str) -> bool) -> bool {
+        match self {
+            RemarkWhen::Always => true,
+            RemarkWhen::Before(id) => !done(id),
+            RemarkWhen::After(id) => done(id),
+            RemarkWhen::All(all) => all.iter().all(|when| when.holds(done)),
+        }
+    }
+
+    /// Ids of the puzzles and side-machines it names.
+    fn names(&self) -> Vec<&str> {
+        match self {
+            RemarkWhen::Always => Vec::new(),
+            RemarkWhen::Before(id) | RemarkWhen::After(id) => vec![id],
+            RemarkWhen::All(all) => all.iter().flat_map(RemarkWhen::names).collect(),
+        }
+    }
 }
 
 /// Something Vernier says once, unprompted, when the player comes near a place and nothing else is
@@ -222,16 +297,6 @@ pub struct Remark {
     pub line: Spoken,
 }
 
-impl Remark {
-    /// Ids of the puzzles named by the remark's condition.
-    fn puzzle(&self) -> Option<&str> {
-        match &self.when {
-            RemarkWhen::Always => None,
-            RemarkWhen::Before(id) | RemarkWhen::After(id) => Some(id),
-        }
-    }
-}
-
 /// A tier: the vessel it wakes and why.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Tier {
@@ -240,6 +305,8 @@ pub struct Tier {
     pub ship: String,
     /// One line: what the tier is for in the story.
     pub goal: String,
+    /// How the light moves as the tier is played.
+    pub light: DayAndNight,
 }
 
 impl Tier {
@@ -257,18 +324,21 @@ pub struct Chapter {
     pub title: String,
     /// The part of the vessel this chapter's capstone wakes.
     pub part: String,
-    /// The light the chapter is played in.
-    pub light: Light,
     pub intro: String,
     /// One line for the dock: what the chapter is for in the story.
     #[serde(default)]
     pub goal: String,
-    /// Vernier's first lines in a fresh game.
+    /// Vernier's lines when the chapter opens: its first lines in a fresh game, or once what the
+    /// chapter waits for is solved.
     #[serde(default)]
     pub opening: Vec<Spoken>,
     /// Vernier's lines when the chapter's last puzzle is passed.
     #[serde(default)]
     pub closing: Vec<Spoken>,
+    /// The same, if every other chapter open beside this one is done already. Empty where that makes no
+    /// difference.
+    #[serde(default)]
+    pub closing_last: Vec<Spoken>,
     /// Vernier's remarks about places, each said once.
     #[serde(default)]
     pub remarks: Vec<Remark>,
@@ -305,8 +375,19 @@ impl Chapter {
         self.puzzles.iter().position(|p| p.id == puzzle_id)
     }
 
+    /// Whether the chapter holds a puzzle or a side-machine with this id.
+    pub fn has(&self, id: &str) -> bool {
+        self.puzzle(id).is_some() || self.side(id).is_some()
+    }
+
     /// Check internal references. Returns a description of each problem found.
     pub fn problems(&self) -> Vec<String> {
+        self.problems_beside(&[])
+    }
+
+    /// The same for a chapter open beside `others`: a puzzle may wait for one of theirs, and a remark may
+    /// name one.
+    pub fn problems_beside(&self, others: &[&Chapter]) -> Vec<String> {
         let mut problems = Vec::new();
         for (i, puzzle) in self.puzzles.iter().enumerate() {
             if self.puzzles.iter().filter(|p| p.id == puzzle.id).count() > 1 {
@@ -318,7 +399,7 @@ impl Chapter {
                 }
             }
             for required in &puzzle.requires {
-                if !self.puzzles[..i].iter().any(|p| &p.id == required) {
+                if !self.puzzles[..i].iter().any(|p| &p.id == required) && !others.iter().any(|c| c.puzzle(required).is_some()) {
                     problems.push(format!("puzzle {} requires {required}, which does not come before it", puzzle.id));
                 }
             }
@@ -407,18 +488,17 @@ impl Chapter {
                 }
             }
         }
-        let spoken = self.opening.iter().chain(&self.closing).chain(self.remarks.iter().map(|r| &r.line));
+        let spoken = self.opening.iter().chain(&self.closing).chain(&self.closing_last).chain(self.remarks.iter().map(|r| &r.line));
         for line in spoken {
             if has_digit(&line.text) {
                 problems.push(format!("Vernier's line \"{}\" must hold no digits", line.text));
             }
         }
         for remark in &self.remarks {
-            if let Some(id) = remark.puzzle()
-                && self.puzzle(id).is_none()
-                && self.side(id).is_none()
-            {
-                problems.push(format!("a remark at {} names unknown puzzle {id}", remark.near));
+            for id in remark.when.names() {
+                if !self.has(id) && !others.iter().any(|c| c.has(id)) {
+                    problems.push(format!("a remark at {} names unknown puzzle {id}", remark.near));
+                }
             }
         }
         problems
@@ -434,6 +514,9 @@ impl Chapter {
         }
         for line in &self.closing {
             spoken.push(("closing".into(), &line.text));
+        }
+        for line in &self.closing_last {
+            spoken.push(("closing_last".into(), &line.text));
         }
         for remark in &self.remarks {
             spoken.push((format!("remark at {}", remark.near), &remark.line.text));
@@ -526,6 +609,7 @@ impl Chapter {
             .opening
             .iter()
             .chain(&self.closing)
+            .chain(&self.closing_last)
             .chain(self.remarks.iter().map(|r| &r.line))
             .chain(self.puzzles.iter().flat_map(|p| p.dialogue.spoken_lines()))
             .chain(self.sides.iter().flat_map(|s| s.dialogue.spoken_lines()))
@@ -618,6 +702,56 @@ fn task_style(task: &str) -> Vec<String> {
     problems
 }
 
+/// Everything open to the player: a tier and its chapters, some of them open side by side.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Curriculum {
+    pub tier: Tier,
+    pub chapters: Vec<Chapter>,
+}
+
+impl Curriculum {
+    /// The chapter that holds a puzzle or a side-machine, by its id.
+    pub fn chapter_of(&self, id: &str) -> Option<&Chapter> {
+        self.chapters.iter().find(|c| c.has(id))
+    }
+
+    pub fn concept(&self, id: &str) -> Option<&Concept> {
+        self.chapters.iter().find_map(|c| c.concept(id))
+    }
+
+    /// The chapter a handbook page belongs to.
+    pub fn chapter_of_page(&self, concept_id: &str) -> Option<&Chapter> {
+        self.chapters.iter().find(|c| c.concept(concept_id).is_some())
+    }
+
+    /// Check every chapter's references, and those between them. Returns a description of each problem.
+    pub fn problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        for (i, chapter) in self.chapters.iter().enumerate() {
+            let others: Vec<&Chapter> = self.chapters.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, c)| c).collect();
+            problems.extend(chapter.problems_beside(&others));
+            for other in &others {
+                problems.extend(chapter.puzzles.iter().filter(|p| other.has(&p.id)).map(|p| format!("puzzle id {} is used in two chapters", p.id)));
+                problems.extend(chapter.concepts.iter().filter(|c| other.concept(&c.id).is_some()).map(|c| format!("page {} is in two chapters", c.id)));
+            }
+        }
+        let light = &self.tier.light;
+        match self.chapters.iter().find(|c| c.id == light.follows) {
+            None => problems.push(format!("the light follows unknown chapter {}", light.follows)),
+            Some(chapter) if light.steps.len() != chapter.puzzles.len() + 1 => {
+                problems.push(format!("the light needs a step for each count of {}'s puzzles, from none", chapter.id));
+            }
+            Some(_) => {}
+        }
+        problems
+    }
+}
+
+/// Tier 1 with its chapters, as far as they are built.
+pub fn tier_1_curriculum() -> Curriculum {
+    Curriculum { tier: tier_1(), chapters: vec![chapter_1_1(), chapter_1_2()] }
+}
+
 /// Tier 1: the skiff.
 pub fn tier_1() -> Tier {
     ron::from_str(include_str!("../../../assets/curriculum/tier1.ron")).expect("assets/curriculum/tier1.ron is valid")
@@ -628,6 +762,11 @@ pub fn chapter_1_1() -> Chapter {
     Chapter::from_ron(include_str!("../../../assets/curriculum/tier1_ch1.ron")).expect("assets/curriculum/tier1_ch1.ron is valid")
 }
 
+/// Tier 1, chapter 2: First Light.
+pub fn chapter_1_2() -> Chapter {
+    Chapter::from_ron(include_str!("../../../assets/curriculum/tier1_ch2.ron")).expect("assets/curriculum/tier1_ch2.ron is valid")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -635,7 +774,7 @@ mod tests {
     #[test]
     fn chapter_1_1_loads_and_is_consistent() {
         let chapter = chapter_1_1();
-        assert_eq!(chapter.problems(), Vec::<String>::new());
+        assert_eq!(chapter.problems_beside(&[&chapter_1_2()]), Vec::<String>::new());
         assert_eq!(chapter.puzzles.len(), 5);
         assert_eq!(
             chapter.puzzles.iter().map(|p| p.kind).collect::<Vec<_>>(),
@@ -770,11 +909,74 @@ mod tests {
     }
 
     #[test]
-    fn a_chapter_names_a_light_the_game_can_draw() {
-        assert_eq!(chapter_1_1().light, Light::Afternoon);
-        let source = include_str!("../../../assets/curriculum/tier1_ch1.ron");
-        assert!(Chapter::from_ron(&source.replace("light: Afternoon", "light: Teatime")).is_err(), "an unknown light is refused");
-        assert!(Chapter::from_ron(&source.replace("    light: Afternoon,", "")).is_err(), "every chapter chooses its light");
+    fn the_light_moves_with_one_chapters_puzzles() {
+        let tier = tier_1();
+        assert_eq!(tier.light.follows, "1.2");
+        assert_eq!(tier.light.steps, Light::ALL);
+        assert_eq!(tier.light.at(0), Light::Afternoon);
+        assert_eq!((tier.light.at(5), tier.light.at(9)), (Light::Night, Light::Night));
+        let source = include_str!("../../../assets/curriculum/tier1.ron");
+        assert!(ron::from_str::<Tier>(&source.replace("Dusk", "Teatime")).is_err(), "an unknown light is refused");
+        let mut broken = tier_1_curriculum();
+        broken.tier.light.steps.pop();
+        assert!(broken.problems().iter().any(|p| p.contains("a step for each count")), "{:?}", broken.problems());
+        broken.tier.light.follows = "1.9".into();
+        assert!(broken.problems().iter().any(|p| p.contains("unknown chapter 1.9")));
+    }
+
+    #[test]
+    fn the_two_chapters_stand_side_by_side() {
+        let all = tier_1_curriculum();
+        assert_eq!(all.problems(), Vec::<String>::new());
+        let second = &all.chapters[1];
+        assert_eq!(
+            second.puzzles.iter().map(|p| (p.id.as_str(), p.kind)).collect::<Vec<_>>(),
+            [
+                ("1.2.1", PuzzleKind::LongBar),
+                ("1.2.2", PuzzleKind::HarbourLamp),
+                ("1.2.3", PuzzleKind::Break),
+                ("1.2.4", PuzzleKind::Cells),
+                ("1.2.5", PuzzleKind::Stand),
+            ]
+        );
+        // It opens with 1.1's tutorial and needs nothing else of 1.1, and 1.1 needs nothing of it.
+        assert_eq!(second.puzzles[0].requires, ["1.1.0"]);
+        for (i, puzzle) in second.puzzles.iter().enumerate().skip(1) {
+            assert_eq!(puzzle.requires, [second.puzzles[i - 1].id.clone()]);
+        }
+        assert!(all.chapters[0].puzzles.iter().all(|p| p.requires.iter().all(|r| r.starts_with("1.1."))));
+        // On its own it would be waiting for a puzzle nobody has.
+        assert!(second.problems().iter().any(|p| p.contains("requires 1.1.0")));
+        // Each finishes with words of its own if the other is done already.
+        assert!(all.chapters.iter().all(|c| !c.closing.is_empty() && !c.closing_last.is_empty()));
+        assert_eq!(all.chapter_of("1.2.s1").unwrap().id, "1.2");
+        assert_eq!(all.chapter_of_page("fuses").unwrap().id, "1.2");
+        let pages: Vec<&str> = second.pages_found_at("1.2.s1").iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(pages, ["one_change"]);
+    }
+
+    #[test]
+    fn a_remark_can_wait_for_several_things() {
+        let when = RemarkWhen::All(vec![RemarkWhen::After("a".into()), RemarkWhen::Before("b".into())]);
+        assert!(!when.holds(&|_| false));
+        assert!(when.holds(&|id| id == "a"));
+        assert!(!when.holds(&|_| true));
+        assert_eq!(when.names(), ["a", "b"]);
+    }
+
+    #[test]
+    fn the_handbook_states_none_of_the_islands_circuit_numbers() {
+        // Every figure on a card or in a derivation would be read as the island's.
+        for concept in chapter_1_2().concepts {
+            let text = format!("{} {}", concept.card, concept.derivation.as_deref().unwrap_or(""));
+            for unit in [" V ", " V.", " A.", " ohm/m", " W."] {
+                let mut rest = text.as_str();
+                while let Some(at) = rest.find(unit) {
+                    assert!(!rest[..at].ends_with(|c: char| c.is_ascii_digit()), "{} gives a figure in{unit}", concept.id);
+                    rest = &rest[at + unit.len()..];
+                }
+            }
+        }
     }
 
     #[test]
@@ -817,13 +1019,13 @@ mod tests {
 
     #[test]
     fn every_page_has_a_picture_and_a_short_quiz() {
-        let chapter = chapter_1_1();
-        for concept in &chapter.concepts {
+        let concepts: Vec<Concept> = tier_1_curriculum().chapters.into_iter().flat_map(|c| c.concepts).collect();
+        for concept in &concepts {
             assert!(concept.illustration.is_some(), "{} has an illustration", concept.id);
             assert!((2..=3).contains(&concept.quiz.len()), "{} has two or three questions", concept.id);
         }
         // Each scene is drawn once: a page's picture is its own.
-        let scenes: Vec<Scene> = chapter.concepts.iter().filter_map(|c| c.illustration.as_ref().map(|i| i.scene)).collect();
+        let scenes: Vec<Scene> = concepts.iter().filter_map(|c| c.illustration.as_ref().map(|i| i.scene)).collect();
         for (i, scene) in scenes.iter().enumerate() {
             assert!(!scenes[..i].contains(scene), "{scene:?} is drawn on two pages");
         }

@@ -27,6 +27,8 @@ impl Entry {
 pub mod source {
     pub const RULER: &str = "ruler";
     pub const STOPWATCH: &str = "stopwatch";
+    /// The meter: a voltage or a current.
+    pub const METER: &str = "meter";
     /// The ledge launcher's rating plate.
     pub const PLATE: &str = "plate";
     /// The calculator.

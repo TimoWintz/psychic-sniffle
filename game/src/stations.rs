@@ -123,6 +123,11 @@ pub fn machine_name(kind: PuzzleKind) -> &'static str {
         PuzzleKind::Gravity => "the sea-cliff quarry",
         PuzzleKind::Channel => "the ledge launcher",
         PuzzleKind::Ridge => "the tilting launcher",
+        PuzzleKind::LongBar => "the pile",
+        PuzzleKind::HarbourLamp => "the harbour lamp",
+        PuzzleKind::Break => "the break",
+        PuzzleKind::Cells => "the cradle",
+        PuzzleKind::Stand => "the lamp stand",
     }
 }
 
@@ -190,6 +195,43 @@ pub fn station_view(kind: PuzzleKind, game: &Game, sites: &Sites) -> (Vec3, Vec3
             let (min, max) = span(&[site.at(-2.0, 0.0, ground), site.at(layout.pad_centre + 3.0, layout.ridge_h as f64 + 2.0, ground)]);
             (min, max, site.direction)
         }
+        kind => light_view(kind, sites),
+    }
+}
+
+/// The same for chapter 1.2's stations: each is looked at from its open side, so nothing stands between
+/// the camera and what the player measures or lays.
+fn light_view(kind: PuzzleKind, sites: &Sites) -> (Vec3, Vec3, Vec3) {
+    let b = &sites.branch;
+    let slide = |s: &crate::branch::Slide| [s.at(0.0), s.at(s.length)];
+    match kind {
+        // From the south, the pile on the left.
+        PuzzleKind::LongBar => {
+            let (min, max) = bounds(&[b.pile - Vec3::X * 2.0, b.pile_top, b.bar[1], b.sample[1]]);
+            (min, max, Vec3::X)
+        }
+        // From the water, the lamp on the left and its bar running off to the right.
+        PuzzleKind::HarbourLamp => {
+            let [zero, end] = slide(&b.lamp_slide);
+            let (min, max) = bounds(&[zero, end, b.lamp, b.lamp_light + Vec3::Y, b.held[1]]);
+            (min, max, Vec3::Z)
+        }
+        // From the bay, over the slip.
+        PuzzleKind::Break => {
+            let (min, max) = bounds(&[b.near_post, b.far_post, b.terminals[0] + Vec3::Y, b.terminals[1] + Vec3::Y]);
+            (min, max, Vec3::NEG_X)
+        }
+        // From the landing site, with the bay and the skiff behind.
+        PuzzleKind::Cells => {
+            let (min, max) = bounds(&[b.cradle - Vec3::X, b.gauge, b.gauge + Vec3::Y * 6.5, b.tray[b.tray.len() - 1], b.stack]);
+            (min, max, Vec3::X)
+        }
+        PuzzleKind::Stand => {
+            let [zero, end] = slide(&b.stand_slide);
+            let (min, max) = bounds(&[zero, end, b.contacts[0], b.contacts[1], b.lamps[1] + Vec3::Y * 2.0]);
+            (min, max, Vec3::X)
+        }
+        kind => unreachable!("{kind:?} is chapter 1.1's"),
     }
 }
 
@@ -206,6 +248,9 @@ pub fn frame_station_view(orbit: &mut OrbitCamera, kind: PuzzleKind, game: &Game
     let (min, max, along) = station_view(kind, game, sites);
     match kind {
         PuzzleKind::Ridge => orbit.frame_angled_view(min, max, along, -0.62, 0.34, glide),
+        // The stand is worked like a table, and its sliding bar lies in the ground behind it: from high
+        // enough to look over the top.
+        PuzzleKind::Stand => orbit.frame_angled_view(min, max, along, 0.0, 0.66, glide),
         _ => orbit.frame_side_view(min, max, along, glide),
     }
 }
@@ -289,7 +334,7 @@ mod tests {
         // distance it asks for is within what a side view may use.
         for seed in 0..20 {
             let game = Game::for_test(seed);
-            let (_, sites) = crate::island::build(&game.layout);
+            let (_, sites) = crate::island::build(&game.layout, &game.light);
             for puzzle in 0..PUZZLES {
                 let kind = game.def(puzzle).kind;
                 let mut orbit = OrbitCamera::default();
@@ -362,12 +407,12 @@ mod tests {
         let seeds = 80u64;
         for seed in 0..seeds {
             let game = Game::for_test(seed);
-            let (base_world, base_sites) = crate::island::build(&game.layout);
+            let (base_world, base_sites) = crate::island::build(&game.layout, &game.light);
 
             // Check the Beam side-machine view as well.
             {
                 let mut world = base_world.clone();
-                crate::waking::settle(&mut world, &base_sites.way, 0);
+                crate::waking::settle(&mut world, &base_sites.way, [0, 0]);
                 let (min, max) = crate::beam::view(&base_sites.beam);
                 let mut orbit = OrbitCamera::default();
                 orbit.frame_side_view(min, max, Vec3::NEG_X, false);
@@ -395,7 +440,10 @@ mod tests {
                 let kind = game.def(puzzle).kind;
                 let mut world = base_world.clone();
                 let sites = base_sites.clone();
-                crate::waking::settle(&mut world, &sites.way, puzzle);
+                let (chapter, place) = crate::state::place_of(puzzle);
+                let mut stages = [chapter, 0];
+                stages[chapter] = place;
+                crate::waking::settle(&mut world, &sites.way, stages);
 
                 // Place movable loose blocks as carry::lay_out does for each stage.
                 if puzzle == 0 {
@@ -644,6 +692,39 @@ mod tests {
                             ("Ridge: foot, near side", pin(&sites, "Ridge: foot, near side")),
                             ("Landing circle: centre", pin(&sites, "Landing circle: centre")),
                         ];
+                        check_view(&world, &sites, &[], &pins, &mut note);
+                    }
+                    // Chapter 1.2's stations: what the meter touches there, and what the player fits.
+                    PuzzleKind::LongBar => {
+                        let b = &sites.branch;
+                        let pins =
+                            [("sample's near end", b.sample[0]), ("sample's far end", b.sample[1]), ("bar's near end", b.bar[0]), ("bar's far end", b.bar[1])];
+                        check_view(&world, &sites, &[], &pins, &mut note);
+                    }
+                    PuzzleKind::HarbourLamp => {
+                        let b = &sites.branch;
+                        let pins = [
+                            ("clip at nought", b.lamp_slide.at(0.0)),
+                            ("clip at the end", b.lamp_slide.at(b.lamp_slide.length)),
+                            ("lamp", b.lamp_light - Vec3::X * 0.8),
+                        ];
+                        check_view(&world, &sites, &[], &pins, &mut note);
+                    }
+                    PuzzleKind::Break => {
+                        let b = &sites.branch;
+                        check_view(&world, &sites, &[], &[("near terminal", b.terminals[0]), ("far terminal", b.terminals[1])], &mut note);
+                    }
+                    PuzzleKind::Cells => {
+                        let b = &sites.branch;
+                        let last = b.tray[b.tray.len() - 1];
+                        let pins = [("pack", b.cradle + Vec3::Y * 0.6), ("tray's end", last + Vec3::Y * 0.3), ("gauge's top", b.gauge + Vec3::Y * 5.5)];
+                        check_view(&world, &sites, &[], &pins, &mut note);
+                    }
+                    PuzzleKind::Stand => {
+                        let b = &sites.branch;
+                        let mut pins: Vec<(&str, Vec3)> = b.contacts.iter().map(|c| ("a contact", *c + Vec3::Y * 0.2)).collect();
+                        pins.push(("clip at nought", b.stand_slide.at(0.0)));
+                        pins.push(("clip at the end", b.stand_slide.at(b.stand_slide.length)));
                         check_view(&world, &sites, &[], &pins, &mut note);
                     }
                 }

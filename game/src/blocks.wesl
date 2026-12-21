@@ -30,6 +30,7 @@ const FOLIAGE: u32 = 12u;
 const QUARTZ: u32 = 13u;
 const LIMESTONE: u32 = 14u;
 const GROOVE: u32 = 15u;
+const DARK_STONE: u32 = 16u;
 
 fn hash(p: vec3<f32>) -> f32 {
     return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
@@ -87,6 +88,13 @@ fn pattern(id: u32, face: vec2<f32>, up: bool, edge: f32) -> f32 {
             let cloud = (noise(face * 2.5, 37.0) - 0.5) * 0.06;
             let worn = 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.07, edge));
             return (1.0 + cloud + (h - 0.5) * 0.02) * worn;
+        }
+        case DARK_STONE: {
+            // Close-grained and slightly greasy to look at: a faint streak along it, a few bright flecks.
+            let streak = (hash(vec3(floor(texel.x / 6.0), texel.y, 61.0)) - 0.5) * 0.22;
+            let fleck = select(0.0, 1.1, h > 0.985);
+            let worn = 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.06, edge));
+            return (1.0 + streak + fleck) * worn;
         }
         case FOLIAGE: {
             // Fronds: strong light and shade, and gaps of deep shadow.

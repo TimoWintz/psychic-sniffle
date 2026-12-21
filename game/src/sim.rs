@@ -7,16 +7,18 @@
 
 use crate::carry::{Carry, DropLedge, QUARRY_STONE_SIZE, Slot};
 use crate::island::{GROUND, LaunchSite, SEA_LEVEL, Sites};
+use crate::meter::Meter;
 use crate::player::OrbitCamera;
 use crate::props::{self, Finishes, Vehicle};
 use crate::ruler::Ruler;
-use crate::state::{BuildWorld, Game, Mode, PageEvent, RECHARGE_SECONDS, Ui, WorldEntity, not_paused};
+use crate::state::{BuildWorld, Game, Mode, PUZZLES, PageEvent, RECHARGE_SECONDS, Ui, WorldEntity, not_paused};
 use crate::voxel::VoxelWorld;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use physics_core::ballistics::{Flight, Projectile};
 use physics_core::demo::{DemoPlayback, Shot};
 use physics_core::expr::evaluate;
+use physics_core::first_light::{DemoStep, LightTest};
 use physics_core::notebook::source;
 use physics_core::progress::CommittedValue;
 use physics_core::puzzle::{Ch1Layout, InputSource, Inputs, Outcome, Playback, PuzzleKind};
@@ -126,6 +128,46 @@ enum Running {
         verdict: Verdict,
         approach: Option<Approach>,
     },
+    /// A test or an experiment of chapter 1.2. What the current does is in `Sim::show`, for `circuitry`
+    /// to draw.
+    Light {
+        puzzle: usize,
+        t: f32,
+        duration: f32,
+        /// The test's verdict; `None` for an experiment.
+        verdict: Option<Verdict>,
+        guess: Option<usize>,
+    },
+}
+
+/// What a circuit of chapter 1.2 is being taken through: kept while it plays, and until the camera turns
+/// away from it.
+#[derive(Clone, Debug)]
+pub struct Show {
+    pub kind: PuzzleKind,
+    pub what: Shown,
+    pub t: f32,
+}
+
+#[derive(Clone, Debug)]
+pub enum Shown {
+    Test(LightTest),
+    Demo(Vec<DemoStep>),
+}
+
+impl Show {
+    /// The step an experiment is at, and how long it has been there. Past the end, its last step.
+    pub fn step(&self) -> Option<(usize, &DemoStep, f32)> {
+        let Shown::Demo(steps) = &self.what else { return None };
+        let mut from = 0.0;
+        for (i, step) in steps.iter().enumerate() {
+            if self.t < from + step.seconds as f32 || i + 1 == steps.len() {
+                return Some((i, step, self.t - from));
+            }
+            from += step.seconds as f32;
+        }
+        None
+    }
 }
 
 /// How close (in seconds at normal speed) the crawler may be to its trigger mark to walk there live
@@ -277,6 +319,8 @@ pub struct Sim {
     relayed: Relayed,
     /// Live arc length (metres) of the crawler's centre along `Sites::crawler_circuit`.
     crawler_u: f32,
+    /// What a circuit of chapter 1.2 is being taken through.
+    show: Option<Show>,
     /// Whether the crawler is momentarily held stationary (coupled to the cart after a test, or
     /// parked under the transfer crane while it lifts the sight).
     crawler_paused: bool,
@@ -351,7 +395,7 @@ impl Sim {
                 SimMotion { fall_speed, fall_pos: self.action.unwrap_or(site.origin), ..SimMotion::default() }
             }
             Running::Strobe { t, .. } => SimMotion { fall_speed: g * *t, fall_pos: self.action.unwrap_or(sites.cliff_drop), ..SimMotion::default() },
-            Running::TimeCrawler { .. } => SimMotion::default(),
+            Running::TimeCrawler { .. } | Running::Light { .. } => SimMotion::default(),
         }
     }
     pub fn busy(&self) -> bool {
@@ -369,10 +413,16 @@ impl Sim {
             Some(Running::OverhangDrop { puzzle, .. } | Running::Flight { puzzle, .. } | Running::Slide { puzzle, .. } | Running::Chase { puzzle, .. }) => {
                 Some(*puzzle)
             }
+            Some(Running::Light { puzzle, verdict, .. }) => verdict.as_ref().map(|_| *puzzle),
             Some(Running::Strobe { .. } | Running::QuarryDrop { .. } | Running::Pair { .. } | Running::Pace { .. } | Running::TimeCrawler { .. }) | None => {
                 None
             }
         }
+    }
+
+    /// The circuit of chapter 1.2 that a test or an experiment is showing, if one is.
+    pub fn show(&self) -> Option<&Show> {
+        self.show.as_ref()
     }
 
     /// Where the object a test or an experiment moves is now, while one runs.
@@ -384,6 +434,7 @@ impl Sim {
     pub fn demo(&self) -> Option<usize> {
         match &self.running {
             Some(Running::Strobe { puzzle, .. } | Running::Pair { puzzle, .. } | Running::Pace { puzzle, .. }) => Some(*puzzle),
+            Some(Running::Light { puzzle, verdict: None, .. }) => Some(*puzzle),
             _ => None,
         }
     }
@@ -985,10 +1036,11 @@ pub(crate) fn setup(
 pub fn read_blueprint(game: &Game, ui: &Ui, puzzle: usize) -> Result<(Inputs, Vec<CommittedValue>), String> {
     let mut inputs = Inputs::new();
     let mut values = Vec::new();
-    for (i, spec) in game.instance(puzzle).inputs().iter().enumerate() {
+    let instance = game.instance(puzzle);
+    let placed = instance.placed_inputs(game.placed(puzzle));
+    for (i, spec) in instance.inputs().iter().enumerate() {
         if spec.source == InputSource::Placed {
-            let quantity = Quantity::metres(game.placed(puzzle) as f64);
-            inputs.insert(spec.key.to_string(), quantity);
+            let quantity = placed[spec.key];
             values.push(CommittedValue { label: spec.label.to_string(), quantity, unit: spec.unit.to_string() });
             continue;
         }
@@ -1000,6 +1052,7 @@ pub fn read_blueprint(game: &Game, ui: &Ui, puzzle: usize) -> Result<(Inputs, Ve
         inputs.insert(spec.key.to_string(), quantity);
         values.push(CommittedValue { label: spec.label.to_string(), quantity, unit: spec.unit.to_string() });
     }
+    inputs.extend(placed);
     Ok((inputs, values))
 }
 
@@ -1022,6 +1075,10 @@ fn accept(game: &mut Game, ui: &mut Ui, request: Request) -> Option<Accepted> {
                 return None;
             }
             let instance = game.instance(puzzle);
+            if let Some(reason) = instance.demo_unready(game.placed(puzzle)) {
+                ui.refusal = Some(reason);
+                return None;
+            }
             let playback = instance.demo_raised(game.placed(puzzle))?;
             // The guess counts only before the first run.
             let guess = if game.save.demo_watched(&game.def(puzzle).id) { None } else { ui.guess[puzzle] };
@@ -1056,7 +1113,7 @@ fn handle_requests(
     mut game: ResMut<Game>,
     mut ui: ResMut<Ui>,
     mut orbit: ResMut<OrbitCamera>,
-    mut ruler: ResMut<Ruler>,
+    (mut ruler, mut meter): (ResMut<Ruler>, ResMut<Meter>),
     mut sites: ResMut<Sites>,
     assets: Res<PropAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -1070,6 +1127,7 @@ fn handle_requests(
     }
     let Some(accepted) = accept(&mut game, &mut ui, request) else { return };
     sim.stopwatch_toast = None;
+    sim.show = None;
 
     // Put back anything still lying around from the previous run, so each run starts loaded.
     for (entity, body) in &settling {
@@ -1140,6 +1198,16 @@ fn handle_requests(
                 let mesh = meshes.add(Cuboid::from_length(0.3));
                 start_pair(&mut commands, &mut sim, &assets, puzzle, mesh, [flat, steep], site, 0.3, guess)
             }
+            DemoPlayback::Circuit { steps } => {
+                ruler.put_away();
+                meter.put_away();
+                sim.start_demo_trails(Vec::new());
+                let kind = game.def(puzzle).kind;
+                crate::stations::frame_station_view(&mut orbit, kind, &game, &sites, false);
+                let duration = steps.iter().map(|s| s.seconds).sum::<f64>() as f32;
+                sim.show = Some(Show { kind, what: Shown::Demo(steps), t: 0.0 });
+                Running::Light { puzzle, t: 0.0, duration, verdict: None, guess }
+            }
         },
         Accepted::Measure { puzzle, kind } => match kind {
             PuzzleKind::Chase => {
@@ -1196,6 +1264,7 @@ fn handle_requests(
         }
         Accepted::Commit { puzzle, outcome } => {
             ruler.put_away();
+            meter.put_away();
             let instance = game.instance(puzzle);
             // A run of the tutorial after it is solved fetches the cart back down the line for it.
             if instance.kind == PuzzleKind::Rail {
@@ -1251,6 +1320,12 @@ fn handle_requests(
                     orbit.frame_side_view(sites.rail_start, sites.rail_start + Vec3::new(reach, 2.0, 0.0), Vec3::X, false);
                     let duration = 1.0 + distance as f32 / 6.0;
                     Running::Slide { puzzle, t: 0.0, distance: distance as f32, duration, verdict }
+                }
+                Playback::Light(test) => {
+                    crate::stations::frame_station_view(&mut orbit, instance.kind, &game, &sites, false);
+                    let duration = test.duration() as f32;
+                    sim.show = Some(Show { kind: instance.kind, what: Shown::Test(test), t: 0.0 });
+                    Running::Light { puzzle, t: 0.0, duration, verdict: Some(verdict), guess: None }
                 }
             }
         }
@@ -1467,6 +1542,7 @@ fn advance(
     if sim.running.is_none() && sim.watch_left > 0.0 {
         sim.watch_left -= dt;
         if sim.watch_left <= 0.0 {
+            sim.show = None;
             match ui.station {
                 Some(station) => crate::stations::look_at_station(&mut orbit, &game, &sites, station),
                 None => orbit.release_view(),
@@ -1916,6 +1992,25 @@ fn advance(
                 finished = Some((*puzzle, verdict.clone()));
             }
         }
+        // Below, where nothing else borrows the show.
+        Running::Light { .. } => {}
+    }
+
+    if let Running::Light { puzzle, t, duration, verdict, guess } = &mut running {
+        *t += dt;
+        if let Some(show) = &mut sim.show {
+            show.t = *t;
+        }
+        if *t >= *duration {
+            match verdict {
+                Some(verdict) => finished = Some((*puzzle, verdict.clone())),
+                None => {
+                    finish_demo(&mut game, &mut ui, *puzzle, *guess);
+                    sim.watch_left = 1.5;
+                    return;
+                }
+            }
+        }
     }
 
     let Some((puzzle, Verdict { outcome })) = finished else {
@@ -2178,7 +2273,7 @@ fn follow_launcher(sim: Res<Sim>, sites: Res<Sites>, game: Res<Game>, mut props:
 
 /// A station with no charges left recharges after a wait.
 fn recharge(time: Res<Time>, mut game: ResMut<Game>, mut ui: ResMut<Ui>, sim: Res<Sim>) {
-    for puzzle in 0..game.chapter.puzzles.len() {
+    for puzzle in 0..PUZZLES {
         if game.charges_left(puzzle) > 0 || sim.busy() {
             continue;
         }
@@ -2286,14 +2381,14 @@ mod tests {
 
     /// Mark the puzzle of `kind` solved.
     fn solve(game: &mut Game, kind: PuzzleKind) {
-        let id = game.chapter.puzzles.iter().find(|p| p.kind == kind).unwrap().id.clone();
+        let id = game.def(game.puzzle_of(kind)).id.clone();
         game.save.puzzles.entry(id).or_default().solved = true;
     }
 
     #[test]
     fn the_helm_is_in_one_place_at_a_time() {
         let mut game = game(13);
-        let (_, sites) = crate::island::build(&game.layout);
+        let (_, sites) = crate::island::build(&game.layout, &game.light);
         let platform = sites.channel_launch.at(game.layout.platform_centre, 0.0, GROUND as f32);
         // Before the channel: the casket rides the ledge launcher, and the tiller is in it.
         assert!(shown(Prop::Casket, &game) && !shown(Prop::Tiller, &game));
@@ -2314,7 +2409,7 @@ mod tests {
     #[test]
     fn a_test_counts_in_the_save_file_from_the_moment_it_is_committed() {
         let mut game = game(14);
-        let gravity = game.chapter.puzzles.iter().position(|p| p.kind == PuzzleKind::Gravity).unwrap();
+        let gravity = game.puzzle_of(PuzzleKind::Gravity);
         let mut ui = Ui::default();
         ui.drafts[gravity] = vec![format!("{} m/s^2", game.layout.g)];
         for kind in [PuzzleKind::Rail, PuzzleKind::Chase] {
@@ -2353,7 +2448,7 @@ mod tests {
         assert_eq!(game.charges_left(0), 3);
         // At the sea-cliff quarry, the conceptual demo runs from the console; measurements happen
         // directly in the world via Request::DropStone (not Request::Measure).
-        let gravity = game.chapter.puzzles.iter().position(|p| p.kind == PuzzleKind::Gravity).unwrap();
+        let gravity = game.puzzle_of(PuzzleKind::Gravity);
         assert!(accept(&mut game, &mut ui, Request::DropStone(DropLedge::Cliff)).is_none(), "the quarry is still locked");
         solve(&mut game, PuzzleKind::Chase);
         assert!(matches!(accept(&mut game, &mut ui, Request::Demo(gravity)), Some(Accepted::Demo { .. })));
@@ -2442,7 +2537,7 @@ mod tests {
     #[test]
     fn crawler_circuit_is_smooth_and_matches_the_straight_haul_track() {
         let layout = Ch1Layout::generate(7);
-        let (_, sites) = crate::island::build(&layout);
+        let (_, sites) = crate::island::build_seed(7);
         let c = &sites.crawler_circuit;
         let p = c.perimeter();
         // Continuous and unit-speed everywhere around the closed loop, with yaw matching tangent.

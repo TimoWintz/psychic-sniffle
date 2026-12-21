@@ -1,10 +1,11 @@
 //! Everything that is looked at and never touched: the island's meshes, the sea, the sun, a sky with a
 //! ringed giant and a moon in it, haze, islands on the horizon and the small plants in the turf. The
-//! sun, the sky and the haze follow the chapter's light (`Sky::of`). The sea is `water`'s.
+//! sky's colours, the sun and the haze are `sky`'s, and the sea is `water`'s.
 
 use crate::carry::DirtyCells;
 use crate::island::{GROUND, SEA_LEVEL, Sites};
-use crate::state::{BuildWorld, Game, WorldEntity};
+use crate::sky::{Sky, SkyNow};
+use crate::state::{BuildWorld, WorldEntity};
 use crate::voxel::{VoxelWorld, fbm, hash01, tint};
 use bevy::asset::RenderAssetUsages;
 use bevy::asset::embedded_asset;
@@ -14,7 +15,6 @@ use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
 use bevy::render::render_resource::AsBindGroup;
 use bevy::shader::ShaderRef;
-use physics_core::content::Light;
 use physics_core::materials::Material;
 
 /// Columns per terrain mesh along each horizontal axis.
@@ -51,62 +51,37 @@ pub(crate) struct TerrainMaterials {
 #[derive(Component)]
 pub struct SkyDome;
 
-/// The light of a chapter: where the sun stands, its colour, the sky's and the haze's. Colours are sRGB.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sky {
-    /// From the island towards the sun.
-    pub toward_sun: Vec3,
-    pub sun: Color,
-    /// The sun's light on a surface facing it, in lux.
-    pub illuminance: f32,
-    /// What the sky lights from every side: the colour of the shadows.
-    pub fill: Color,
-    pub fill_brightness: f32,
-    pub zenith: Color,
-    /// The sky at the horizon, which the haze fades everything towards.
-    pub horizon: Color,
-    /// The horizon under the sun, warmed by it.
-    pub glow: Color,
-    /// The haze in the sun's direction, lit by it; its alpha is how strongly.
-    pub haze_in_the_sun: Color,
-    /// How far one can see before the haze takes everything, in metres.
-    pub visibility: f32,
+/// The dome itself, the sun's disc, the stars, and the bodies that shine at night, each with its colour by
+/// day: what `sky` paints as the light changes.
+#[derive(Component)]
+pub struct Dome;
+
+#[derive(Component)]
+pub struct SunDisc;
+
+#[derive(Component)]
+pub struct Stars;
+
+#[derive(Component)]
+pub struct Giant(pub Color);
+
+/// Where the sun's disc hangs, from the camera, and its colour.
+pub fn disc_at(sky: &Sky) -> Vec3 {
+    sky.toward_sun * (SKY - 60.0)
 }
 
-impl Sky {
-    pub fn of(light: Light) -> Sky {
-        match light {
-            // A low sun in the south-west throws long shadows to the north-east; its warm light
-            // against the cool blue of the sky in the shadows is the look of a late afternoon. The
-            // sun is only a little warm, so the turf stays teal: most of the gold is in the sky
-            // and the haze around it.
-            Light::Afternoon => Sky {
-                // About 35 degrees up: the tops of things get less of its light than under a high
-                // sun, and the faces turned to it more, so it is brighter than a noon sun.
-                toward_sun: Vec3::new(-0.70, 0.60, 0.48).normalize(),
-                sun: Color::srgb(1.0, 0.92, 0.80),
-                illuminance: 12_000.0,
-                fill: Color::srgb(0.58, 0.75, 1.0),
-                fill_brightness: 700.0,
-                zenith: Color::srgb(0.20, 0.52, 0.72),
-                horizon: Color::srgb(0.72, 0.87, 0.86),
-                glow: Color::srgb(1.0, 0.88, 0.72),
-                haze_in_the_sun: Color::srgba(1.0, 0.84, 0.62, 0.4),
-                visibility: 820.0,
-            },
-        }
-    }
+pub fn disc_colour(sky: &Sky) -> Color {
+    let disc = sky.sun.to_srgba();
+    crate::graphics::glowing([disc.red, disc.green, disc.blue], crate::graphics::glow::SUN)
 }
 
 pub struct SceneryPlugin;
 
 impl Plugin for SceneryPlugin {
     fn build(&self, app: &mut App) {
-        let sky = Sky::of(app.world().resource::<Game>().chapter.light);
         embedded_asset!(app, "sway.wesl");
         app.add_plugins(MaterialPlugin::<SwayMaterial>::default());
-        app.insert_resource(ClearColor(sky.horizon))
-            .add_systems(Startup, spawn_permanent)
+        app.add_systems(Startup, spawn_permanent)
             .add_systems(BuildWorld, spawn)
             .add_systems(Update, rebuild_chunks)
             .add_systems(PostUpdate, follow_camera.before(TransformSystems::Propagate));
@@ -119,9 +94,9 @@ fn spawn_permanent(
     mut materials: ResMut<Assets<StandardMaterial>>,
     (mut block_materials, mut sway_materials): (ResMut<Assets<crate::graphics::BlockMaterial>>, ResMut<Assets<SwayMaterial>>),
     world: Res<VoxelWorld>,
-    game: Res<Game>,
+    now: Res<SkyNow>,
 ) {
-    let sky = Sky::of(game.chapter.light);
+    let sky = now.0;
     // Block colours are per vertex, so one material serves the whole island (with the pattern inside
     // each face), and one unlit material serves everything that glows.
     let blocks = crate::graphics::block_material(&mut block_materials);
@@ -160,24 +135,10 @@ fn spawn_permanent(
         NotShadowCaster,
     ));
 
-    let sun = Transform::default().looking_to(-sky.toward_sun, Vec3::Y);
-    commands.spawn((DirectionalLight { illuminance: sky.illuminance, color: sky.sun, shadow_maps_enabled: true, ..default() }, sun));
-    commands.insert_resource(GlobalAmbientLight { color: sky.fill, brightness: sky.fill_brightness, ..default() });
+    commands.spawn((Camera3d::default(), Transform::from_xyz(20.0, 30.0, 60.0), sky.haze()));
 
-    commands.spawn((
-        Camera3d::default(),
-        Transform::from_xyz(20.0, 30.0, 60.0),
-        DistanceFog {
-            color: sky.horizon,
-            directional_light_color: sky.haze_in_the_sun,
-            directional_light_exponent: 12.0,
-            // Clear near the avatar, thickening with the square of the distance: the haze takes the
-            // far shore and the islands on the horizon, not the puzzle in front of the player.
-            falloff: FogFalloff::from_visibility_squared(sky.visibility),
-        },
-    ));
-
-    // The sky: a dome shaded from the horizon up, the sun's disc, a ringed giant and a small moon.
+    // The sky: a dome shaded from the horizon up, the sun's disc, the stars, a ringed giant and a small
+    // moon.
     let sky_material = |materials: &mut Assets<StandardMaterial>, colour: Color, alpha: bool| {
         materials.add(StandardMaterial {
             base_color: colour,
@@ -188,34 +149,49 @@ fn spawn_permanent(
             ..default()
         })
     };
-    let toward_sun = sky.toward_sun;
-    let giant = Vec3::new(0.55, 0.28, -0.79).normalize();
+    let giant = crate::sky::toward_giant();
     let moon = Vec3::new(-0.62, 0.42, -0.66).normalize();
     commands.spawn((SkyAnchor, Transform::default(), Visibility::default())).with_children(|heavens| {
-        heavens.spawn((SkyDome, Mesh3d(meshes.add(dome(&sky))), MeshMaterial3d(sky_material(&mut materials, Color::WHITE, false)), NotShadowCaster));
-        let disc = sky.sun.to_srgba();
+        let mut dome = Sphere::new(SKY).mesh().uv(64, 32);
+        paint_dome(&mut dome, &sky);
+        heavens.spawn((SkyDome, Visibility::default(), Transform::default())).with_children(|backdrop| {
+            backdrop.spawn((Dome, Mesh3d(meshes.add(dome)), MeshMaterial3d(sky_material(&mut materials, Color::WHITE, false)), NotShadowCaster));
+            backdrop.spawn((
+                Stars,
+                Mesh3d(meshes.add(crate::intro::stars())),
+                MeshMaterial3d(sky_material(&mut materials, Color::WHITE.with_alpha(sky.stars), true)),
+                if sky.stars > 0.0 { Visibility::Inherited } else { Visibility::Hidden },
+                NotShadowCaster,
+            ));
+        });
         heavens.spawn((
+            SunDisc,
             Mesh3d(meshes.add(Sphere::new(26.0).mesh().uv(24, 12))),
-            MeshMaterial3d(sky_material(&mut materials, crate::graphics::glowing([disc.red, disc.green, disc.blue], crate::graphics::glow::SUN), false)),
-            Transform::from_translation(toward_sun * (SKY - 60.0)),
+            MeshMaterial3d(sky_material(&mut materials, disc_colour(&sky), false)),
+            Transform::from_translation(disc_at(&sky)),
             NotShadowCaster,
         ));
         let at = giant * (SKY - 160.0);
         heavens.spawn((
+            Giant(Color::WHITE),
             Mesh3d(meshes.add(banded_sphere(150.0))),
             MeshMaterial3d(sky_material(&mut materials, Color::WHITE, false)),
             Transform::from_translation(at).with_rotation(Quat::from_rotation_z(0.35)),
             NotShadowCaster,
         ));
+        let rings = Color::srgba(0.92, 0.84, 0.90, 0.55);
         heavens.spawn((
+            Giant(rings),
             Mesh3d(meshes.add(Annulus::new(190.0, 290.0))),
-            MeshMaterial3d(sky_material(&mut materials, Color::srgba(0.92, 0.84, 0.90, 0.55), true)),
+            MeshMaterial3d(sky_material(&mut materials, rings, true)),
             Transform::from_translation(at).with_rotation(Quat::from_rotation_z(0.35) * Quat::from_rotation_x(-1.32)),
             NotShadowCaster,
         ));
+        let pale = Color::srgb(0.86, 0.84, 0.92);
         heavens.spawn((
+            Giant(pale),
             Mesh3d(meshes.add(Sphere::new(30.0).mesh().uv(32, 16))),
-            MeshMaterial3d(sky_material(&mut materials, Color::srgb(0.86, 0.84, 0.92), false)),
+            MeshMaterial3d(sky_material(&mut materials, pale, false)),
             Transform::from_translation(moon * (SKY - 120.0)),
             NotShadowCaster,
         ));
@@ -286,14 +262,13 @@ fn follow_camera(camera: Single<&Transform, (With<Camera3d>, Without<SkyAnchor>)
     sky.translation = camera.translation;
 }
 
-/// The inside of a sphere, shaded from the horizon to the zenith, and warmed low in the sky around
-/// the sun.
-fn dome(sky: &Sky) -> Mesh {
-    let mut mesh = Sphere::new(SKY).mesh().uv(64, 32);
+/// Shade the inside of the sky's sphere from the horizon to the zenith, and warm it low in the sky
+/// around the sun.
+pub fn paint_dome(mesh: &mut Mesh, sky: &Sky) {
     let horizon = sky.horizon.to_linear().to_vec3();
     let zenith = sky.zenith.to_linear().to_vec3();
     let glow = sky.glow.to_linear().to_vec3();
-    let below = Color::srgb(0.46, 0.66, 0.70).to_linear().to_vec3();
+    let below = horizon * 0.6;
     let sun_bearing = sky.toward_sun.with_y(0.0).normalize();
     let colours: Vec<[f32; 4]> = match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
         Some(VertexAttributeValues::Float32x3(positions)) => positions
@@ -312,7 +287,6 @@ fn dome(sky: &Sky) -> Mesh {
         _ => Vec::new(),
     };
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-    mesh
 }
 
 /// A gas giant: a sphere in soft bands of cream, rose and violet.
@@ -475,19 +449,3 @@ impl MaterialExtension for Sway {
 }
 
 pub type SwayMaterial = ExtendedMaterial<StandardMaterial, Sway>;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_afternoon_sun_is_low_in_the_west() {
-        let sky = Sky::of(Light::Afternoon);
-        let elevation = sky.toward_sun.y.asin().to_degrees();
-        assert!((20.0..40.0).contains(&elevation), "{elevation} degrees");
-        assert!(sky.toward_sun.x < 0.0, "west is -x");
-        // The sun is warmer than the sky's light in the shadows.
-        let (sun, fill) = (sky.sun.to_srgba(), sky.fill.to_srgba());
-        assert!(sun.red > sun.blue && fill.blue > fill.red);
-    }
-}

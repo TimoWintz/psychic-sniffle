@@ -18,10 +18,15 @@
 //!   second island, the north island; the builders' bridge over the channel wakes when the casket lands;
 //! - the tiller lands beside the tilting launcher, which fires it north over the ridge into the landing circle on the quay;
 //! - past the circle, the quay and a slipway, with the builders' skiff on it, run down to the strait, through the north gate.
+//!
+//! That is chapter 1.1's route. Chapter 1.2's is a second branch of the same road, a loop round the
+//! landing site: see [`crate::branch`].
 
-use crate::state::PUZZLES;
+use crate::branch::{self, Branch};
+use crate::state::{CHAPTERS, FIRST_LIGHT, HELM, PER_CHAPTER, PUZZLES, Stages};
 use crate::voxel::{VoxelWorld, fbm, hash01, smoothstep};
 use bevy::prelude::*;
+use physics_core::first_light::Ch2Layout;
 use physics_core::materials::Material;
 use physics_core::puzzle::{Ch1Layout, Instance, PuzzleKind};
 use std::collections::HashSet;
@@ -147,8 +152,10 @@ pub struct Sites {
     pub lantern_machine: Vec<usize>,
     /// The ancient road and what wakes along it.
     pub way: Way,
-    /// The beam, the chapter's side-machine off the road.
+    /// The beam, chapter 1.1's side-machine off the road.
     pub beam: BeamSite,
+    /// Where chapter 1.2's machines stand, on the second branch of the road.
+    pub branch: Branch,
 }
 
 /// The beam: the builders' side-machine north of the railway, between the wreck and the quarry
@@ -188,8 +195,21 @@ impl BeamSite {
     }
 }
 
-/// How many machines stand along the way: the five stations, then the north gate.
-pub const MACHINES: usize = PUZZLES + 1;
+/// How many machines stand along the way: every puzzle's station, by its number; then where each
+/// chapter's road ends, the north gate for 1.1 and the skiff for 1.2.
+pub const MACHINES: usize = PUZZLES + CHAPTERS;
+pub const NORTH_GATE: usize = PUZZLES + HELM;
+pub const SKIFF: usize = PUZZLES + FIRST_LIGHT;
+
+/// The machine at a place along a chapter's road: its stations in order, then its end.
+pub fn machine_at(chapter: usize, place: usize) -> usize {
+    if place < PER_CHAPTER { chapter * PER_CHAPTER + place } else { PUZZLES + chapter }
+}
+
+/// The chapter whose road a machine stands on, and its place along it.
+pub fn along_the_way(machine: usize) -> (usize, usize) {
+    if machine < PUZZLES { crate::state::place_of(machine) } else { (machine - PUZZLES, PER_CHAPTER) }
+}
 
 /// How tall the seal in the pass through the spine stands, and the spine itself at its lowest: more
 /// than the avatar can climb on any planet the layouts draw.
@@ -202,7 +222,8 @@ const PASS_X: i32 = RIDGE_X + 14;
 /// gravity (6.5 m/s²), lifts its feet less than three blocks.
 const UNCLIMBABLE: i32 = 3;
 
-/// The ancient road from the wreck to the north gate, and its machines. The island is built with all
+/// The ancient road from the wreck to the north gate, with its second branch round the landing site, and
+/// its machines. The island is built with all
 /// of it awake; `waking` puts it to sleep and wakes it again as the puzzles pass.
 ///
 /// Each machine's quartz comes in two sets. Its **wake** set lights when the light running up the
@@ -211,15 +232,18 @@ const UNCLIMBABLE: i32 = 3;
 /// tower to the top, both banks of the channel, the landing circle).
 #[derive(Clone, Debug)]
 pub struct Way {
-    /// Where each machine stands, where the light running up the road ends: the five consoles, then
-    /// the north gate.
+    /// Where each machine stands, where the light running up the road ends: the consoles, then the north
+    /// gate and the skiff.
     pub machines: [Vec3; MACHINES],
     /// The quartz that lights as each machine wakes.
     pub wake: [Vec<IVec3>; MACHINES],
     /// The quartz that lights when each machine's job is done, lowest first.
     pub done: [Vec<IVec3>; MACHINES],
-    /// Run `i` of the inlay carries the light from machine `i` to machine `i + 1`.
-    pub runs: [Inlay; MACHINES - 1],
+    /// Run `i` of the inlay carries the light on from puzzle `i`'s machine to the next along its road.
+    pub runs: [Inlay; PUZZLES],
+    /// The second branch: from the supply rail back past the wreck to the pile. The light runs along it
+    /// while it runs along the first run, when the tutorial is done.
+    pub fork: Inlay,
     /// The steps up the back of the outcrop: they rise as the ledge's machine wakes.
     pub ramp: Stonework,
     /// The stone gate's leaf, in the rail between its posts: it sinks as the haul track's wakes.
@@ -230,6 +254,8 @@ pub struct Way {
     /// The builders' bridge over the channel to the north island: it rises as the casket lands on the
     /// platform, before the light runs over it to the tilting launcher.
     pub bridge: Stonework,
+    /// The stand by the bay, which rises as its machine wakes.
+    pub stand: Stonework,
     /// The bridge's two cables, which are not blocks (see `waking`).
     pub cables: Vec<Cable>,
     /// Foot of the stone gate, in the rail between its posts.
@@ -241,14 +267,15 @@ pub struct Way {
     pub crane_pivot: Vec3,
 }
 
-/// Stone of the way that comes and goes, step by step: it stands from `stage` on if it `rises`,
-/// and until `stage` if it sinks. Its cells are listed with what each one is when it stands.
+/// Stone of the way that comes and goes, step by step: it stands from its chapter's `stage` on if it
+/// `rises`, and until that stage if it sinks. Its cells are listed with what each one is when it stands.
 #[derive(Clone, Debug, Default)]
 pub struct Stonework {
     pub cells: Vec<(IVec3, Material)>,
     /// The step each cell comes in at, rising, or goes at, sinking from the last step down. When
     /// empty, the steps are its layers, from the lowest.
     pub steps: Vec<i32>,
+    pub chapter: usize,
     pub stage: usize,
     pub rises: bool,
     /// Whether it moves while the machine whose job was just done lights up, before the light runs on
@@ -259,15 +286,15 @@ pub struct Stonework {
 
 impl Way {
     /// All the way's stonework that comes and goes.
-    pub fn stonework(&self) -> [&Stonework; 4] {
-        [&self.ramp, &self.leaf, &self.seal, &self.bridge]
+    pub fn stonework(&self) -> [&Stonework; 5] {
+        [&self.ramp, &self.leaf, &self.seal, &self.bridge, &self.stand]
     }
 }
 
 impl Stonework {
-    /// Whether it stands at a stage.
-    pub fn stands(&self, stage: usize) -> bool {
-        if self.rises { stage >= self.stage } else { stage < self.stage }
+    /// Whether it stands once each chapter is at its stage.
+    pub fn stands(&self, stages: Stages) -> bool {
+        (stages[self.chapter] >= self.stage) == self.rises
     }
 
     /// The step at which cell `i` comes or goes.
@@ -327,7 +354,7 @@ impl Inlay {
     }
 
     /// Carry on along another stretch, which starts where this one ends.
-    fn then(mut self, more: Inlay) -> Inlay {
+    pub fn then(mut self, more: Inlay) -> Inlay {
         let offset = self.length() + self.line.last().zip(more.line.first()).map_or(0.0, |(a, b)| a.distance(*b));
         self.cells.extend(more.cells.into_iter().map(|(c, s)| (c, s + offset)));
         self.line.extend(more.line);
@@ -545,13 +572,13 @@ fn distance_to_segment(p: Vec2, a: Vec2, b: Vec2) -> f32 {
 
 /// An axis-aligned rectangle of columns, both corners inclusive.
 #[derive(Clone, Copy, Debug)]
-struct Rect {
-    min: IVec2,
-    max: IVec2,
+pub struct Rect {
+    pub min: IVec2,
+    pub max: IVec2,
 }
 
 impl Rect {
-    const fn new(x0: i32, z0: i32, x1: i32, z1: i32) -> Self {
+    pub const fn new(x0: i32, z0: i32, x1: i32, z1: i32) -> Self {
         Rect { min: IVec2::new(x0, z0), max: IVec2::new(x1, z1) }
     }
 
@@ -588,7 +615,7 @@ impl Plan {
         let line_end = route.haul_x + Ch1Layout::HAUL_LENGTH as i32 + 6;
         let pad = layout.pad_centre.floor() as i32;
         let width = layout.channel_width as i32;
-        let zones = vec![
+        let mut zones = vec![
             // Landing site: wreck, spawn, the rail's start and its station.
             Rect::new(route.rail_x - 22, line - 14, route.rail_x + 4, line + 3),
             // The railway and the crawler's stadium loop behind the haul track.
@@ -611,6 +638,8 @@ impl Plan {
             // The beam, its pile and the path down to the road.
             Rect::new(route.beam().x - 8, route.beam().y - 4, route.beam().x + 17, line - 3),
         ];
+        // Chapter 1.2's come last, and leave the ground of every site above as it was.
+        zones.extend(branch::zones(line));
         // Each side view looks across its line from one side: the railway's from the south, the
         // launchers' (which fire north) from the east.
         let corridors = vec![
@@ -619,10 +648,11 @@ impl Plan {
             channel.rect(-6, 0, Ch1Layout::CHANNEL_RUN as i32 + 6, 90),
             ridge.rect(-6, 0, pad + 43, 90),
         ];
-        let views = vec![
+        let mut views = vec![
             Rect::new(route.rail_x - 6, line + 2, line_end + 4, WORLD_SIZE.z),
             Rect::new(route.quarry.x - 8, route.quarry.y + 2, route.quarry.x + 18, WORLD_SIZE.z),
         ];
+        views.extend(branch::views(line));
         // The bay comes in short of the quay, the ridge and the sea-cliff quarry on the east, and stops a
         // shore's width north of the landing site.
         let bay = Vec2::new((RIDGE_X - 14) as f32, (line - 14 - 22) as f32);
@@ -686,7 +716,7 @@ impl Plan {
     }
 }
 
-pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
+pub fn build(layout: &Ch1Layout, light: &Ch2Layout) -> (VoxelWorld, Sites) {
     let route = Route::new(layout);
     let plan = Plan::new(layout, &route);
     let mut world = VoxelWorld::new(WORLD_SIZE);
@@ -908,7 +938,7 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
     world.fill(IVec3::new(RIDGE_X - 8, GROUND - 1, yard_north), IVec3::new(RIDGE_X + 8, GROUND - 1, yard_south), Material::Limestone);
     for (x, z) in [(RIDGE_X - 10, yard_south + 1), (RIDGE_X + 10, yard_south + 1), (RIDGE_X - 10, yard_north - 1), (RIDGE_X + 10, yard_north - 1)] {
         lanterns.push(Vec3::new(x as f32 + 0.5, ground, z as f32 + 0.5));
-        lantern_machine.push(MACHINES - 1);
+        lantern_machine.push(NORTH_GATE);
     }
     // The builders' skiff lies at the quay's north end, at the head of the slipway.
     let slipway = route.slipway();
@@ -1027,16 +1057,24 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
             ],
         ),
     ];
+    // Chapter 1.2's branch, round the landing site.
+    let laid = branch::lay(&mut world, light, row, rail_x, wreck, near_end.x, slipway);
+    pins.extend(laid.pins);
+
     // Each machine's console, with one of the builders' lamps beside it (see `stations`).
-    let stations = [station0, station_haul, station1, station2, station3];
-    let lamps = [IVec2::new(-2, -2), IVec2::new(2, -2), IVec2::new(-2, 0), IVec2::new(2, 2), IVec2::new(2, 2)];
+    let helm = [station0, station_haul, station1, station2, station3];
+    let helm_lamps = [IVec2::new(-2, -2), IVec2::new(2, -2), IVec2::new(-2, 0), IVec2::new(2, 2), IVec2::new(2, 2)];
+    let of_both = |a: [IVec3; PER_CHAPTER], b: [IVec3; PER_CHAPTER]| std::array::from_fn(|p| if p < PER_CHAPTER { a[p] } else { b[p - PER_CHAPTER] });
+    let stations: [IVec3; PUZZLES] = of_both(helm, laid.consoles);
+    let lamps: Vec<IVec2> = helm_lamps.into_iter().chain(laid.lanterns).collect();
     for (i, console) in stations.into_iter().enumerate() {
         lanterns.push(console.as_vec3() + Vec3::new(lamps[i].x as f32 + 0.5, 0.0, lamps[i].y as f32 + 0.5));
         lantern_machine.push(i);
     }
     // Anything standing on the road's inlay takes that cell out of its run: it is plain road under it.
-    let mut runs = runs;
-    for run in &mut runs {
+    let mut runs: Vec<Inlay> = runs.into_iter().chain(laid.runs).collect();
+    let mut fork = laid.fork;
+    for run in runs.iter_mut().chain([&mut fork]) {
         run.cells.retain(|&(c, _)| {
             let covered = world.is_solid(c + IVec3::Y);
             if covered && world.get(c) == Material::Quartz {
@@ -1086,6 +1124,7 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
     let bridge = Stonework {
         cells: bridge_cells.iter().map(|&(c, _)| (c, world.get(c))).collect(),
         steps: bridge_cells.iter().map(|&(_, step)| step).collect(),
+        chapter: HELM,
         stage: 4,
         rises: true,
         with_glow: true,
@@ -1107,14 +1146,20 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
     let mut first_done = marker_quartz;
     first_done.extend(prelude.cells.iter().map(|&(c, _)| c));
     let way = Way {
-        machines: std::array::from_fn(|i| if i < PUZZLES { stations[i].as_vec3() + Vec3::new(0.5, 0.0, 0.5) } else { north_gate }),
-        wake: [Vec::new(), gate_quartz, quarry_wake_quartz, Vec::new(), breech_quartz, north_quartz],
-        done: [first_done, crane_quartz, by_height(quarry_done_quartz), channel_quartz, circle_quartz, Vec::new()],
-        runs,
+        machines: std::array::from_fn(|i| match i {
+            NORTH_GATE => north_gate,
+            SKIFF => slipway,
+            i => stations[i].as_vec3() + Vec3::new(0.5, 0.0, 0.5),
+        }),
+        wake: machine_sets([Vec::new(), gate_quartz, quarry_wake_quartz, Vec::new(), breech_quartz], laid.wake, north_quartz),
+        done: machine_sets([first_done, crane_quartz, by_height(quarry_done_quartz), channel_quartz, circle_quartz], laid.done, Vec::new()),
+        runs: runs.try_into().expect("a run for every puzzle"),
+        fork,
         ramp,
         leaf,
         seal,
         bridge,
+        stand: laid.stand,
         cables,
         stone_gate,
         north_gate,
@@ -1161,8 +1206,22 @@ pub fn build(layout: &Ch1Layout) -> (VoxelWorld, Sites) {
         lantern_machine,
         way,
         beam,
+        branch: laid.sites,
     };
     (world, sites)
+}
+
+/// The quartz of every machine, in the order of [`machine_at`]: the stations of both chapters, the north
+/// gate, and the skiff, whose lights are not blocks.
+fn machine_sets(helm: [Vec<IVec3>; PER_CHAPTER], first_light: [Vec<IVec3>; PER_CHAPTER], gate: Vec<IVec3>) -> [Vec<IVec3>; MACHINES] {
+    let all: Vec<Vec<IVec3>> = helm.into_iter().chain(first_light).chain([gate, Vec::new()]).collect();
+    all.try_into().expect("a set for every machine")
+}
+
+/// The island of a seed, for tests.
+#[cfg(test)]
+pub fn build_seed(seed: u64) -> (VoxelWorld, Sites) {
+    build(&Ch1Layout::generate(seed), &Ch2Layout::generate(seed))
 }
 
 /// Walking from `from` towards `towards`, the last column of dry land before the sea, on its surface.
@@ -1697,7 +1756,7 @@ fn spine(world: &mut VoxelWorld, row: i32, pocket_top: i32, channel_x: i32, ridg
 /// turf here and there at its edges, with quartz set down its middle. It lies flush in the ground,
 /// over turf and the ramp's steps; the castaway's plates, the rails and the marks are left as they
 /// are. Returns the stretch of inlay it laid, in order along the line.
-fn road(world: &mut VoxelWorld, points: &[(i32, i32)]) -> Inlay {
+pub fn road(world: &mut VoxelWorld, points: &[(i32, i32)]) -> Inlay {
     let line: Vec<Vec2> = points.iter().map(|&(x, z)| Vec2::new(x as f32 + 0.5, z as f32 + 0.5)).collect();
     let mut inlay = Inlay { line: line.clone(), cells: Vec::new() };
     let mut walked = 0.0;
@@ -1916,7 +1975,7 @@ mod tests {
     fn the_beam_stands_clear_on_flat_ground_with_its_pile_a_walk_away() {
         use physics_core::beam::{Arm, SEATS};
         for seed in 0..60 {
-            let (world, sites) = build(&Ch1Layout::generate(seed));
+            let (world, sites) = build_seed(seed);
             let beam = &sites.beam;
             let (x, row) = (beam.pivot.x.floor() as i32, beam.row());
             // Flat ground all along it, and nothing but its post in the way of its swing.
@@ -1960,7 +2019,7 @@ mod tests {
     fn the_island_matches_what_the_simulator_assumes() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
 
             let channel = Instance::new(PuzzleKind::Channel, &layout).profile().unwrap();
             assert_eq!(columns(&world, &sites.channel_launch, channel.heights.len()), channel.heights, "seed {seed}: channel");
@@ -1968,8 +2027,8 @@ mod tests {
             // round the ledge launcher's level run, and the seal is east of it.
             let ridge = Instance::new(PuzzleKind::Ridge, &layout).profile().unwrap();
             let mut sleeping = world.clone();
-            for stage in 0..=crate::state::PUZZLES {
-                crate::waking::settle(&mut sleeping, &sites.way, stage);
+            for stage in 0..=PER_CHAPTER {
+                crate::waking::settle(&mut sleeping, &sites.way, [stage, stage]);
                 assert_eq!(columns(&sleeping, &sites.channel_launch, channel.heights.len()), channel.heights, "seed {seed}: channel at stage {stage}");
                 assert_eq!(columns(&sleeping, &sites.ridge_launch, ridge.heights.len()), ridge.heights, "seed {seed}: ridge at stage {stage}");
             }
@@ -2000,7 +2059,7 @@ mod tests {
     fn targets_are_marked_and_stations_are_reachable() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let ground = GROUND as f32;
             let below = |p: Vec3| world.get((p - Vec3::Y * 0.5).floor().as_ivec3());
 
@@ -2031,13 +2090,13 @@ mod tests {
         let hull = crate::intro::Mainland::wreck();
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let flat = |p: Vec3| p.xz();
 
-            // Each station is nearer the skiff than the one before it, and the wreck is the farthest
-            // point of all: walking the chapter is walking towards the goal.
+            // Each station of the helm's chapter is nearer the skiff than the one before it, and the wreck
+            // is the farthest point of all: walking the chapter is walking towards the goal.
             let mut last = flat(sites.wreck).distance(flat(sites.slipway));
-            for (i, console) in sites.stations.iter().enumerate() {
+            for (i, console) in sites.stations[..PER_CHAPTER].iter().enumerate() {
                 let here = console.as_vec3().xz().distance(flat(sites.slipway));
                 assert!(here < last, "seed {seed}: station {i} is no nearer the skiff ({here} after {last})");
                 last = here;
@@ -2072,7 +2131,7 @@ mod tests {
     fn one_railway_carries_the_cart_from_the_supply_rail_to_the_haul_track() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             assert_eq!(sites.haul_start.z, sites.rail_start.z, "the haul track continues the rail");
             assert_eq!(sites.haul_direction, Vec3::X, "and runs the same way");
             // The rail is steel all the way from the start to the buffer.
@@ -2107,7 +2166,7 @@ mod tests {
         let shortest = *seeds.iter().min_by_key(|s| reach(s)).unwrap();
         for seed in [0, 7, 42, 199, longest, shortest] {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             for x in 0..WORLD_SIZE.x {
                 for z in [0, WORLD_SIZE.z - 1] {
                     assert!((world.surface(x, z) as f32) < SEA_LEVEL, "seed {seed}: land at the world's edge ({x}, {z})");
@@ -2134,14 +2193,14 @@ mod tests {
     fn the_bridge_spans_the_channel_level_with_both_banks() {
         for seed in 0..100 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let (bridge, launch) = (&sites.way.bridge, sites.channel_launch);
             let deck: Vec<IVec3> = bridge.cells.iter().map(|&(c, _)| c).filter(|c| c.y == GROUND - 1).collect();
             assert_eq!(deck.len(), 3 * layout.channel_width as usize, "seed {seed}: the deck spans the channel, three wide");
             // Asleep, the deck's columns are deep water; awake, the deck is flush with both banks, and
             // nothing but water is under it.
             let mut asleep = world.clone();
-            crate::waking::settle(&mut asleep, &sites.way, 0);
+            crate::waking::settle(&mut asleep, &sites.way, [0, 0]);
             for c in &deck {
                 assert!(too_deep(asleep.surface(c.x, c.z)), "seed {seed}: {c} is not over deep water");
                 assert_eq!(world.surface(c.x, c.z), GROUND, "seed {seed}: the deck at {c}");
@@ -2167,7 +2226,7 @@ mod tests {
     fn the_blocks_have_room_on_the_ledge() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let ledge_top = GROUND + layout.ledge_h as i32;
             let out = sites.channel_launch.direction.as_ivec3();
             // The jack frame's column is clear all the way up, and stands on the ledge at the rim.
@@ -2199,7 +2258,7 @@ mod tests {
     fn the_ramp_up_the_outcrop_climbs_one_block_at_a_time() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let ledge = sites.channel_launch.origin;
             let back = -sites.channel_launch.direction;
             // Columns walking up the ramp from 30 blocks back to the rim.
@@ -2222,7 +2281,7 @@ mod tests {
     fn the_supply_rail_is_clear_and_measures_true() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let pin = |label: &str| sites.pins.iter().find(|p| p.label == label).unwrap().position;
             let (start, marker) = (pin("Rail cart: starting point"), pin("Rail marker: centre"));
 
@@ -2264,7 +2323,7 @@ mod tests {
     fn the_haul_track_is_clear_and_measures_true() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let pin = |label: &str| sites.pins.iter().find(|p| p.label == label).unwrap().position;
             let across = |a: Vec3, b: Vec3| (b - a).with_y(0.0).dot(sites.haul_direction);
             let start = pin("Haul cart: front coupler");
@@ -2313,7 +2372,7 @@ mod tests {
     fn the_quarry_drops_into_deep_cove_water() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let pile = sites.stone_pile.floor().as_ivec3();
             assert!(world.is_solid(pile - IVec3::Y), "seed {seed}: the stone pile floats");
             assert!(!world.is_solid(pile) && !world.is_solid(pile + IVec3::Y), "seed {seed}: the stone pile is buried");
@@ -2332,15 +2391,25 @@ mod tests {
     fn the_way_runs_from_each_machine_to_the_next() {
         for seed in 0..200 {
             let layout = Ch1Layout::generate(seed);
-            let (world, sites) = build(&layout);
+            let (world, sites) = build(&layout, &Ch2Layout::generate(seed));
             let way = &sites.way;
-            for (i, run) in way.runs.iter().enumerate() {
+            let next = |run: usize| {
+                let (chapter, place) = along_the_way(run);
+                machine_at(chapter, place + 1)
+            };
+            let forked = (PUZZLES, &way.fork, way.machines[0], way.machines[machine_at(FIRST_LIGHT, 0)]);
+            let stretches = way.runs.iter().enumerate().map(|(i, run)| (i, run, way.machines[i], way.machines[next(i)])).chain([forked]);
+            for (i, run, from, to) in stretches {
                 let start = run.at(0.0);
                 let end = run.at(run.length());
-                let (from, to) = (way.machines[i].xz(), way.machines[i + 1].xz());
+                let (from, to) = (from.xz(), to.xz());
                 assert!(start.distance(from) < 6.0, "seed {seed}: run {i} starts {} m from its machine", start.distance(from));
+                // The cradle's run closes the loop at the supply rail; the stand rises right beside the cradle.
+                let to = if i == machine_at(FIRST_LIGHT, 3) { sites.rail_start.xz() } else { to };
                 assert!(end.distance(to) < 6.0, "seed {seed}: run {i} ends {} m from the next machine", end.distance(to));
-                assert!(run.cells.len() as f32 > run.length() * 0.5, "seed {seed}: run {i} is mostly gaps");
+                // Over the break the light has only the ship's cable to run along.
+                let bare = if i == machine_at(FIRST_LIGHT, 2) { sites.branch.near_post.distance(sites.branch.far_post) + 1.0 } else { 0.0 };
+                assert!(run.cells.len() as f32 > (run.length() - bare) * 0.5, "seed {seed}: run {i} is mostly gaps");
                 // The cells are in order along the line, set flush in the road, and quartz.
                 assert!(run.cells.windows(2).all(|w| w[0].1 <= w[1].1), "seed {seed}: run {i} is out of order");
                 for &(cell, _) in &run.cells {
@@ -2348,7 +2417,8 @@ mod tests {
                     assert!(!world.is_solid(cell + IVec3::Y), "seed {seed}: run {i} is buried at {cell}");
                 }
             }
-            for i in 0..MACHINES {
+            // The skiff's lights are its own, not blocks.
+            for i in (0..MACHINES).filter(|&i| i != SKIFF) {
                 let quartz: Vec<IVec3> = way.wake[i].iter().chain(&way.done[i]).copied().collect();
                 assert!(!quartz.is_empty(), "seed {seed}: machine {i} has no quartz");
                 assert!(quartz.iter().all(|&q| world.get(q) == Material::Quartz), "seed {seed}: machine {i}");
@@ -2360,7 +2430,8 @@ mod tests {
             }
             // No cell belongs to two stretches, or to a stretch and a machine.
             let mut seen = std::collections::HashSet::new();
-            let all = way.runs.iter().flat_map(|r| r.cells.iter().map(|&(c, _)| c)).chain(way.wake.iter().chain(&way.done).flatten().copied());
+            let all =
+                way.runs.iter().chain([&way.fork]).flat_map(|r| r.cells.iter().map(|&(c, _)| c)).chain(way.wake.iter().chain(&way.done).flatten().copied());
             for cell in all {
                 assert!(seen.insert(cell), "seed {seed}: {cell} is lit twice");
             }
@@ -2384,7 +2455,7 @@ mod tests {
         // castaway's eyes to the skiff on its slipway, or out over the strait to the main hull.
         let hull = crate::intro::Mainland::wreck() + Vec3::Y * 6.0;
         for seed in 0..200 {
-            let (world, sites) = build(&Ch1Layout::generate(seed));
+            let (world, sites) = build_seed(seed);
             let eye = sites.spawn + Vec3::Y * 1.6;
             let skiff = sites.slipway + Vec3::Y * 1.0;
             let to_skiff = skiff - eye;

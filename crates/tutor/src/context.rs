@@ -202,7 +202,7 @@ impl TutorContext {
             // it gives, in metres. Guard each stack's speed closely, and the speeds across all of them
             // in m/s.
             secrets.clear();
-            let layout = &instance.layout;
+            let layout = instance.helm();
             let stacks = layout.channel_stacks();
             for stack in stacks.clone() {
                 let stack_f = stack as f64;
@@ -217,7 +217,7 @@ impl TutorContext {
         }
         if instance.kind == PuzzleKind::Ridge {
             // Many angle and speed pairs work here, so guard the whole working window.
-            let layout = &instance.layout;
+            let layout = instance.helm();
             let (min, max) = layout.ridge_angle_window();
             let speed_at = |angle: f64| physics_core::ballistics::level_speed(layout.pad_centre, angle, layout.g);
             secrets.push(Secret::between(min.to_degrees(), max.to_degrees()).before(ANGLE_WORDS));
@@ -236,7 +236,7 @@ impl TutorContext {
             }
         }
         if instance.kind == PuzzleKind::Ridge {
-            known_numbers.push(instance.layout.v_max);
+            known_numbers.push(instance.helm().v_max);
         }
         if instance.kind == PuzzleKind::Chase {
             // The haul cart's rating, printed on the station.
@@ -244,7 +244,7 @@ impl TutorContext {
         }
         if instance.kind == PuzzleKind::Channel {
             // On the launcher's rating plate, in plain view.
-            known_numbers.extend([instance.layout.channel_speed_min, instance.layout.channel_speed_max]);
+            known_numbers.extend([instance.helm().channel_speed_min, instance.helm().channel_speed_max]);
         }
         // The experiment's question and choices are on the player's screen (the ridge's names its
         // two angles, which may fall inside the working window).

@@ -273,7 +273,6 @@ mod tests {
     use super::*;
     use crate::island;
     use crate::voxel::VoxelWorld;
-    use physics_core::puzzle::Ch1Layout;
 
     fn solid_below(world: &VoxelWorld, at: Vec3) -> bool {
         world.is_solid((at - Vec3::Y * 0.5).floor().as_ivec3())
@@ -282,8 +281,7 @@ mod tests {
     #[test]
     fn gauges_stand_on_solid_ground_beside_their_launchers() {
         for seed in 0..40 {
-            let layout = Ch1Layout::generate(seed);
-            let (world, sites) = island::build(&layout);
+            let (world, sites) = island::build_seed(seed);
             for site in [sites.channel_launch, sites.ridge_launch] {
                 let foot = gauge_foot(&site);
                 assert!(solid_below(&world, foot), "seed {seed}: the gauge at {foot} has nothing under it");

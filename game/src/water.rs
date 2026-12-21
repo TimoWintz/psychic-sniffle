@@ -8,8 +8,8 @@
 use crate::carry::DirtyCells;
 use crate::graphics::Quality;
 use crate::island::SEA_LEVEL;
-use crate::scenery::Sky;
-use crate::state::{BuildWorld, Game};
+use crate::sky::{Sky, SkyNow};
+use crate::state::BuildWorld;
 use crate::voxel::VoxelWorld;
 use bevy::asset::{RenderAssetUsages, embedded_asset};
 use bevy::image::ImageSampler;
@@ -34,6 +34,9 @@ pub struct WaterLook {
     /// The sky the water reflects: at the horizon and overhead.
     pub horizon: Vec4,
     pub zenith: Vec4,
+    /// The horizon under the sun, and the bearing of the sun over the water.
+    pub glow: Vec4,
+    pub sunward: Vec4,
     /// The map's width and depth in metres, the depth that its red channel's 1 stands for, and the
     /// reach of its green channel.
     pub extent: Vec4,
@@ -55,6 +58,26 @@ impl MaterialExtension for WaterSurface {
     }
 }
 
+impl WaterLook {
+    /// Take the colours of the sky it reflects.
+    fn mirror(&mut self, sky: &Sky) {
+        self.horizon = linear(sky.horizon, 1.0);
+        self.zenith = linear(sky.zenith, 1.0);
+        self.glow = linear(sky.glow, 1.0);
+        self.sunward = sky.toward_sun.with_y(0.0).normalize().extend(0.0);
+    }
+}
+
+fn linear(c: Color, alpha: f32) -> Vec4 {
+    c.to_linear().to_vec3().extend(alpha)
+}
+
+fn mirror_the_sky(now: Res<SkyNow>, mut materials: ResMut<Assets<WaterMaterial>>) {
+    for (_, material) in materials.iter_mut() {
+        material.extension.look.mirror(&now.0);
+    }
+}
+
 pub type WaterMaterial = ExtendedMaterial<StandardMaterial, WaterSurface>;
 
 /// The map's image, and which columns are dry, for working parts of it out again.
@@ -72,7 +95,7 @@ impl Plugin for WaterPlugin {
         app.add_plugins(MaterialPlugin::<WaterMaterial>::default())
             .add_systems(Startup, spawn)
             .add_systems(BuildWorld, refresh_all)
-            .add_systems(Update, follow_the_land.before(crate::scenery::rebuild_chunks));
+            .add_systems(Update, (follow_the_land.before(crate::scenery::rebuild_chunks), mirror_the_sky.run_if(resource_changed::<SkyNow>)));
     }
 }
 
@@ -142,7 +165,7 @@ fn spawn(
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<WaterMaterial>>,
     world: Res<VoxelWorld>,
-    game: Res<Game>,
+    now: Res<SkyNow>,
     quality: Res<Quality>,
 ) {
     let size = IVec2::new(world.size.x, world.size.z);
@@ -159,16 +182,17 @@ fn spawn(
     map.sampler = ImageSampler::linear();
     let image = images.add(map);
 
-    let sky = Sky::of(game.chapter.light);
-    let linear = |c: Color, alpha: f32| c.to_linear().to_vec3().extend(alpha);
-    let look = WaterLook {
+    let mut look = WaterLook {
         shallow: linear(Color::srgb(0.30, 0.80, 0.76), 0.45),
         deep: linear(Color::srgb(0.05, 0.33, 0.42), 0.92),
         foam: linear(Color::srgb(0.93, 0.97, 0.96), 1.0),
-        horizon: linear(sky.horizon, 1.0),
-        zenith: linear(sky.zenith, 1.0),
+        horizon: Vec4::ZERO,
+        zenith: Vec4::ZERO,
+        glow: Vec4::ZERO,
+        sunward: Vec4::ZERO,
         extent: Vec4::new(size.x as f32, size.y as f32, DEEPEST, REACH),
     };
+    look.mirror(&now.0);
     let material = materials.add(WaterMaterial {
         base: StandardMaterial {
             base_color: Color::WHITE,

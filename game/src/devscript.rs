@@ -32,7 +32,7 @@ use crate::island::Sites;
 use crate::player::{OrbitCamera, Player, Shore};
 use crate::ruler::{Ruler, pick_at};
 use crate::sim::{Request, Sim};
-use crate::state::{Game, Mode, Ui};
+use crate::state::{Game, HELM, Mode, Ui};
 use crate::voxel::VoxelWorld;
 use crate::waking::{Timeline, Waking};
 use bevy::prelude::*;
@@ -314,7 +314,7 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
     let at_low_lip = sites.low_drop - Vec3::Z * 1.0;
     let at_cliff_lip = sites.cliff_drop - Vec3::Z * 1.0;
     // When things happen in each wake, to photograph them.
-    let wakes: Vec<Timeline> = (1..=crate::state::PUZZLES).map(|stage| Timeline::new(stage, &sites.way)).collect();
+    let wakes: Vec<Timeline> = (1..=crate::state::PER_CHAPTER).map(|stage| Timeline::new(HELM, stage, &sites.way)).collect();
     let mut steps = vec![
         Start,
         UntilPlaying { within: 10.0 },
@@ -842,7 +842,7 @@ fn way(sites: &Sites) -> Vec<Step> {
     // camera on its way home. At the casket's pass the bridge rises first, while both banks light,
     // and at the tiller's the seal sinks first, while the landing circle lights.
     for stage in [1, 3, 4, 5] {
-        let wake = Timeline::new(stage, way);
+        let wake = Timeline::new(HELM, stage, way);
         let mut moments = vec![wake.wake_starts() * 0.6, wake.wake_starts() + 0.6, wake.console_lights() + 0.4, wake.length() - 0.5];
         if stage >= 4 {
             moments.splice(0..0, [1.2, 2.4, 3.6]);
@@ -916,7 +916,7 @@ fn look(sites: &Sites) -> Vec<Step> {
         Watch(None),
     ]);
     // The first wake as the light runs up the road, and the machine waking.
-    let wake = Timeline::new(1, way);
+    let wake = Timeline::new(HELM, 1, way);
     steps.extend([
         Solve(1),
         UntilWakeAt { stage: 1, at: wake.wake_starts() * 0.6, within: 120.0 },
@@ -1170,9 +1170,9 @@ fn run(
             companion.advance_line();
         }
         Step::UntilWoken { stage, within } => {
-            if waking.shown != stage {
+            if waking.shown[HELM] != stage {
                 let left = within - time.delta_secs().min(1.0 / 20.0);
-                assert!(left > 0.0, "the way did not wake to stage {stage}: it shows {}", waking.shown);
+                assert!(left > 0.0, "the way did not wake to stage {stage}: it shows {}", waking.shown[HELM]);
                 script.steps.push_front(Step::UntilWoken { stage, within: left });
             }
         }
@@ -1253,14 +1253,14 @@ fn run(
         }
         Step::ExpectHeld(n) => assert_eq!(crate::beam::held(&game), n, "the beam's cases held"),
         Step::Quiz { page, question, right } => {
-            let concept = game.chapter.concept(page).unwrap_or_else(|| panic!("no page '{page}'"));
+            let concept = game.concept(page).unwrap_or_else(|| panic!("no page '{page}'"));
             let asked = &concept.quiz[question];
             let choice = if right { asked.answer } else { (asked.answer + 1) % asked.choices.len() };
             ui.open_page(page);
             ui.quiz_focus = Some(page.to_string());
             crate::handbook::pick(&mut game, &mut ui, page, question, choice);
         }
-        Step::ExpectQuizDone(page) => assert!(game.save.quiz_done(&game.chapter, page), "the quiz on '{page}' is not done: {:?}", game.save.quizzes.get(page)),
+        Step::ExpectQuizDone(page) => assert!(game.quiz_done(page), "the quiz on '{page}' is not done: {:?}", game.save.quizzes.get(page)),
         Step::Draft(puzzle, texts) => ui.drafts[puzzle] = texts,
         Step::Commit(puzzle) => sim.request = Some(Request::Commit(puzzle)),
         Step::CarryAt { feet, facing, expect } => {

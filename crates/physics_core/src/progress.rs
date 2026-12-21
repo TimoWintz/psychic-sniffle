@@ -222,7 +222,7 @@ mod tests {
         let value = &mut inputs.get_mut(key).unwrap().value;
         if kind == PuzzleKind::Channel && scale != 1.0 {
             // The dial turns only so far: a miss is the top or the bottom of its band.
-            let layout = &puzzle.layout;
+            let layout = puzzle.helm();
             *value = if scale < 1.0 { layout.channel_speed_min } else { layout.channel_speed_max };
         } else {
             *value *= scale;

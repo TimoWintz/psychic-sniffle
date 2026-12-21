@@ -20,9 +20,9 @@ impl Vernier {
     /// Send the player's message about `puzzle`, with a fresh snapshot of its state and the names of
     /// the places Vernier can point at.
     pub fn ask(&mut self, game: &Game, ui: &Ui, landmarks: &Landmarks, puzzle: usize, text: &str) -> bool {
-        let mut context = TutorContext::build(&game.chapter, game.def(puzzle), &game.instance(puzzle), &game.save, &ui.drafts[puzzle]);
+        let mut context = TutorContext::build(game.chapter_of(puzzle), game.def(puzzle), &game.instance(puzzle), &game.save, &ui.drafts[puzzle]);
         context.landmarks = landmarks.names();
-        context.tier_goal = game.tier.goal.clone();
+        context.tier_goal = game.curriculum.tier.goal.clone();
         self.conversations[puzzle].ask(&self.tutor, &context, text)
     }
 }

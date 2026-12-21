@@ -320,12 +320,12 @@ fn ambient(
     sites: Res<Sites>,
     waking: Res<Waking>,
     world: Res<VoxelWorld>,
-    (sim, ruler): (Res<Sim>, Res<Ruler>),
+    (sim, ruler, meter): (Res<Sim>, Res<Ruler>, Res<crate::meter::Meter>),
     camera: Single<&GlobalTransform, With<Camera3d>>,
     mut dice: ResMut<Dice>,
     live: Query<(), With<Particle>>,
 ) {
-    if sim.busy() || sim.watching() || ruler.active || live.iter().count() >= MOST_AMBIENT {
+    if sim.busy() || sim.watching() || ruler.active || meter.active || live.iter().count() >= MOST_AMBIENT {
         return;
     }
     let dt = time.delta_secs().min(0.1);

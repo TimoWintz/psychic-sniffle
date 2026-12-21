@@ -7,7 +7,6 @@ Chapter(
     domain: Mechanics,
     title: "The Pale Road",
     part: "Skiff's helm",
-    light: Afternoon,
     intro: "Your forward section came down across an ancient pale stone road. Silent stone machines line the way north to a stone hull on a slipway across the channel.",
     goal: "Follow the pale road north.",
     // Vernier's words. Spoken, so no digits; `look` is a place its eye holds while it speaks.
@@ -20,15 +19,21 @@ Chapter(
         Spoken(text: "The pass is open, and the boat's helm is glowing.", look: Some("The boat on the slipway")),
         Spoken(text: "Wait. When that gate lit, something answered my ping from the main hull. Faint, only for a second.", look: Some("The north gate")),
     ],
+    // The same, once chapter 1.2 has lit the skiff's lamps.
+    closing_last: [
+        Spoken(text: "The pass is open, and there's a helm glowing on that boat to go with its lamps.", look: Some("The boat on the slipway")),
+        Spoken(text: "Wait. When that gate lit, something answered my ping from the main hull. Faint, only for a second.", look: Some("The north gate")),
+    ],
     remarks: [
-        Remark(near: "The wreck", radius: 7.0, when: Always, line: Spoken(text: "My backup's running on those emergency cells. Strange that we came down right across this road.")),
+        Remark(near: "The wreck", radius: 7.0, when: Before("1.2.4"), line: Spoken(text: "My backup's running on those emergency cells. Strange that we came down right across this road.")),
         Remark(near: "Tilting launcher: release point", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "Still static from the main hull. Either my core's cold, or something here's blocking it.", look: Some("The main hull, across the strait"))),
         Remark(near: "The shore", radius: 10.0, when: After("1.1.4"), line: Spoken(text: "That gate's older than us, yet its beam points straight at our hull. Why?", look: Some("The main hull, across the strait"))),
         Remark(near: "Ledge launcher: release point", radius: 8.0, when: Before("1.1.3"), line: Spoken(text: "There's no bridge across, only this launcher aimed north.")),
         Remark(near: "The bridge", radius: 10.0, when: After("1.1.3"), line: Spoken(text: "My sensors still can't read those cables. They're the same light as the road.")),
         Remark(near: "Ridge: foot, near side", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "The boat's just past this ridge, and there's no climbing it.")),
         Remark(near: "The seal", radius: 8.0, when: Before("1.1.4"), line: Spoken(text: "Sealed solid. Whatever opens this isn't on our side.")),
-        Remark(near: "The boat on the slipway", radius: 12.0, when: After("1.1.4"), line: Spoken(text: "All stone, and its helm's awake. If the rest wakes too, maybe it'll carry us across.", look: Some("The main hull, across the strait"))),
+        Remark(near: "The boat on the slipway", radius: 12.0, when: All([After("1.1.4"), Before("1.2.5")]), line: Spoken(text: "All stone, and its helm's awake. If the rest wakes too, maybe it'll carry us across.", look: Some("The main hull, across the strait"))),
+        Remark(near: "The boat on the slipway", radius: 12.0, when: All([After("1.1.4"), After("1.2.5")]), line: Spoken(text: "Helm and lamps, both of them ours to use. I keep catching myself planning the crossing.", look: Some("The main hull, across the strait"))),
         Remark(near: "The beam", radius: 9.0, when: Before("1.1.s1"), line: Spoken(text: "There's another console out here off the road, and it's lit.")),
         Remark(near: "The beam", radius: 9.0, when: After("1.1.s1"), line: Spoken(text: "That beam didn't haul anything or open a gate. Makes you wonder what this road is testing.")),
     ],

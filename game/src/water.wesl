@@ -17,6 +17,9 @@ struct WaterLook {
     foam: vec4<f32>,
     horizon: vec4<f32>,
     zenith: vec4<f32>,
+    // The horizon under the sun, and the sun's bearing.
+    glow: vec4<f32>,
+    sunward: vec4<f32>,
     // Map width and depth in metres, the depth its red 1 stands for, the reach of its green.
     extent: vec4<f32>,
 }
@@ -90,7 +93,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let ndv = clamp(dot(n, pbr_input.V), 0.0, 1.0);
     let fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
     let r = reflect(-pbr_input.V, n);
-    let sky = mix(look.horizon.rgb, look.zenith.rgb, pow(clamp(r.y, 0.0, 1.0), 0.6));
+    let up = clamp(r.y, 0.0, 1.0);
+    // Warmed under the sun, as the dome is (scenery.rs).
+    let facing = max(dot(normalize(vec2(r.x, r.z) + vec2(1e-5)), look.sunward.xz), 0.0);
+    let warmth = pow(facing, 3.0) * pow(1.0 - up, 2.5) * 0.85;
+    let sky = mix(mix(look.horizon.rgb, look.glow.rgb, warmth), look.zenith.rgb, pow(up, 0.6));
     let seen = fresnel * (1.0 - foam) * 0.55;
     out.color = vec4(mix(out.color.rgb, sky, seen), mix(out.color.a, 1.0, seen));
 

@@ -6,7 +6,8 @@
 //! without answering a puzzle. Their motion is worked out in closed form by [`tracks`], which is pure
 //! and tested; drawing only turns it into shapes.
 
-use crate::state::{Anim, Game, Ui};
+use crate::pictures;
+use crate::state::{Anim, Game, PUZZLES, Ui};
 use crate::ui::{BAD, DIM, GOOD};
 use bevy_egui::egui;
 use egui::{Align2, Color32, FontId, Pos2, RichText, Stroke, Vec2};
@@ -52,6 +53,7 @@ pub fn timing(scene: Scene) -> Timing {
         Scene::Bounce => {
             Timing { duration: bounce_peaks().last().map_or(0.0, |&(peak, h)| peak + (2.0 * h / EARTH_G).sqrt()), slow: 1.0, strobe: f64::INFINITY }
         }
+        _ => pictures::timing(scene),
     }
 }
 
@@ -75,6 +77,7 @@ pub fn view(scene: Scene) -> [f64; 4] {
         Scene::KickSplit => [-2.0, 36.0, -1.5, 11.0],
         Scene::TwinKicks => [-2.0, 26.0, -1.0, 11.5],
         Scene::Bounce => [-0.5, 2.2, -0.12, 1.85],
+        _ => pictures::view(scene),
     }
 }
 
@@ -171,6 +174,7 @@ pub fn tracks(scene: Scene, t: f64) -> Vec<Track> {
             .collect(),
         // The ball's underside, drifting a little sideways so its bounces spread out.
         Scene::Bounce => vec![track(&|t| (BOUNCE_DRIFT * t, bounce_height(t)))],
+        _ => pictures::tracks(scene, t),
     }
 }
 
@@ -184,16 +188,21 @@ pub fn body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, room: f32) {
         // A page is listed once a puzzle that uses it is open; it can be read once found. A
         // side-machine's page is listed only once it is found: nothing points the player to one.
         let mut shown: Vec<String> = Vec::new();
-        let mut ids: Vec<String> = (0..game.chapter.puzzles.len()).filter(|&i| game.unlocked(i)).flat_map(|i| game.def(i).concepts.clone()).collect();
+        let mut ids: Vec<String> = (0..PUZZLES).filter(|&i| game.unlocked(i)).flat_map(|i| game.def(i).concepts.clone()).collect();
         ids.extend(
-            game.chapter.concepts.iter().filter(|c| matches!(c.found, physics_core::content::Found::Side(_)) && game.page_found(&c.id)).map(|c| c.id.clone()),
+            game.curriculum
+                .chapters
+                .iter()
+                .flat_map(|c| &c.concepts)
+                .filter(|c| matches!(c.found, physics_core::content::Found::Side(_)) && game.page_found(&c.id))
+                .map(|c| c.id.clone()),
         );
         for id in ids {
             if shown.contains(&id) {
                 continue;
             }
             shown.push(id.clone());
-            let Some(concept) = game.chapter.concept(&id).cloned() else { continue };
+            let Some(concept) = game.concept(&id).cloned() else { continue };
             if !game.page_found(&id) {
                 ui.label(RichText::new(format!("{} (not found yet)", concept.title)).color(DIM));
                 ui.label(RichText::new(format!("    {}", concept.hint)).small().italics().color(DIM));
@@ -210,7 +219,7 @@ pub fn body(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, room: f32) {
             }
         }
         ui.separator();
-        materials(ui);
+        materials(ui, game);
     });
 }
 
@@ -224,7 +233,7 @@ fn page_title(ui: &egui::Ui, game: &Game, ui_state: &Ui, concept: &Concept) -> e
     if new {
         job.append("· new", 8.0, egui::TextFormat::simple(font.clone(), GOOD));
     }
-    if game.save.quiz_done(&game.chapter, &concept.id) {
+    if game.quiz_done(&concept.id) {
         job.append("✔", 8.0, egui::TextFormat::simple(font, GOOD));
     }
     job
@@ -237,7 +246,7 @@ fn page(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, concept: &Concept
         let anim = ui_state.anims.entry(concept.id.clone()).or_insert(Anim { start: now, paused_at: None });
         picture(ui, illustration, anim, now);
     }
-    let place = game.chapter.puzzle(concept.found.puzzle()).map(|p| &p.title).or(game.chapter.side(concept.found.puzzle()).map(|s| &s.title));
+    let place = game.puzzle_with(concept.found.puzzle()).map(|p| &game.def(p).title).or(game.side(concept.found.puzzle()).map(|s| &s.title));
     if let Some(title) = place {
         ui.label(RichText::new(format!("Found at: {title}")).small().color(DIM));
     }
@@ -337,6 +346,7 @@ fn picture(ui: &mut egui::Ui, illustration: &Illustration, anim: &mut Anim, now:
         Scene::KickSplit => kick_split(&pen, &tracks, t),
         Scene::TwinKicks => twin_kicks(&pen, &tracks),
         Scene::Bounce => bounce(&pen, &tracks, t),
+        _ => pictures::draw(&pen, scene, &tracks, t),
     }
     // The scene's clock, and how much it is slowed.
     let timing = timing(scene);
@@ -393,27 +403,27 @@ fn sig_fixed(value: f64, decimals: usize) -> String {
 }
 
 /// Draws in a scene's metres.
-struct Pen<'a> {
-    painter: &'a egui::Painter,
+pub(crate) struct Pen<'a> {
+    pub(crate) painter: &'a egui::Painter,
     /// Points per metre.
-    scale: f32,
+    pub(crate) scale: f32,
     at: Box<dyn Fn(f64, f64) -> Pos2 + 'a>,
 }
 
 impl Pen<'_> {
-    fn at(&self, (x, y): (f64, f64)) -> Pos2 {
+    pub(crate) fn at(&self, (x, y): (f64, f64)) -> Pos2 {
         (self.at)(x, y)
     }
-    fn rect(&self, a: (f64, f64), b: (f64, f64), radius: f32, colour: Color32) {
+    pub(crate) fn rect(&self, a: (f64, f64), b: (f64, f64), radius: f32, colour: Color32) {
         self.painter.rect_filled(egui::Rect::from_two_pos(self.at(a), self.at(b)), radius, colour);
     }
-    fn line(&self, a: (f64, f64), b: (f64, f64), stroke: Stroke) {
+    pub(crate) fn line(&self, a: (f64, f64), b: (f64, f64), stroke: Stroke) {
         self.painter.line_segment([self.at(a), self.at(b)], stroke);
     }
     fn dashed(&self, a: (f64, f64), b: (f64, f64), colour: Color32) {
         self.painter.extend(egui::Shape::dashed_line(&[self.at(a), self.at(b)], Stroke::new(1.0, colour), 4.0, 3.0));
     }
-    fn text(&self, at: (f64, f64), anchor: Align2, text: impl ToString, size: f32, colour: Color32) {
+    pub(crate) fn text(&self, at: (f64, f64), anchor: Align2, text: impl ToString, size: f32, colour: Color32) {
         self.painter.text(self.at(at), anchor, text.to_string(), FontId::proportional(size), colour);
     }
 }
@@ -426,7 +436,7 @@ const ASPHALT: Color32 = Color32::from_rgb(70, 72, 78);
 const INK: Color32 = Color32::from_rgb(30, 36, 48);
 const GHOST: u8 = 90;
 
-fn faded(colour: Color32, alpha: u8) -> Color32 {
+pub(crate) fn faded(colour: Color32, alpha: u8) -> Color32 {
     Color32::from_rgba_unmultiplied(colour.r(), colour.g(), colour.b(), alpha)
 }
 
@@ -446,7 +456,7 @@ fn sky(painter: &egui::Painter, rect: egui::Rect) {
 }
 
 /// Grass from `x0` to `x1` with its top at `y`, over a strip of soil.
-fn ground(pen: &Pen, x0: f64, x1: f64, y: f64, depth: f64) {
+pub(crate) fn ground(pen: &Pen, x0: f64, x1: f64, y: f64, depth: f64) {
     pen.rect((x0, y), (x1, y - depth), 0.0, SOIL);
     pen.rect((x0, y), (x1, y - depth * 0.35), 0.0, GRASS);
 }
@@ -818,7 +828,7 @@ fn twin_kicks(pen: &Pen, tracks: &[Track]) {
 /// The page's questions. Optional: they change nothing in the world, and a tick on the page shows
 /// they have all been answered right.
 fn quiz(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, concept: &Concept) {
-    let done = game.save.quiz_done(&game.chapter, &concept.id);
+    let done = game.quiz_done(&concept.id);
     let title = if done { RichText::new("Check yourself  ✔ all answered").color(GOOD) } else { RichText::new("Check yourself (optional)") };
     let mut header = egui::CollapsingHeader::new(title).id_salt(("quiz", &concept.id));
     let focused = ui_state.quiz_focus.as_deref() == Some(concept.id.as_str());
@@ -856,14 +866,14 @@ fn quiz(ui: &mut egui::Ui, game: &mut Game, ui_state: &mut Ui, concept: &Concept
 /// Choose an answer to a quiz question, as a click on it does. A right one is kept in the save.
 pub fn pick(game: &mut Game, ui_state: &mut Ui, concept_id: &str, question: usize, choice: usize) {
     ui_state.quiz_picks.insert((concept_id.to_string(), question), choice);
-    let right = game.chapter.concept(concept_id).and_then(|c| c.quiz.get(question)).is_some_and(|q| q.answer == choice);
+    let right = game.concept(concept_id).and_then(|c| c.quiz.get(question)).is_some_and(|q| q.answer == choice);
     if right {
-        game.save.answer_quiz(&game.chapter, concept_id, question);
+        game.answer_quiz(concept_id, question);
         game.persist();
     }
 }
 
-fn materials(ui: &mut egui::Ui) {
+fn materials(ui: &mut egui::Ui, game: &Game) {
     ui.label(RichText::new("Materials (one block is one cubic metre)").strong());
     egui::Grid::new("materials").num_columns(6).striped(true).show(ui, |ui| {
         for heading in ["", "density\nkg/m³", "specific heat\nJ/(kg K)", "conductivity\nW/(m K)", "resistivity\nohm m", "index\nn"] {
@@ -876,18 +886,29 @@ fn materials(ui: &mut egui::Ui) {
             ui.label(sig(p.density, 3));
             ui.label(sig(p.specific_heat, 3));
             ui.label(sig(p.thermal_conductivity, 2));
-            ui.label(if p.resistivity.is_finite() { format!("{:.1e}", p.resistivity) } else { "insulator".into() });
+            ui.label(resistivity(material, game));
             ui.label(if let Some(n) = p.refractive_index { sig(n, 3) } else { "opaque".into() });
             ui.end_row();
         }
     });
 }
 
+/// A material's resistivity as the table shows it. The builders' dark stone isn't in Vernier's tables: it
+/// has none until the player measures the long bar, and then shows their own value (a bar one block wide
+/// and one block high has a cross-section of one square metre, so `rm` is the same number).
+fn resistivity(material: Material, game: &Game) -> String {
+    let p = material.properties();
+    if material == Material::DarkStone {
+        return game.save.notebook.get("rm").map_or("not measured yet".into(), |rm| sig(rm.quantity.value, 3));
+    }
+    if p.resistivity.is_finite() { format!("{:.1e}", p.resistivity) } else { "insulator".into() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const ALL: [Scene; 9] = [
+    const ALL: [Scene; 19] = [
         Scene::Tape,
         Scene::Cyclist,
         Scene::Overtake,
@@ -897,6 +918,16 @@ mod tests {
         Scene::KickSplit,
         Scene::TwinKicks,
         Scene::Bounce,
+        Scene::Turnstile,
+        Scene::SkiLift,
+        Scene::Dimmer,
+        Scene::TreeLights,
+        Scene::TwoMeters,
+        Scene::GardenHose,
+        Scene::Headlights,
+        Scene::HouseLamps,
+        Scene::Toaster,
+        Scene::Seedlings,
     ];
 
     fn samples(scene: Scene) -> impl Iterator<Item = f64> {
@@ -1041,7 +1072,7 @@ mod tests {
     #[test]
     fn formulas_are_set_apart_from_the_words() {
         // The renderer's rule: a paragraph indented by four spaces is a formula.
-        for concept in physics_core::content::chapter_1_1().concepts {
+        for concept in crate::state::Game::for_test(0).curriculum.chapters.into_iter().flat_map(|c| c.concepts) {
             let formulas = concept.card.split("\n\n").filter(|p| p.starts_with("    ")).count();
             let words = concept.card.split("\n\n").filter(|p| !p.starts_with("    ")).count();
             assert!(words >= 1, "{} has words", concept.id);

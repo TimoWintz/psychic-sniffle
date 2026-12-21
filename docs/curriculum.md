@@ -21,7 +21,7 @@ its slipway; each chapter wakes the part the crossing needs (see "The story" in 
 | # | Chapter | Concepts | Maths | Needs | Ship part | Example puzzles |
 |---|---|---|---|---|---|---|
 | 1.1 | M — The Helm | position, velocity, relative velocity, acceleration; free fall; projectile motion | quadratics, basic trigonometry | — | skiff's helm | time a crawler and catch it on a marker; measure local gravity from a timed drop; launch a casket across a channel to the next island; clear a ridge and land in the circle |
-| 1.2 | E — First Light | charge, current, voltage, resistance; Ohm's law; series and parallel; electrical power; internal resistance | linear equations | 1.1 (for the road, not the physics) | skiff's lamps and power loop | size a resistor so a lamp runs at its rating; voltage drop along a long cable; what worn cells can deliver; three lamps, one supply: series or parallel?; choose a fuse |
+| 1.2 | E — First Light | charge, current, voltage, resistance; Ohm's law; series and parallel; electrical power; internal resistance | linear equations | — (opens beside 1.1, after its tutorial) | skiff's lamps and power loop | size a resistor so a lamp runs at its rating; voltage drop along a long cable; what worn cells can deliver; three lamps, one supply: series or parallel?; choose a fuse |
 | 1.3 | M — The Haul | Newton's three laws; weight; normal force; static and kinetic friction; inclines | vectors in components | 1.1 | haul winch, hull stones up the slipway | mass of a block stack from density; friction coefficient from the tilt angle at which a sled slips; winch tension up a ramp; pull needed to cover a distance in a set time |
 | 1.4 | T — The Forge | temperature; heat; specific heat; mixing; latent heat | linear equations | 1.2 | hull stones refired | energy to bring a stone to firing temperature in the builders' kiln; final temperature of a quench bath; energy to melt a charge; heating time with an electric element |
 | 1.5 | M — The Lift | work; kinetic and potential energy; conservation; power; efficiency | quadratics | 1.3 | skiff drive | counterweight for an elevator; spring compression for a launch speed; motor power to raise a load in a set time; braking distance |
@@ -109,7 +109,7 @@ builders give no numbers; every orange mark is the castaway's. Each puzzle's **W
   number is refused with the reason and costs no charge, which is the lesson about units.
 - **Pass.** The cart stops on the marker (one block, so centre ± 0.5 m). Too short or too far is
   reported in metres. The rail is 24 m long; longer runs are refused.
-- **Gates.** Puzzle 1 requires it. (Puzzle ids are `1.1.0` to `1.1.4` in this order; saves made before
+- **Gates.** Puzzle 1 requires it, and so will the first puzzle of 1.2. (Puzzle ids are `1.1.0` to `1.1.4` in this order; saves made before
   the haul track was added used other ids and are not read.)
 - **First page.** The first value committed here with the cart loaded, tested or refused, writes
   *Measurements carry units*: the handbook is met in the tutorial.
@@ -327,11 +327,11 @@ lists what the game lacks. The figures for guessing and for the player's own err
 prototype of the draws below, run over 3,000 seeds, and the prototype isn't in the repository. Tests in
 `physics_core` have to confirm them when the chapter is built.
 
-**The chapter in one paragraph.** The sun is going down, the skiff's quartz is drained, and the only
-power the castaway owns is the pack of emergency cells in the wreck, which Vernier's backup is running
-on. The player follows a new branch of the road from the quay, wakes the builders' machines that move
-current along it, brings the cells across the island, finds out what they can really deliver, and lights
-the skiff.
+**The chapter in one paragraph.** The sun is going down, the skiff across the bay lies dark, and the
+only power the castaway owns is the pack of emergency cells in the wreck, which Vernier's backup is
+running on. A second branch of the road loops round the landing site. The player wakes the builders'
+machines that move current along it, gives it the cells, finds out what they can really deliver, and
+lights the skiff from across the water. Each job done takes the island one step further into the night.
 
 **What the player finds out.** Three numbers of this world, each the player's own measurement and each
 pinned in the notebook like `g`:
@@ -342,24 +342,67 @@ pinned in the notebook like `g`:
 | `emf` | voltage of the cells with nothing drawing on them, in V | puzzle 4 | puzzle 5 |
 | `rc` | the cells' own resistance, in ohm | puzzle 4 | puzzle 5 |
 
+### Beside chapter 1.1
+
+Chapters 1.1 and 1.2 are open at the same time, and the player can move between them whenever they like.
+
+- **When it opens.** Once 1.1's tutorial is passed, because the supply rail teaches how every station
+  works. From the marker the light then runs two ways: along the rail to the crawler, as now, and back
+  past the wreck to 1.2's first machine. Vernier names both jobs and says that either can come first.
+- **Nothing is shared but the skiff.** No puzzle of 1.2 needs `g` or a page from 1.1 beyond
+  *Measurements carry units*, and no puzzle of 1.1 needs anything from 1.2. Each chapter has its own
+  stage, charges and wakes. A wake of one never changes the machines of the other.
+- **The skiff takes its parts in any order.** The helm (1.1) and the lamps (1.2) each settle into a
+  skiff that may or may not have the other already. The closing lines of both chapters, and the remarks
+  near the skiff and the wreck, need a version for each case. Remarks have to be able to name a puzzle
+  of the other chapter.
+- **What comes next.** The dock shows both goals. Vernier's beam points on in the chapter the player
+  last worked in, and to the other one when that is finished.
+
+### Day into night
+
+The light follows 1.2, one step for each of its puzzles solved. Chapter 1.1 doesn't move it, so a player
+who does 1.1 first plays all of it in the afternoon, and one who starts with 1.2 crosses the bridge at
+night.
+
+| 1.2 puzzles solved | Light | What is different |
+|---|---|---|
+| 0 | Afternoon | as in 1.1 now |
+| 1 | Late afternoon | the sun is lower and golder, and the shadows longer |
+| 2 | Sunset | the sun is on the horizon, red on the water; the harbour lamp has just come on |
+| 3 | Dusk | the sun has gone; the west still glows, and the quartz begins to stand out |
+| 4 | Late dusk | deep blue, with the first stars; the lamps throw pools of light |
+| 5 | Night | stars, and the ringed giant for a moon; the way, the lamps and the skiff are the brightest things in view |
+
+- **It moves in the wakes.** The sky changes while the wake after a pass plays, so the player sees the
+  sun go down as the machine lights. Skipping the wake skips to the new light. It never moves at any
+  other time, and a loaded save starts in the light its count gives. After 1.2 it stays night until a
+  later chapter's story moves it, so chapters 1.3 to 1.6 have to read well at night too.
+- **Every puzzle reads the same in all six.** Any station of 1.1, and any replay, can now happen at
+  night, so night is bright: the giant lights the ground a cool blue, and everything is as easy to make
+  out as on an overcast day. In every light the orange paint is still the first thing the eye finds, and
+  the pins, the afterimages and the ruler's line stay plain against the ground. The `look` script has to
+  photograph each station's view in all six before the chapter ships.
+- **In the data.** `light` moves from the chapter to the tier, as a list: the light for each count, and
+  the chapter whose puzzles are counted.
+
 ### The world of the chapter
 
-- **When it opens.** After 1.1. The physics needs nothing from 1.1, but the road does: the quay is
-  behind the seal, which sinks only when the tiller lands.
-- **Light: Dusk**, a new preset. The sun has just gone, the sky keeps some light in the west, and the
-  shadows are deep blue. The afternoon fades into it once, during the opening, and a save loaded later
-  starts in it. Lamps and quartz matter for the first time, but the orange paint must still be the first
-  thing the eye finds at a puzzle, so every site has a lamp of its own that wakes with its console.
-- **Where it is.** East of the quay, on ground the first chapter leaves empty. A branch of the road,
-  dark until 1.1 is done, runs from the north gate past the pile and the long bar, up to the harbour
-  lamp on the north shore, then east over a hollow to the cradle on the north-east headland. The break
-  is where it crosses the hollow, which the island already has: about 20 to 40 m across and 2 to 6 m
-  deep. The last stretch, from the headland back to the skiff, lies sunk in the hollow until puzzle 4
-  raises it and the branch becomes a loop.
-- **What the place asks for.** The tilting launcher's side view looks west across this ground, so
-  nothing in it south of the north shore stands taller than a console's lamp; the harbour lamp is clear
-  of the view. The new sites are zones in the island's `Plan`. Saves from 1.1 keep every number, but the
-  scenery there changes for them.
+- **Where it is.** On the south island, in a loop round the landing site, where 1.1 has nothing. From
+  the west end of the supply rail the branch goes to the pile and the long bar (south-west of the
+  wreck), up the west shore to the harbour lamp, east along the shore of the bay over the break to the
+  cradle and the stand, then back past the wreck to the rail. No station is more than about 65 m on foot
+  from where the castaway starts.
+- **The skiff is in sight.** From the stand the player looks straight across the bay to the skiff on its
+  slipway, so the capstone can light it without the player having been there.
+- **What the place asks for.** The bay between the landing site and the skiff stays open: the stand's
+  lamps keep east of the line from the wreck to the skiff, and the harbour lamp keeps west of the line
+  to the main hull. Nothing goes south of the rail east of the pile, where the rail's test cameras
+  stand.
+- **Checked.** The island was generated with these sites added for 200 seeds, at break widths of 24, 29
+  and 34 m. Every site is flat and can be walked to from the start, both views are clear, and the ground
+  and the pins of every 1.1 site are unchanged, so saves from 1.1 stay good. Island tests have to hold
+  all of this once the sites are in the code.
 - **Dark stone.** The builders' conductor: a near-black stone, cut in bars one block wide and one block
   high, always set in pale stone, which carries nothing. A bar's resistance is `rm` times its length.
   `rm` is drawn per save, 0.30 to 0.80 ohm/m. It is a new material, modelled on graphite-rich rock, and
@@ -390,9 +433,9 @@ things.
 
 ### Puzzle 1 — The long bar
 
-- **Story.** The light that ran out of the north gate stops at a stack of pale and dark stone rounds,
-  with a bar of dark stone running on from it under the road. Vernier has never met this stone. Pass:
-  the first stretch of the branch is lit, and Vernier has a number for it.
+- **Story.** The light that ran back past the wreck stops at a stack of pale and dark stone rounds, with
+  a bar of dark stone running on from it under the road. Vernier has never met this stone. Pass: the
+  first stretch of the branch is lit, and Vernier has a number for it.
 - **Wakes.** The quartz along the bar, end to end; then the light runs on to the harbour lamp.
 - **Purpose.** Voltage, current and Ohm's law, with one step beyond `V = I R`: resistance grows with
   length.
@@ -417,12 +460,13 @@ things.
   player's own readings give the answer to 0.6 % at worst.
 - **Guessing.** Halving the pile's range after each miss takes 5.7 tests on average, and is done within
   three in 9 % of saves.
-- **Gates.** Puzzle 2 requires it.
+- **Gates.** It requires 1.1's tutorial, and puzzle 2 requires it.
 
 ### Puzzle 2 — The harbour lamp
 
-- **Story.** A tall lamp of the builders' at the edge of the strait, and it's getting hard to see. Pass:
-  it lights the shore, and the player sees where the road beyond it is broken.
+- **Story.** A tall lamp of the builders' on the west shore, facing the strait, with the sun getting low
+  behind it. Pass: it lights the shore as the sun reaches the horizon, and the player sees where the
+  road beyond it is broken.
 - **Wakes.** The harbour lamp; then the light runs on, and stops at the near post of the break.
 - **Purpose.** A series circuit, and power as `V I`.
 - **Brief.** The pile now holds a steady voltage, too high for the lamp. The bar beside the lamp has a
@@ -449,9 +493,10 @@ things.
 
 ### Puzzle 3 — The break
 
-- **Story.** A slip has carried away a stretch of the road, with the bar and the quartz in it. Beyond it
-  the road goes on, dark. A reel of the ship's own cable has washed up on the shore. Pass: the
-  castaway's cable carries the builders' light, and Vernier is rather proud of it.
+- **Story.** A slip has carried a stretch of the shore road down towards the bay, with the bar and the
+  quartz in it. Beyond it the road goes on, dark. A reel of the ship's own cable lies by the near post,
+  thrown clear of the wreck. Pass: the castaway's cable carries the builders' light, and Vernier is
+  rather proud of it.
 - **Wakes.** The road past the break, then the cradle at its end.
 - **Purpose.** The resistance of a wire from its material, length and thickness, and the voltage lost
   along it. This is the chapter's "build, then compute" (see the game design).
@@ -460,8 +505,8 @@ things.
 - **Laying cable.** Take the end from the reel by the near post (`F`), walk it over the slip and fix it
   to the far post (`F`). That is one run: a cable with two cores, one for the current going out and one
   for it coming back. The posts take up to four runs side by side, and the reel holds four. A run can be
-  taken off again, and the save keeps how many are laid. The slip is rough ground the avatar can walk
-  over, so each run costs one crossing.
+  taken off again, and the save keeps how many are laid. The slip is rough ground, down four blocks in
+  the middle and up again in single steps, so each run costs one crossing on foot.
 - **Investigate.** Ruler: post to post (`L`, whole metres). The reel's plate: the cross-section of one
   core, 1.5 or 2.5 mm². The handbook's materials table: copper's resistivity, needed here for the first
   time. The far post's plate: the voltage it needs and the current it draws there. The near post's
@@ -486,20 +531,16 @@ things.
 
 ### Puzzle 4 — What the cells can give
 
-- **Story.** The machine at the end of the branch is a cradle, and it's empty. The skiff needs something
-  in it that can hold a charge, and all we have is the pack Vernier is running on. Vernier says so
-  itself, and it's Vernier who suggests it. The player walks back over the lit road to the wreck and
-  carries the pack to the cradle, with Vernier aboard. Pass: Vernier knows what its own cells can do,
-  and the news is worse than its log says.
-- **Wakes.** The last stretch of the branch rises out of the hollow and closes the loop. The cradle,
-  which is a cart, rolls along it to the quay with the pack in it, and the light follows it to the
-  fitting stand beside the skiff.
+- **Story.** The machine past the break is a cradle, and it's empty. The branch needs something in it
+  that can hold a charge, and all we have is the pack Vernier is running on. It's Vernier who suggests
+  it. The player lifts the pack out of the wreck and carries it to the cradle, with Vernier aboard.
+  Pass: Vernier knows what its own cells can do, and the news is worse than its log says.
+- **Wakes.** The last stretch of the branch, from the cradle back past the wreck to the rail, which
+  closes the loop. Then the stand rises out of the ground beside the cradle.
 - **Purpose.** A real supply: its voltage drops as more current is drawn, as if a resistance were sealed
   inside it.
-- **The walk.** From the cradle to the wreck is roughly 250 m by the road, half a minute at a run each
-  way. It happens once and nothing is measured on it. Vernier has two or three remarks for it (leaving
-  the wreck, the bridge at dusk, the quay again), and it is the player's first look at the whole road
-  alight. The player can run with the pack, and can put it down and pick it up anywhere on the road.
+- **Fetching the pack.** The wreck is about 25 m from the cradle. Nothing is measured on the way, and
+  the pack can be put down and picked up like a block. Vernier has a remark for being carried.
 - **Brief.** Set the pack in the cradle and find out what it can deliver: its voltage with nothing
   drawing on it, and its own resistance.
 - **Investigate.** The cradle's tray takes one to four blocks of dark stone in a row (`F`), from a stack
@@ -526,14 +567,17 @@ things.
 
 ### Puzzle 5 — First light (capstone)
 
-- **Story.** The skiff at last. Three lamps, one pack, and it is almost night. Pass: the lamps light
-  along the skiff, and the quartz in its gunwales fills from the road. The pack stays aboard, so the
-  skiff is where Vernier lives from now on.
-- **Wakes.** The three lamps in their places on the skiff (bow and both sides), then the skiff's power
-  loop: the quartz along the gunwales, from the stern round the bow and back to the helm. The loop is
-  fed by the road while the skiff lies on the slipway, so the cells charge again, and Vernier notices.
-- **Brief.** On the stand beside the skiff, join the three lamps to the cells, choose a fuse, and set
-  the sliding contact so that every lamp runs at its rating.
+- **Story.** Three lamps on a stand by the water, one pack, and the skiff a dark shape across the bay.
+  Pass: the skiff lights up, and night falls. The pack stays in the cradle, where Vernier lives until
+  the crossing (1.7).
+- **Wakes.** The light runs from the stand down the shore and on under the bay, a line of quartz on its
+  bed that shows through the water, with the camera following it over to the slipway. The skiff's three
+  lamps come on (bow and both sides), then its power loop: the quartz along the gunwales, from the stern
+  round the bow and back. This is the way's own light, as in every wake, so nobody has to work out a
+  voltage lost under the bay. With the branch closed, the pile keeps the cells charged, and Vernier
+  notices.
+- **Brief.** On the stand, join the three lamps to the cells, choose a fuse, and set the sliding contact
+  so that every lamp runs at its rating.
 - **The stand.** A stone table with two copper rails along it, one from the cells through the fuse and
   the bar, and one back to them. Between the rails stand the three lamps in a row, each with a contact
   on its left and on its right. There are eight gaps a copper bar fits: from the first rail to each
@@ -554,9 +598,9 @@ things.
   blows when they are bridged. A miss names what happened first: which lamps were dim, too bright or
   dark, that the fuse blew as the loop closed, or that it held with the lamps bridged until the stand
   cut the loop. A stand with no fuse, or with no way round, is refused for free.
-- **Relations.** Side by side, every lamp has the voltage `VL`, so `I = (P1 + P2 + P3) / VL`. Round
-  the loop, `emf = I (rc + rm x) + VL`, so `x = ((emf − VL) / I − rc) / rm`. With the lamps bridged
-  the current is `emf / (rc + rm x)`, and the fuse's rating has to lie between the two.
+- **Relations.** Side by side, every lamp has the voltage `VL`, so `I = (P1 + P2 + P3) / VL`. Round the
+  loop, `emf = I (rc + rm x) + VL`, so `x = ((emf − VL) / I − rc) / rm`. With the lamps bridged the
+  current is `emf / (rc + rm x)`, and the fuse's rating has to lie between the two.
 - **Judged as a network.** The simulator solves whatever is laid, short circuits included. Of the 247
   ways to lay up to six bars, two light every lamp properly at some length of bar. One is the ladder.
   The other is a ladder too, with the middle lamp joined the other way round, and a lamp doesn't mind
@@ -592,6 +636,7 @@ in the game design.
   well. The picture is two pots of seedlings on a windowsill, then a third that differs in both light
   and water. It gives no relation from the chapter.
 - **Wake.** As the beam's: its quartz and lamp, then a path to the road.
+- **Where.** By the bay's shore, between the beam and the bridge road.
 
 ### Handbook pages: Earth pictures and quizzes
 
@@ -611,20 +656,23 @@ in the game design.
 
 In this order; each step can be merged by itself.
 
-1. **Room for a second chapter.** The game loads chapter 1.1 by name, counts stations with one constant
-   (`PUZZLES`), and works out what is awake from one number, the count of solved puzzles. Chapter 1.2
-   needs a list of chapters, a stage for each, a `Ch2Layout` drawn from the save's seed by its own
-   generator (as the beam's numbers are, so that `Ch1Layout` doesn't change), and the dock, the save
-   slots and the handbook working over all chapters. Saves at version 2 must load, with 1.2 untouched.
+1. **Two chapters open at once.** The game loads chapter 1.1 by name, counts stations with one constant
+   (`PUZZLES`), and works out what is awake from one number, the count of solved puzzles. It needs a
+   list of chapters with a stage for each; puzzles that can require one from another chapter; a wake
+   that sends the light two ways; Vernier, the dock, the save slots and the handbook working over every
+   open chapter; and a `Ch2Layout` drawn from the save's seed by its own generator (as the beam's
+   numbers are, so that `Ch1Layout` doesn't change). Saves at version 2 must load, with 1.2 untouched
+   and open if the tutorial is done.
 2. **`physics_core::circuit`.** A solver for resistances and supplies joined at nodes, tested against
    series and parallel results in closed form. It decides puzzles 1 to 5, and later the circuits of tier
    2.
 3. **The meter**, with pins for contacts and conductors, and a current of motes along a path.
-4. **Puzzle 1 from end to end**, with dark stone and the Dusk preset. This is the point to play it and
-   decide whether the loop holds up outside mechanics.
-5. **Puzzles 2 to 5** in order. New things to carry: a cable's end, the pack, dark stone blocks, copper
+4. **The six lights**, with a way to step through them in a running game, and 1.1 checked in each.
+5. **Puzzle 1 from end to end**, with dark stone. This is the point to play it and decide whether the
+   loop holds up outside mechanics.
+6. **Puzzles 2 to 5** in order. New things to carry: a cable's end, the pack, dark stone blocks, copper
    bars and fuses. Each placed answer gets its guesser test.
-6. **The side-machine**, any time after 4.
+7. **The side-machine**, any time after 5.
 
 For the tutor: `V`, `x`, `emf`, `rc`, the number of runs and the fuse's rating are answers to guard,
 each with its unit. Plates, prints and the copper row of the materials table are known numbers. `rm`,

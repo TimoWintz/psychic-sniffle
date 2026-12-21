@@ -139,16 +139,16 @@ What glows, and how much, keeps the two hands apart and shows progress at a glan
    as the way.
 3. **The sky's bodies:** the sun's disc, the giant, the moon.
 
-Each chapter is played in a light of its own, which its file names (`light`): a preset that sets
-the sun, the sky and the haze, so a chapter chooses a mood and the look is tuned in one place. The
-light changes with the story, never with the clock, so a puzzle reads the same whenever the player
-stands at it.
+The light changes with the story, never with the clock. Each light is a preset that sets the sun, the
+sky and the haze, so the mood is chosen in one place and the look is tuned in another. Today there is
+one, named in the chapter's file (`light`).
 
-- **Afternoon** (1.1): a low sun in the south-west, about 35 degrees up, throws long
+- **Afternoon**: a low sun in the south-west, about 35 degrees up, throws long
   shadows to the north-east. Its light is only a little warm, so the turf stays teal; the gold is in
   the sky low around the sun and in the haze towards it. The shadows are the cool blue of the sky.
-- **Dusk** (1.2, designed): the sun has just gone, so lamps and quartz matter for the first time. Night
-  comes with the chapters that need it.
+- **Into the night** (designed, with 1.2): five more presets, from late afternoon to a bright night lit by
+  the ringed giant. The light moves one step for each puzzle of 1.2 solved, whichever chapter the player
+  is in, so every puzzle has to read the same in all of them (see "Day into night" in the curriculum).
 
 Sleeping quartz is dark and has no halo. **The castaway's marks never glow:** the orange paint, the
 yellow pins, the handles and the stakes are lit like the stone around them. They stay readable
@@ -511,7 +511,8 @@ Each tier ends with a **test flight** that needs all four domains at that level:
 budget, a heat budget and an optical check (beam, sight or navigation) that must all close at once.
 
 Chapters unlock by prerequisite, not in a fixed line: finishing a chapter opens every chapter whose
-prerequisites are now met, so there are usually two or three open at once.
+prerequisites are now met, so there are usually two or three open at once. The first two are open together
+almost from the start: 1.2 opens beside 1.1 once the supply rail is done (designed).
 
 ## Failure and tone
 

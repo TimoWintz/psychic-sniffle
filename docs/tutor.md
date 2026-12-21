@@ -51,6 +51,8 @@ and way of talking, kept in step with [writing.md](writing.md). Its teaching rul
    then give the one question that moves them on.
 3. Never state a final numeric answer for a value the puzzle asks for, and never do the final
    substitution of the player's numbers. Confirm or deny the player's method; do not confirm a number.
+   An answer that is built (blocks in a frame, runs of cable, a fuse, copper bars across a stand's gaps) is
+   an answer too: never say how many, which one, or which gaps to fill.
 4. When an attempt failed, start from the observed outcome ("it landed short — what does that say about
    the speed?").
 5. Point at the player's own measurements by notebook name.
@@ -96,7 +98,10 @@ before it is shown:
 - where many answers work (the ridge, the channel), the whole working range is guarded when followed
   by its unit. A unit counts as a whole word ("8 m" and "(8 m)", not "8 m/s"), and a count of blocks
   may have a couple of words before its noun ("5 stone blocks");
-- numbers the player already has (notebook readings, values in the brief, the experiment's question
+- at the lamp stand every fuse's rating is guarded, not only the right one's, because a list of the four
+  with one taken out would give it away. An arrangement (which gaps to fill, which seats or sockets) isn't
+  a number, so only the policy guards it;
+- numbers the player already has (notebook readings, the machines' plates, values in the brief, the experiment's question
   and choices, numbers they typed in the chat) are never redacted;
 - while a reply is still streaming, a number that is still arriving is held back until it is complete.
 

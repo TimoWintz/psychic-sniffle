@@ -3,9 +3,8 @@
 Ordered by difficulty, not by domain. Three tiers; each tier visits mechanics (M), electromagnetism (E),
 thermodynamics (T) and optics (O) at a deeper level. A chapter unlocks when its prerequisites are complete.
 
-Each chapter has 4 to 6 puzzles and ends in a capstone that installs a ship part. Only tier 1,
-chapter 1 is built in the slice; its tutorial and four puzzles are specified at the end of this document,
-followed by the design of chapter 1.2, which is the next to build.
+Each chapter has 4 to 6 puzzles and ends in a capstone that installs a ship part. Chapters 1.1 and 1.2
+are built. Their puzzles are specified at the end of this document.
 
 A chapter's words (Vernier's lines, the handbook pages, the briefs) follow [writing.md](writing.md),
 and `cargo test` checks every chapter file against the rules it can check.
@@ -322,10 +321,10 @@ railway, between the wreck and the sea-cliff quarry, and can be used from the st
 
 ## Specification: 1.2 First Light
 
-Design only; nothing here is in code yet. [What it needs first](#what-12-needs-before-it-can-be-built)
-lists what the game lacks. The figures for guessing and for the player's own errors come from a
-prototype of the draws below, run over 3,000 seeds, and the prototype isn't in the repository. Tests in
-`physics_core` have to confirm them when the chapter is built.
+Built. The puzzles are in `physics_core::first_light`, the side-machine in `physics_core::matching`, and
+the words in `assets/curriculum/tier1_ch2.ron`. The figures for guessing and for the player's own errors
+come from a prototype of the draws below, run over 3,000 seeds; the tests in `first_light` hold the
+chapter to their bounds.
 
 **The chapter in one paragraph.** The sun is going down, the skiff across the bay lies dark, and the
 only power the castaway owns is the pack of emergency cells in the wreck, which Vernier's backup is
@@ -381,8 +380,8 @@ night.
 - **Every puzzle reads the same in all six.** Any station of 1.1, and any replay, can now happen at
   night, so night is bright: the giant lights the ground a cool blue, and everything is as easy to make
   out as on an overcast day. In every light the orange paint is still the first thing the eye finds, and
-  the pins, the afterimages and the ruler's line stay plain against the ground. The `look` script has to
-  photograph each station's view in all six before the chapter ships.
+  the pins, the afterimages and the ruler's line stay plain against the ground. The `lights` script
+  photographs each station's view in all six.
 - **In the data.** `light` moves from the chapter to the tier, as a list: the light for each count, and
   the chapter whose puzzles are counted.
 
@@ -635,7 +634,7 @@ in the game design.
   the cause; keep everything else the same; finding that something makes no difference is a result as
   well. The picture is two pots of seedlings on a windowsill, then a third that differs in both light
   and water. It gives no relation from the chapter.
-- **Wake.** As the beam's: its quartz and lamp, then a path to the road.
+- **Wake.** As the beam's: its quartz and lamp, then a path to the road. Both small lamps go on burning.
 - **Where.** By the bay's shore, between the beam and the bridge road.
 
 ### Handbook pages: Earth pictures and quizzes
@@ -652,43 +651,24 @@ in the game design.
 | *Parallel circuits* | 5, experiment | the lamps of a house, one switched off while the rest stay lit | voltage is the same; currents add; adding a branch lowers the total resistance |
 | *Fuses* | 5, experiment | a toaster with a short, and the fuse box in the hall | where a fuse goes; too small a rating; too large a rating |
 
-### What 1.2 needs before it can be built
+### What the tutor guards
 
-In this order; each step can be merged by itself.
-
-1. **Two chapters open at once.** The game loads chapter 1.1 by name, counts stations with one constant
-   (`PUZZLES`), and works out what is awake from one number, the count of solved puzzles. It needs a
-   list of chapters with a stage for each; puzzles that can require one from another chapter; a wake
-   that sends the light two ways; Vernier, the dock, the save slots and the handbook working over every
-   open chapter; and a `Ch2Layout` drawn from the save's seed by its own generator (as the beam's
-   numbers are, so that `Ch1Layout` doesn't change). Saves at version 2 must load, with 1.2 untouched
-   and open if the tutorial is done.
-2. **`physics_core::circuit`.** A solver for resistances and supplies joined at nodes, tested against
-   series and parallel results in closed form. It decides puzzles 1 to 5, and later the circuits of tier
-   2.
-3. **The meter**, with pins for contacts and conductors, and a current of motes along a path.
-4. **The six lights**, with a way to step through them in a running game, and 1.1 checked in each.
-5. **Puzzle 1 from end to end**, with dark stone. This is the point to play it and decide whether the
-   loop holds up outside mechanics.
-6. **Puzzles 2 to 5** in order. New things to carry: a cable's end, the pack, dark stone blocks, copper
-   bars and fuses. Each placed answer gets its guesser test.
-7. **The side-machine**, any time after 5.
-
-For the tutor: `V`, `x`, `emf`, `rc`, the number of runs and the fuse's rating are answers to guard,
-each with its unit. Plates, prints and the copper row of the materials table are known numbers. `rm`,
-`emf` and `rc` become known once they are pinned. The wiring is an arrangement, which the filter can't
-guard (the beam has the same gap), so the policy has to say that Vernier doesn't tell the player which
-gaps to fill.
+`V`, `x`, `emf`, `rc`, every number of runs that works and the fuse's rating are answers to guard, each
+with its unit. All four fuse ratings are guarded together, because a list with one taken out would give
+the answer away. `rm` is guarded at the first puzzle, where it is most of the work. Plates and the copper
+row of the materials table are known numbers, and so are `rm`, `emf` and `rc` once they are pinned. The
+wiring is an arrangement, which the filter can't guard (the beam has the same gap), so the policy says
+that Vernier doesn't tell the player which gaps to fill.
 
 ## Planned: side-machines in tier 1
 
-One per chapter, each with a method page. The beam is built and 1.2's is designed above. The rest are
+One per chapter, each with a method page. The beam and the matching lamp are built. The rest are
 direction only.
 
 | Chapter | Method page | Idea | Sketch |
 |---|---|---|---|
 | 1.1 | *A rule is a guess until it predicts* | balance (2.1, by feel) | the beam (built) |
-| 1.2 | *Change one thing at a time* | a lamp's brightness | the matching lamp (designed; see [the specification](#side-machine-the-matching-lamp)) |
+| 1.2 | *Change one thing at a time* | a lamp's brightness | the matching lamp (built; see [the specification](#side-machine-the-matching-lamp)) |
 | 1.3 | *Repeat and take the spread* | sliding | the same block slid down a builders' chute again and again stops in a spread of places: place the catcher where most of them land |
 | 1.4 | *Estimate before you measure* | heat flow | a row of stones warming from a quartz hearth: guess which reaches warm first, then watch |
 | 1.5 | *Look for what stays the same* | conservation | a builders' water clock: arrange its vessels so the level ends where it started |

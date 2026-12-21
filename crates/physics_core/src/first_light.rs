@@ -535,9 +535,9 @@ pub(crate) fn inputs(kind: PuzzleKind) -> Vec<InputSpec> {
     let typed = |key, label, dim, unit, example| InputSpec { key, label, dim, unit, example, source: InputSource::Typed };
     let placed = |key, label, dim, unit| InputSpec { key, label, dim, unit, example: "", source: InputSource::Placed };
     match kind {
-        PuzzleKind::LongBar => vec![typed("voltage", "Pile voltage", Dim::VOLTAGE, "V", "5.5 V")],
+        PuzzleKind::LongBar => vec![typed("voltage", "Pile voltage", Dim::VOLTAGE, "V", "9 V")],
         PuzzleKind::HarbourLamp => vec![typed("length", "Bar in the path", Dim::LENGTH, "m", "2.5 m")],
-        PuzzleKind::Break => vec![placed("runs", "Runs of cable", Dim::NONE, ""), typed("voltage", "Near post voltage", Dim::VOLTAGE, "V", "5.5 V")],
+        PuzzleKind::Break => vec![placed("runs", "Runs of cable", Dim::NONE, ""), typed("voltage", "Near post voltage", Dim::VOLTAGE, "V", "9 V")],
         PuzzleKind::Cells => vec![
             typed("emf", "Voltage with nothing drawing", Dim::VOLTAGE, "V", "v1   or   9.1 V"),
             typed("rc", "The cells' own resistance", Dim::RESISTANCE, "ohm", "0.1 ohm"),

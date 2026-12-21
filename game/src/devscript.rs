@@ -16,6 +16,10 @@
 //!   not the screen's, and writes them to `look.txt` beside the shots.
 //! - `beam` plays the beam off the road: carries a block from its pile onto a seat, releases it
 //!   short and then level, sets the next two cases' blocks, and photographs it waking and its page.
+//! - `light` plays chapter 1.2 the same way: the meter on every machine, the cable carried over the
+//!   break, the pack and its blocks in the cradle, the stand's bars and fuse, each wake, and the matching
+//!   lamp off the road.
+//! - `lights` photographs every station's view, all ten, in each of the island's six lights.
 //! - `prefill` is not a script: you play by hand, with the tour's ruler readings in the notebook and
 //!   its formulas in the blueprints (see `prefill`).
 //!
@@ -27,17 +31,22 @@
 use crate::avatar::{Activity, AvatarState};
 use crate::carry::{self, Carry, DirtyCells, DropLedge, Slot, Target};
 use crate::companion::{Companion, station_name};
+use crate::fittings::{Fitting, MATCHING_ID, Move, Spot};
 use crate::intro::Intro;
 use crate::island::Sites;
+use crate::meter::{Meter, probes};
 use crate::player::{OrbitCamera, Player, Shore};
 use crate::ruler::{Ruler, pick_at};
 use crate::sim::{Request, Sim};
-use crate::state::{Game, HELM, Mode, Ui};
+use crate::sky::HeldLight;
+use crate::state::{FIRST_LIGHT, Game, HELM, Mode, PER_CHAPTER, PUZZLES, Ui};
 use crate::voxel::VoxelWorld;
 use crate::waking::{Timeline, Waking};
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, PrimaryWindow};
+use physics_core::content::Light;
+use physics_core::first_light::{BOW, FUSES, GAPS, LADDER};
 use physics_core::notebook::source;
 use physics_core::puzzle::PuzzleKind;
 use physics_core::units::Quantity;
@@ -170,6 +179,8 @@ enum Step {
     /// Wait until Vernier has finished telling a story (the opening or closing), advancing each
     /// waiting line once it has been up as long as a timed line would be; fail if it has not in time.
     UntilStoryEnds(f32),
+    /// Click Vernier's story away line by line, as a player in a hurry would.
+    SkipStory,
     /// Advance Vernier's current speech line (as pressing Tab or clicking the bubble would).
     AdvanceSpeech,
     /// Wait until the way shows this stage; fail if it has not happened in time.
@@ -203,6 +214,34 @@ enum Step {
     SetBeam(Vec<u32>),
     /// Fail unless this many of the beam's cases have held.
     ExpectHeld(u32),
+    /// Solve 1.1's tutorial and the first `n` puzzles of 1.2, as passes would, without playing them.
+    SolveFirstLight(usize),
+    /// Wait until 1.2's part of the way shows this stage; fail if it has not happened in time.
+    UntilFirstLight {
+        stage: usize,
+        within: f32,
+    },
+    /// Hold the island's light still.
+    Hold(Option<Light>),
+    /// Bring out the meter, and touch each of these places as a click on it would.
+    Touch(&'static [&'static str]),
+    /// Press the meter's Note button, and fail unless the reading goes under this name.
+    NoteReading(&'static str),
+    /// Press the long bar's rating plate's Note button.
+    NoteBarPlate,
+    /// Stand where the hands reach it and press F; fail if there is no such place.
+    Do(Move),
+    /// Open or close the matching lamp's console.
+    MatchingConsole(bool),
+    /// Press its button to close the path.
+    ClosePath,
+    /// Wait until the path has stood closed this many seconds (or, with `None`, until it is open again).
+    UntilPath {
+        at: Option<f32>,
+        within: f32,
+    },
+    /// Fail unless this many of the matching lamp's lamps have been matched.
+    ExpectMatched(u32),
     Quit,
 }
 
@@ -241,6 +280,17 @@ fn by_the_rail(sites: &Sites) -> (Vec3, Vec3) {
     (Vec3::new(cell.x as f32 - 0.6, cell.y as f32, cell.z as f32 + 0.5), sites.rail_start - Vec3::X * 1.2)
 }
 
+/// The window's size. `GAME_WINDOW` (say `960`) draws the same picture that many pixels wide, for a
+/// scripted run on a machine that draws slowly.
+pub fn window() -> bevy::window::WindowResolution {
+    const FULL: (u32, u32) = (1920, 1080);
+    let wide = std::env::var("GAME_WINDOW").ok().map(|w| w.parse::<u32>().expect("GAME_WINDOW is a width in pixels"));
+    match wide {
+        Some(wide) => bevy::window::WindowResolution::new(wide, wide * FULL.1 / FULL.0).with_scale_factor_override(wide as f32 / FULL.0 as f32),
+        None => FULL.into(),
+    }
+}
+
 #[derive(Resource)]
 struct Script {
     steps: VecDeque<Step>,
@@ -272,7 +322,9 @@ impl Plugin for DevScriptPlugin {
             "way" => way(sites),
             "look" => look(sites),
             "beam" => beam(game, sites),
-            other => panic!("unknown GAME_SCRIPT '{other}' (known: tour, walk, intro, pose, way, look, beam, prefill)"),
+            "light" => light(game, sites),
+            "lights" => lights(),
+            other => panic!("unknown GAME_SCRIPT '{other}' (known: tour, walk, intro, pose, way, look, beam, light, lights, prefill)"),
         };
         let shots = PathBuf::from(std::env::var("GAME_SHOTS").unwrap_or_else(|_| "shots".into()));
         std::fs::create_dir_all(&shots).expect("the screenshot directory can be created");
@@ -999,6 +1051,248 @@ fn beam(game: &Game, sites: &Sites) -> Vec<Step> {
     steps
 }
 
+/// Chapter 1.2 from the first pass of 1.1 to the lit skiff, with the expressions a player would type.
+fn light(game: &Game, sites: &Sites) -> Vec<Step> {
+    use Step::*;
+    use physics_core::matching::{CASES, Lamp};
+    let l = &game.light;
+    let b = &sites.branch;
+    let pin = |label: &str| RulerPin(sites.pins.iter().position(|p| p.label == label).unwrap_or_else(|| panic!("no pin '{label}'")));
+    let [pile, lamp, gap, cells, stand]: [usize; PER_CHAPTER] = std::array::from_fn(|i| PER_CHAPTER + i);
+    // A station opened, its experiment guessed at and watched, with a picture of each.
+    let arrive = |steps: &mut Vec<Step>, station: usize, names: [&'static str; 2]| {
+        steps.extend([
+            GoToStation(station),
+            Station(Some(station)),
+            Wait(2.0),
+            Shot(names[0]),
+            Guess(station, 0),
+            RunDemo(station),
+            Wait(2.5),
+            Shot(names[1]),
+            WaitIdle,
+            Wait(0.5),
+        ]);
+    };
+    // A commit and its pass, then the wake it sends up the road.
+    let pass = |steps: &mut Vec<Step>, station: usize, names: [&'static str; 4]| {
+        let stage = station - PER_CHAPTER + 1;
+        let wake = Timeline::new(FIRST_LIGHT, stage, &sites.way);
+        steps.extend([Commit(station), Wait(1.5), Shot(names[0]), WaitIdle, Wait(0.6), Shot(names[1]), ExpectSolved(station), Station(None)]);
+        steps.extend([
+            UntilWakeAt { stage, at: wake.wake_starts() * 0.6, within: 120.0 },
+            Shot(names[2]),
+            UntilWakeAt { stage, at: wake.console_lights() + 0.3, within: 120.0 },
+            Shot(names[3]),
+            UntilFirstLight { stage, within: 60.0 },
+            WaitWakeEnd(60.0),
+            Wait(0.5),
+            SkipStory,
+        ]);
+    };
+    let from_above = |steps: &mut Vec<Step>, at: Vec3, yaw: f32, distance: f32, name: &'static str| {
+        steps.extend([Watch(Some(at)), Look { yaw, pitch: 0.42, distance }, Wait(1.0), Shot(name), Watch(None)]);
+    };
+
+    let mut steps = vec![
+        Start,
+        UntilPlaying { within: 10.0 },
+        closed_step(),
+        Wait(1.0),
+        SkipStory,
+        Solve(1),
+        UntilWoken { stage: 1, within: 120.0 },
+        WaitWakeEnd(60.0),
+        Wait(0.5),
+        SkipStory,
+    ];
+    from_above(&mut steps, b.pile + Vec3::new(8.0, 1.0, -2.0), 0.5, 30.0, "light_01_the_pile_awake");
+
+    // The pile: the sample's voltage and current, both lengths, the bar's plate.
+    arrive(&mut steps, pile, ["light_02_long_bar", "light_03_long_bar_experiment"]);
+    steps.extend([
+        Touch(&["Sample bar: near contact", "Sample bar: far contact"]),
+        NoteReading("v1"),
+        Wait(0.5),
+        Shot("light_04_meter"),
+        Touch(&["Sample bar: clip round it"]),
+        NoteReading("i1"),
+        pin("Sample bar: near end"),
+        pin("Sample bar: far end"),
+        RulerNote(0),
+        RulerOff,
+        pin("Long bar: near end"),
+        pin("Long bar: far end"),
+        RulerNote(0),
+        RulerOff,
+        NoteBarPlate,
+        Draft(pile, vec!["i0 * d2 * v1 / (i1 * d1)".into()]),
+    ]);
+    pass(&mut steps, pile, ["light_05_long_bar_test", "light_06_long_bar_pass", "light_07_run_to_the_lamp", "light_08_harbour_lamp_wakes"]);
+
+    // The harbour lamp, with the resistance per metre the pile's pass pinned. Too much bar first.
+    arrive(&mut steps, lamp, ["light_09_harbour_lamp", "light_10_harbour_lamp_experiment"]);
+    let rated = format!("({} W / {} V)", l.lamp_watts, l.lamp_volts);
+    steps.extend([
+        Touch(&["Harbour lamp: contact from the pile", "Harbour lamp: contact back to the pile"]),
+        NoteReading("v2"),
+        Draft(lamp, vec!["24 m".into()]),
+        Commit(lamp),
+        Wait(2.5),
+        Shot("light_11_harbour_lamp_dim"),
+        WaitIdle,
+        Draft(lamp, vec![format!("(v2 - {} V) / ({rated} * rm)", l.lamp_volts)]),
+    ]);
+    pass(&mut steps, lamp, ["light_12_harbour_lamp_test", "light_13_harbour_lamp_pass", "light_14_run_to_the_break", "light_15_break_wakes"]);
+
+    // The break: the gap measured, the runs carried over it.
+    arrive(&mut steps, gap, ["light_16_break", "light_17_break_experiment"]);
+    steps.extend([pin("The break: near post"), pin("The break: far post"), RulerNote(0), RulerOff, Station(None)]);
+    let runs = l.fewest_runs();
+    for run in 0..runs {
+        steps.push(Do(Move::Fetch(Fitting::Cable)));
+        if run == 0 {
+            steps.extend([
+                GoTo(b.near_post.lerp(b.far_post, 0.5) + Vec3::Y),
+                Wait(1.0),
+                Look { yaw: 0.8, pitch: 0.35, distance: 14.0 },
+                Wait(0.6),
+                Shot("light_18_cable_over_the_slip"),
+            ]);
+        }
+        steps.push(Do(Move::Fix(Fitting::Cable, Spot::FarPost)));
+    }
+    let run_ohms = format!("1.7e-8 ohm m * 2 * d3 / ({}e-6 m^2)", l.core);
+    steps.extend([
+        GoToStation(gap),
+        Station(Some(gap)),
+        Wait(1.5),
+        Shot("light_19_cable_laid"),
+        Draft(gap, vec![String::new(), format!("{} V + {} A * {run_ohms} / {runs}", l.far_volts, l.far_amps)]),
+    ]);
+    pass(&mut steps, gap, ["light_20_break_test", "light_21_break_pass", "light_22_run_to_the_cradle", "light_23_cradle_wakes"]);
+
+    // The cells: the pack out of the wreck, put down on the way, then read empty and with two blocks.
+    steps.extend([GoToStation(cells), Station(Some(cells)), Wait(2.0), Shot("light_24_cells"), Station(None), Do(Move::Fetch(Fitting::Pack))]);
+    steps.extend([Look { yaw: 0.8, pitch: 0.3, distance: 8.0 }, Wait(0.6), Shot("light_25_carrying_the_pack"), Do(Move::Fix(Fitting::Pack, Spot::Cradle))]);
+    arrive(&mut steps, cells, ["light_26_pack_in_the_cradle", "light_27_cells_experiment"]);
+    steps.extend([Touch(&["Pack: west contact", "Pack: east contact"]), NoteReading("v3"), Station(None)]);
+    for _ in 0..2 {
+        steps.extend([Do(Move::Fetch(Fitting::Dark)), Do(Move::Fix(Fitting::Dark, Spot::Tray))]);
+    }
+    steps.extend([
+        GoToStation(cells),
+        Station(Some(cells)),
+        Wait(1.5),
+        Touch(&["Pack: west contact", "Pack: east contact"]),
+        NoteReading("v4"),
+        Touch(&["Tray: clip round its start"]),
+        NoteReading("i2"),
+        Wait(0.5),
+        Shot("light_28_two_blocks"),
+        Draft(cells, vec!["v3".into(), "(v3 - v4) / i2".into()]),
+    ]);
+    pass(&mut steps, cells, ["light_29_cells_test", "light_30_cells_pass", "light_31_run_to_the_rail", "light_32_stand_rises"]);
+
+    // The stand: a bar on each side of every lamp, the fuse, and the sliding bar.
+    arrive(&mut steps, stand, ["light_33_stand", "light_34_stand_experiment"]);
+    steps.push(Station(None));
+    for g in (0..GAPS.len()).filter(|g| LADDER & (1 << g) != 0) {
+        steps.extend([Do(Move::Fetch(Fitting::Bar)), Do(Move::Fix(Fitting::Bar, Spot::Gap(g)))]);
+    }
+    let fuse = Fitting::Fuse(FUSES.iter().position(|f| *f == l.stand_fuse()).expect("one of the ship's fuses"));
+    steps.extend([Do(Move::Fetch(fuse)), Do(Move::Fix(fuse, Spot::Holder))]);
+    let watts = l.stand_watts();
+    let amps = format!("(({} W + 2 * {} W) / {} V)", watts[BOW], watts[0], l.stand_volts);
+    steps.extend([
+        GoToStation(stand),
+        Station(Some(stand)),
+        Wait(1.5),
+        Shot("light_35_stand_wired"),
+        Draft(stand, vec![String::new(), String::new(), format!("((emf - {} V) / {amps} - rc) / rm", l.stand_volts)]),
+    ]);
+    pass(&mut steps, stand, ["light_36_stand_test", "light_37_stand_pass", "light_38_run_under_the_bay", "light_39_skiff_lights"]);
+    steps.push(SkipStory);
+    from_above(&mut steps, sites.slipway + Vec3::Y * 2.0, 2.3, 20.0, "light_40_skiff_lit");
+    from_above(&mut steps, b.stand, 0.0, 40.0, "light_41_the_bay_at_night");
+
+    // The matching lamp, each of its lamps matched as a player who has found the rule would.
+    let machine = Lamp::generate(game.save.seed);
+    steps.extend([GoTo(b.matching.console.as_vec3() + Vec3::new(0.5, 0.0, 1.6)), MatchingConsole(true), Wait(2.0), Shot("light_42_matching_lamp")]);
+    for k in 0..CASES {
+        let answer = machine.answer(k as u32);
+        steps.push(MatchingConsole(false));
+        // Out with what stands in the sockets, in with the answer.
+        if k > 0 {
+            let before = machine.answer(k as u32 - 1);
+            for (i, stone) in before.0.into_iter().enumerate() {
+                let stone = Fitting::Stone(stone.expect("a full answer"));
+                steps.extend([Do(Move::Unfix(stone, Spot::Socket(i))), Do(Move::Stow(stone))]);
+            }
+        }
+        for (i, stone) in answer.0.into_iter().enumerate() {
+            let stone = Fitting::Stone(stone.expect("a full answer"));
+            steps.extend([Do(Move::Fetch(stone)), Do(Move::Fix(stone, Spot::Socket(i)))]);
+        }
+        steps.extend([
+            GoTo(b.matching.console.as_vec3() + Vec3::new(0.5, 0.0, 1.6)),
+            MatchingConsole(true),
+            Wait(1.2),
+            ClosePath,
+            UntilPath { at: Some(1.5), within: 20.0 },
+        ]);
+        steps.push(Shot(["light_43_matched_1", "light_44_matched_2", "light_45_matched_3"][k]));
+        steps.extend([UntilPath { at: None, within: 20.0 }, ExpectMatched(k as u32 + 1)]);
+    }
+    steps.extend([MatchingConsole(false), Wait(4.0)]);
+    from_above(&mut steps, b.matching.set, 0.4, 20.0, "light_46_matching_lamp_awake");
+    let page = game.pages_of_side(MATCHING_ID)[0].id.clone();
+    steps.extend([OpenPage(Box::leak(page.into_boxed_str())), Wait(2.0), Shot("light_47_its_page")]);
+    for (page, name) in [
+        ("current", "light_50_page_current"),
+        ("voltage", "light_51_page_voltage"),
+        ("ohms_law", "light_52_page_ohms_law"),
+        ("series", "light_53_page_series"),
+        ("power", "light_54_page_power"),
+        ("wire_resistance", "light_55_page_wire_resistance"),
+        ("internal_resistance", "light_56_page_internal_resistance"),
+        ("parallel", "light_57_page_parallel"),
+        ("fuses", "light_58_page_fuses"),
+    ] {
+        steps.extend([OpenPage(page), Wait(3.0), Shot(name)]);
+    }
+    steps.push(Quit);
+    steps
+}
+
+/// Every station's view in each of the six lights, with every machine awake.
+fn lights() -> Vec<Step> {
+    use Step::*;
+    let mut steps = vec![
+        Start,
+        UntilPlaying { within: 10.0 },
+        closed_step(),
+        Wait(1.0),
+        SkipStory,
+        Solve(PER_CHAPTER - 1),
+        UntilWoken { stage: PER_CHAPTER - 1, within: 400.0 },
+        WaitWakeEnd(60.0),
+        SolveFirstLight(PER_CHAPTER - 1),
+        UntilFirstLight { stage: PER_CHAPTER - 1, within: 400.0 },
+        WaitWakeEnd(60.0),
+        SkipStory,
+    ];
+    for light in Light::ALL {
+        steps.push(Hold(Some(light)));
+        for station in 0..PUZZLES {
+            let name: &'static str = Box::leak(format!("lights_{station}_{light:?}").to_lowercase().into_boxed_str());
+            steps.extend([GoToStation(station), Station(Some(station)), Wait(1.8), Shot(name), Station(None), Wait(0.2)]);
+        }
+    }
+    steps.push(Quit);
+    steps
+}
+
 fn pose(game: &Game, sites: &Sites) -> Vec<Step> {
     use Step::*;
     let pile_west = sites.block_pile.iter().map(|c| c.x).min().expect("there is a pile") as f32;
@@ -1107,6 +1401,9 @@ type MoreOfTheGame<'w, 's> = (
     Res<'w, Time<Real>>,
     Res<'w, Shore>,
     ResMut<'w, crate::beam::Beam>,
+    ResMut<'w, Meter>,
+    ResMut<'w, HeldLight>,
+    ResMut<'w, crate::match_lamp::MatchLamp>,
 );
 
 #[allow(clippy::too_many_arguments)]
@@ -1126,7 +1423,7 @@ fn run(
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut companion: ResMut<Companion>,
     mut exit: MessageWriter<AppExit>,
-    (mut intro, mode, avatar, mut carry, mut dirty, waking, real, shore, mut beam): MoreOfTheGame,
+    (mut intro, mode, avatar, mut carry, mut dirty, waking, real, shore, mut beam, mut meter, mut held, mut matching): MoreOfTheGame,
 ) {
     if script.wait > 0.0 {
         script.wait -= time.delta_secs();
@@ -1164,6 +1461,12 @@ fn run(
                 let left = within - time.delta_secs();
                 assert!(left > 0.0, "Vernier's story did not end");
                 script.steps.push_front(Step::UntilStoryEnds(left));
+            }
+        }
+        Step::SkipStory => {
+            if companion.telling() {
+                companion.advance_line();
+                script.steps.push_front(Step::SkipStory);
             }
         }
         Step::AdvanceSpeech => {
@@ -1251,6 +1554,73 @@ fn run(
             game.save.sides.entry(crate::beam::BEAM_ID.to_string()).or_default().placed = saved;
             game.persist();
         }
+        Step::SolveFirstLight(n) => {
+            for puzzle in std::iter::once(0).chain(PER_CHAPTER..PER_CHAPTER + n) {
+                let id = game.def(puzzle).id.clone();
+                game.save.puzzles.entry(id).or_default().solved = true;
+            }
+            game.persist();
+        }
+        Step::UntilFirstLight { stage, within } => {
+            if waking.shown[FIRST_LIGHT] != stage {
+                let left = within - time.delta_secs().min(1.0 / 20.0);
+                assert!(left > 0.0, "First Light did not wake to stage {stage}: it shows {}", waking.shown[FIRST_LIGHT]);
+                script.steps.push_front(Step::UntilFirstLight { stage, within: left });
+            }
+        }
+        Step::Hold(light) => held.light = light,
+        Step::Touch(places) => {
+            ruler.put_away();
+            meter.start();
+            let cradle = crate::meter::cradle(&game);
+            for place in places {
+                let there = probes(&sites, &game).into_iter().find(|p| p.label == *place);
+                let probe = there.unwrap_or_else(|| panic!("the meter has nowhere to touch called '{place}'"));
+                meter.pick(probe, &game.light, cradle);
+            }
+            assert!(meter.reading.is_some(), "touching {places:?} gave no reading");
+        }
+        Step::NoteReading(expected) => {
+            let reading = meter.reading.clone().expect("the meter shows a reading");
+            let quantity = reading.quantity.expect("something joins the two contacts");
+            let name = game.save.notebook.add_numbered(reading.prefix, &reading.what, quantity, source::METER);
+            assert_eq!(name, expected, "{}", reading.what);
+            meter.noted = Some(name);
+        }
+        Step::NoteBarPlate => crate::ui::note_bar_plate(&mut game),
+        Step::Do(what) => {
+            let at = crate::fittings::move_at(what, &carry.fittings, &sites);
+            let from = [Vec3::NEG_Z, Vec3::Z, Vec3::X, Vec3::NEG_X].into_iter().find_map(|facing| {
+                let feet = at - facing * 1.1;
+                let feet = feet.with_y(world.surface(feet.x.floor() as i32, feet.z.floor() as i32) as f32);
+                (carry::target_for(&world, &sites, &carry, feet, facing) == Some(Target::Fit(what))).then_some((feet, facing))
+            });
+            let (feet, facing) = from.unwrap_or_else(|| panic!("{what:?} at {at} is out of reach from every side"));
+            player.1.translation = feet;
+            player.1.rotation = Quat::from_rotation_y(f32::atan2(-facing.x, -facing.z));
+            player.0.velocity = Vec3::ZERO;
+            carry::apply(&mut world, &mut sites, &mut carry, &mut dirty, &mut game, Target::Fit(what));
+            script.wait = 0.3;
+        }
+        Step::MatchingConsole(open) => ui.matching_open = open,
+        Step::ClosePath => {
+            assert!(matching.closing.is_none(), "the path is already closed");
+            crate::match_lamp::close_now(&mut matching, &game);
+            assert!(matching.closing.is_some(), "the path did not close");
+        }
+        Step::UntilPath { at, within } => {
+            let there = match (at, matching.closing) {
+                (Some(at), Some(c)) => c.t >= at,
+                (Some(_), None) => false,
+                (None, closing) => closing.is_none(),
+            };
+            if !there {
+                let left = within - time.delta_secs().min(1.0 / 20.0);
+                assert!(left > 0.0, "the path did not get to {at:?}");
+                script.steps.push_front(Step::UntilPath { at, within: left });
+            }
+        }
+        Step::ExpectMatched(n) => assert_eq!(crate::match_lamp::matched(&game), n, "lamps matched"),
         Step::ExpectHeld(n) => assert_eq!(crate::beam::held(&game), n, "the beam's cases held"),
         Step::Quiz { page, question, right } => {
             let concept = game.concept(page).unwrap_or_else(|| panic!("no page '{page}'"));

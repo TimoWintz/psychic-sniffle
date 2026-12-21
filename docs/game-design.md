@@ -146,7 +146,7 @@ one, named in the chapter's file (`light`).
 - **Afternoon**: a low sun in the south-west, about 35 degrees up, throws long
   shadows to the north-east. Its light is only a little warm, so the turf stays teal; the gold is in
   the sky low around the sun and in the haze towards it. The shadows are the cool blue of the sky.
-- **Into the night** (designed, with 1.2): five more presets, from late afternoon to a bright night lit by
+- **Into the night** (with 1.2): five more presets, from late afternoon to a bright night lit by
   the ringed giant. The light moves one step for each puzzle of 1.2 solved, whichever chapter the player
   is in, so every puzzle has to read the same in all of them (see "Day into night" in the curriculum).
 
@@ -334,7 +334,7 @@ builds it, and the exact simulator judges what was built.
 
 | Pattern | What the player does | Where |
 |---|---|---|
-| Build, then compute | Work out what the world must hold, build it, then calculate the rest for what was built: blocks under a launcher whose dial only turns within a band set its height, and the speed for that height is typed. | 1.1 Across the channel (built); 1.2 The break and First light (designed) |
+| Build, then compute | Work out what the world must hold, build it, then calculate the rest for what was built: blocks under a launcher whose dial only turns within a band set its height, and the speed for that height is typed. | 1.1 Across the channel (built); 1.2 The break and First light (built) |
 | Drop to measure | Pick up a quarry stone (`F`) and release it straight down off either orange drop lip (a 1 m step beside the console or the deep sea-cliff rim) while Vernier's stopwatch times the fall (`t`), then measure the height (`h`) with the ruler. | 1.1 Local gravity (built) |
 | Place the catcher | The setting is fixed and read off a plate; carry the target (net, stop, bin) to where the load will end up. | 1.3, the sled: place the stop where it comes to rest under friction (planned; see the curriculum) |
 
@@ -512,7 +512,7 @@ budget, a heat budget and an optical check (beam, sight or navigation) that must
 
 Chapters unlock by prerequisite, not in a fixed line: finishing a chapter opens every chapter whose
 prerequisites are now met, so there are usually two or three open at once. The first two are open together
-almost from the start: 1.2 opens beside 1.1 once the supply rail is done (designed).
+almost from the start: 1.2 opens beside 1.1 once the supply rail is done.
 
 ## Failure and tone
 

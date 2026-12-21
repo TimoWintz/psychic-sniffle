@@ -35,7 +35,7 @@ pub struct Closing {
     /// How brightly each lamp burns meanwhile, 0 to 1.
     set: f32,
     fed: f32,
-    t: f32,
+    pub t: f32,
 }
 
 /// The machine's state that isn't in the save.
@@ -265,14 +265,17 @@ fn play(
     }
 }
 
-/// How brightly each lamp burns now: the one the machine sets, then the one through the sockets.
+/// How brightly each lamp burns now: the one the machine sets, then the one through the sockets. After the
+/// last match the path stays closed, so both go on burning.
 fn burning(machine: &MatchLamp, game: &Game) -> [f32; 2] {
+    let stays = matched(game) as usize >= CASES;
     match machine.closing {
         Some(c) => {
-            let up = (c.t / UP).min(1.0) * ((OUT - c.t) / UP).clamp(0.0, 1.0);
+            let out = if stays { 1.0 } else { ((OUT - c.t) / UP).clamp(0.0, 1.0) };
+            let up = (c.t / UP).min(1.0) * out;
             [c.set, c.fed * up]
         }
-        None => [machine.lamp.set_brightness(matched(game)) as f32, 0.0],
+        None => [machine.lamp.set_brightness(matched(game)) as f32, if stays { machine.lamp.brightness(&filling(game)) as f32 } else { 0.0 }],
     }
 }
 
@@ -415,6 +418,13 @@ mod tests {
         machine.closing = Some(closing);
         let [set, fed] = burning(&machine, &game);
         assert!((set - fed).abs() < 1e-6, "matched, they burn alike");
+        // The last match leaves the path closed.
+        let side = game.save.sides.entry(MATCHING_ID.into()).or_default();
+        side.held = CASES as u32;
+        side.placed = machine.lamp.answer(CASES as u32 - 1).to_saved();
+        machine.closing = None;
+        let [set, fed] = burning(&machine, &game);
+        assert!(fed > 0.0 && (set - fed).abs() < 1e-6, "awake, both go on burning alike");
     }
 
     #[test]

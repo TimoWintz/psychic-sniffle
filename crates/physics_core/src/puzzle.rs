@@ -600,6 +600,14 @@ impl Instance {
         }
     }
 
+    /// The numbers of a chapter 1.2 puzzle (see `first_light::is_light`).
+    pub fn light(&self) -> &Ch2Layout {
+        match &self.numbers {
+            Numbers::Light(layout) => layout,
+            Numbers::Helm(_) => unreachable!("only chapter 1.2's puzzles have its numbers"),
+        }
+    }
+
     /// What the player's own passing values teach about this world: the constants a pass pins in the
     /// notebook, as name, label and value.
     pub fn learned(&self, inputs: &Inputs) -> Vec<(&'static str, &'static str, Quantity)> {

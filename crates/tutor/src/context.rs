@@ -4,6 +4,8 @@
 //! anything in the game.
 
 use physics_core::content::{Chapter, PuzzleDef};
+use physics_core::first_light::{CELL_LOADS, Ch2Layout, FUSES, MOST_RUNS, PILE_TOP, is_light};
+use physics_core::materials::Material;
 use physics_core::progress::Save;
 use physics_core::puzzle::{InputSource, Instance, PuzzleKind};
 use serde::Serialize;
@@ -116,6 +118,10 @@ pub fn spellings(unit: &str) -> &'static [&'static str] {
         "m/s^2" => &["m/s", "m s", "metres per second", "meters per second"],
         "deg" => ANGLE_WORDS,
         "" | "rad" => &["rad", "radian", "radians"],
+        "V" => VOLT_WORDS,
+        "A" => AMP_WORDS,
+        "ohm" => &["ohm", "ohms", "Ω"],
+        "ohm/m" => &["ohm/m", "ohms/m", "Ω/m", "ohm per metre", "ohms per metre", "ohm per meter", "ohms per meter", "Ω per metre"],
         _ => &[],
     }
 }
@@ -123,7 +129,56 @@ pub fn spellings(unit: &str) -> &'static [&'static str] {
 const SPEED_WORDS: &[&str] = &["m/s", "m s", "metres per second", "meters per second", "metre per second", "meter per second"];
 const ANGLE_WORDS: &[&str] = &["deg", "degree", "degrees", "°", "º"];
 const LENGTH_WORDS: &[&str] = &["m", "metre", "metres", "meter", "meters"];
+const VOLT_WORDS: &[&str] = &["V", "volt", "volts"];
+const AMP_WORDS: &[&str] = &["A", "amp", "amps", "ampere", "amperes"];
+const COUNTED_RUNS: &[&str] = &["run", "runs", "cable", "cables", "length", "lengths", "strand", "strands"];
 const COUNTED_BLOCKS: &[&str] = &["block", "blocks", "crate", "crates", "box", "boxes"];
+
+/// What to guard at one of chapter 1.2's stations. Its lengths run to a fraction of a metre, so a bare
+/// whole number isn't one of them.
+fn light_secrets(kind: PuzzleKind, l: &Ch2Layout) -> Vec<Secret> {
+    let measured = |value: f64, unit: &str| Secret::near(value, spellings(unit));
+    let counted = |n: u32| Secret::between(n as f64 - 0.01, n as f64 + 0.01);
+    match kind {
+        // The dark stone's resistance per metre is the whole of the puzzle but for one multiplication.
+        PuzzleKind::LongBar => vec![measured(l.bar_volts_needed(), "V"), measured(l.rm, "ohm/m")],
+        PuzzleKind::HarbourLamp => vec![measured(l.lamp_length_needed(), "m")],
+        PuzzleKind::Break => {
+            // Every number of runs that works, each with its own voltage. The reel's four are no secret
+            // unless nothing less will do.
+            let fewest = l.fewest_runs();
+            let counts = (fewest..=MOST_RUNS).filter(|n| *n == fewest || *n < MOST_RUNS).map(|n| counted(n).before(COUNTED_RUNS).gap(2));
+            counts.chain((fewest..=MOST_RUNS).map(|n| measured(l.near_volts_needed(n), "V"))).collect()
+        }
+        PuzzleKind::Cells => {
+            let milliohms = Secret::near(l.rc * 1000.0, &[]).before(&["milliohm", "milliohms", "mΩ"]);
+            vec![measured(l.emf, "V"), measured(l.rc, "ohm"), milliohms]
+        }
+        PuzzleKind::Stand => {
+            // All four fuses, so that a list of them with one taken out doesn't give the answer away.
+            let fuses = FUSES.iter().flat_map(|f| [counted(*f).before(AMP_WORDS), counted(*f).before(&["fuse", "fuses"]).gap(1)]);
+            fuses.chain([measured(l.stand_length_needed(), "m")]).collect()
+        }
+        kind => unreachable!("{kind:?} is chapter 1.1's"),
+    }
+}
+
+/// The numbers in plain view at one of chapter 1.2's stations: on the machines' plates, and in the
+/// materials table.
+fn light_plates(kind: PuzzleKind, l: &Ch2Layout) -> Vec<f64> {
+    match kind {
+        PuzzleKind::LongBar => vec![l.bar_amps, PILE_TOP],
+        PuzzleKind::HarbourLamp => vec![l.lamp_volts, l.lamp_watts],
+        PuzzleKind::Break => {
+            // The table gives copper's resistivity as so much times ten to the minus eight.
+            let copper = Material::Copper.properties().resistivity * 1e8;
+            vec![l.core, l.far_volts, l.far_amps, l.post_top, copper]
+        }
+        PuzzleKind::Cells => CELL_LOADS.to_vec(),
+        PuzzleKind::Stand => vec![l.stand_volts, l.bow_watts, l.side_watts],
+        kind => unreachable!("{kind:?} is chapter 1.1's"),
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct TutorContext {
@@ -224,6 +279,10 @@ impl TutorContext {
             secrets.push(Secret::between(speed_at(min), speed_at(max)).before(SPEED_WORDS));
         }
 
+        if is_light(instance.kind) {
+            secrets = light_secrets(instance.kind, instance.light());
+        }
+
         let mut known_numbers: Vec<f64> = save.notebook.entries.iter().map(|e| e.quantity.value).collect();
         // What the player committed in this puzzle's tests, in SI and in the unit it was shown in,
         // so Vernier can repeat a near miss back to them.
@@ -245,6 +304,13 @@ impl TutorContext {
         if instance.kind == PuzzleKind::Channel {
             // On the launcher's rating plate, in plain view.
             known_numbers.extend([instance.helm().channel_speed_min, instance.helm().channel_speed_max]);
+        }
+        if is_light(instance.kind) {
+            // A plate's number that is also a count to guard (3 A, 3 runs) stays out: the count is only
+            // ever taken for one with its own word after it, so the plate can still be read out.
+            let counts: Vec<&Secret> = secrets.iter().filter(|s| !s.only_before.is_empty()).collect();
+            let plates = light_plates(instance.kind, instance.light());
+            known_numbers.extend(plates.into_iter().filter(|v| !counts.iter().any(|s| (s.low..=s.high).contains(v))));
         }
         // The experiment's question and choices are on the player's screen (the ridge's names its
         // two angles, which may fall inside the working window).

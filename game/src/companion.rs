@@ -1856,9 +1856,9 @@ fn draw(
         let (shown, console, topics, hide_panel, has_more, next_label, stage) = {
             let d = companion.dialogue.as_ref().expect("checked above");
             let next_label = match (&d.stage, &d.pending) {
-                (DialogueStage::Lines(lines), Some(NextBeat::MeasureGuide)) if lines.len() == 1 => "Measure it ▸",
-                (DialogueStage::Lines(lines), Some(NextBeat::Experiment(..))) if lines.len() == 1 => "Try it first ▸",
-                _ => "Next ▸",
+                (DialogueStage::Lines(lines), Some(NextBeat::MeasureGuide)) if lines.len() == 1 => "Measure it ▶",
+                (DialogueStage::Lines(lines), Some(NextBeat::Experiment(..))) if lines.len() == 1 => "Try it first ▶",
+                _ => "Next ▶",
             };
             (d.shown, d.console, d.topics.clone(), d.hide_panel, d.has_more(), next_label, d.stage.clone())
         };

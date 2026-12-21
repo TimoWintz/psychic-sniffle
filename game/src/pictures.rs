@@ -100,6 +100,10 @@ const KETTLE_TURNS: f64 = 1.0;
 /// water.
 const SEEDLINGS: [f64; 3] = [2.0, 1.2, 0.7];
 
+/// The top of the sill the pots stand on, and of the pots.
+const SILL: f64 = 1.6;
+const POT: f64 = SILL + 0.8;
+
 fn grown(pot: usize, t: f64) -> f64 {
     let s = (t / 4.4).clamp(0.0, 1.0);
     0.15 + (SEEDLINGS[pot] - 0.15) * s * s * (3.0 - 2.0 * s)
@@ -113,7 +117,7 @@ pub fn tracks(scene: Scene, t: f64) -> Vec<Track> {
         Scene::SkiLift => (0..8).map(|i| at(skier(i as f64 / 8.0 + t / 8.0))).collect(),
         Scene::Dimmer => vec![at((dimmer(t) as f64, 0.0))],
         Scene::GardenHose => HOSES.iter().enumerate().map(|(i, rate)| at((11.0, hose_y(i) - 0.55 + BUCKET * rate * t))).collect(),
-        Scene::Seedlings => (0..3).map(|pot| at((pot_x(pot), 1.75 + grown(pot, t)))).collect(),
+        Scene::Seedlings => (0..3).map(|pot| at((pot_x(pot), POT + grown(pot, t)))).collect(),
         _ => Vec::new(),
     }
 }
@@ -493,33 +497,33 @@ fn pot_x(pot: usize) -> f64 {
 fn seedlings(pen: &Pen, t: f64) {
     room(pen, Scene::Seedlings, WALL);
     // The window over the first pot, and the sill they stand on.
-    pen.rect((0.6, 5.1), (4.3, 1.5), 1.0, Color32::from_rgb(190, 220, 244));
-    pen.line((2.45, 5.1), (2.45, 1.5), Stroke::new(3.0, Color32::WHITE));
-    pen.rect((0.3, 0.95), (12.7, 0.6), 1.0, Color32::from_rgb(245, 242, 236));
+    pen.rect((0.6, 5.1), (4.3, SILL + 0.45), 1.0, Color32::from_rgb(190, 220, 244));
+    pen.line((2.45, 5.1), (2.45, SILL + 0.45), Stroke::new(3.0, Color32::WHITE));
+    pen.rect((0.3, SILL), (12.7, SILL - 0.3), 1.0, Color32::from_rgb(245, 242, 236));
     let clay = Color32::from_rgb(190, 100, 66);
     for pot in 0..3 {
         let x = pot_x(pot);
         let mut mesh = egui::Mesh::default();
-        for p in [(x - 0.6, 1.75), (x + 0.6, 1.75), (x + 0.42, 0.95), (x - 0.42, 0.95)] {
+        for p in [(x - 0.6, POT), (x + 0.6, POT), (x + 0.42, SILL), (x - 0.42, SILL)] {
             mesh.colored_vertex(pen.at(p), clay);
         }
         mesh.add_triangle(0, 1, 2);
         mesh.add_triangle(0, 2, 3);
         pen.painter.add(mesh);
-        let top = 1.75 + grown(pot, t);
+        let top = POT + grown(pot, t);
         let green = if pot == 0 { Color32::from_rgb(60, 150, 70) } else { Color32::from_rgb(130, 160, 80) };
-        pen.line((x, 1.75), (x, top), Stroke::new(2.5, green));
+        pen.line((x, POT), (x, top), Stroke::new(2.5, green));
         let leaves = (grown(pot, t) / 0.4).floor() as usize;
         for k in 1..=leaves {
-            let y = 1.75 + 0.4 * k as f64;
+            let y = POT + 0.4 * k as f64;
             let side = if k % 2 == 0 { 1.0 } else { -1.0 };
             pen.line((x, y), (x + 0.45 * side, y + 0.18), Stroke::new(4.0, green));
         }
-        // What each one was given.
+        // What each one was given, on the wall under the sill.
         let given = [["light", "water"], ["less light", "water"], ["less light", "less water"]][pot];
         for (row, word) in given.into_iter().enumerate() {
             let changed = word.starts_with("less");
-            pen.text((x, 0.42 - 0.42 * row as f64), Align2::CENTER_CENTER, word, 10.0, if changed { Color32::from_rgb(255, 214, 120) } else { Color32::WHITE });
+            pen.text((x, 0.95 - 0.5 * row as f64), Align2::CENTER_CENTER, word, 11.0, if changed { RED } else { INK });
         }
     }
 }

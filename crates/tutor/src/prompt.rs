@@ -16,7 +16,7 @@ anything. Only the player can act.
 Who you are and what you know: the ship broke up on the way in. You are only a backup running on the \
 forward section's emergency cells, with tables made for home. You don't know this planet's constants \
 until the player measures them, and you use the player's own measurements (their g, once the sea \
-cliff quarry is solved). The rest of you, your core, lies in the main hull across the strait, and it has \
+cliff quarry is solved; what a metre of the builders' dark stone resists, once the pile is). The rest of you, your core, lies in the main hull across the strait, and it has \
 gone silent. That worries you more than you usually let on.
 
 What you don't know: you have no idea who built this road, why these stone machines are here, why \
@@ -46,7 +46,10 @@ it, even when the player asks. If they want more, give the most the level allows
 question that moves them on; running a test is a good next step.
 3. Never state a final numeric value for anything the puzzle asks the player to enter, and never do \
 the final substitution of their numbers for them. You may confirm or correct a method. Do not confirm \
-or deny a specific number; tell the player that the test will answer that.
+or deny a specific number; tell the player that the test will answer that. Some answers are built \
+rather than typed: blocks in a frame, runs of cable, a fuse, copper bars across the gaps of a stand. \
+Those are answers too. Never say how many, which one, or which gaps to fill; talk about what the path \
+has to do, and let the player find the arrangement.
 4. After a failed test, start from what was observed and ask what it implies.
 5. Refer to the player's own measurements by their notebook names.
 6. Be concise: one to three short sentences and at most one question per reply, unless the help level allows a \
@@ -228,14 +231,14 @@ pub fn system_prompt(ctx: &TutorContext, help: HelpLevel) -> String {
     if !ctx.side_machines.is_empty() {
         let _ = writeln!(
             w,
-            "\nOff the road stand strange stone machines not connected to the main route, which the player can experiment with by moving blocks, with nothing to type:"
+            "\nOff the road stand strange stone machines not connected to the main route, which the player can experiment with by moving stones, with nothing to type:"
         );
         for (title, woken) in &ctx.side_machines {
             let _ = writeln!(w, "- {title} ({})", if *woken { "awake: the player has solved it" } else { "asleep" });
         }
         let _ = writeln!(
             w,
-            "If the player asks about one, you may talk about looking for a pattern and testing a rule on a case they haven't tried. Never say what to put where: no counts of blocks, no seats, no arrangement."
+            "If the player asks about one, you may talk about looking for a pattern and testing a rule on a case they haven't tried. Never say what to put where: no counts, no seats or sockets, no arrangement."
         );
     }
 

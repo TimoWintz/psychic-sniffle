@@ -251,6 +251,9 @@ pub fn frame_station_view(orbit: &mut OrbitCamera, kind: PuzzleKind, game: &Game
         // The stand is worked like a table, and its sliding bar lies in the ground behind it: from high
         // enough to look over the top.
         PuzzleKind::Stand => orbit.frame_angled_view(min, max, along, 0.0, 0.66, glide),
+        // The bars lie in the ground beside each other: from high enough to tell one from the next.
+        PuzzleKind::LongBar => orbit.frame_angled_view(min, max, along, 0.0, 0.46, glide),
+        PuzzleKind::HarbourLamp => orbit.frame_angled_view(min, max, along, 0.0, 0.34, glide),
         _ => orbit.frame_side_view(min, max, along, glide),
     }
 }

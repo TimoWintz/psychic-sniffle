@@ -2304,18 +2304,16 @@ fn dashed_segments(trail: &[Vec3], dash: f32, gap: f32) -> Vec<(Vec3, Vec3)> {
         if seg_len < 1e-5 {
             continue;
         }
-        let mut s = 0.0;
-        while s < seg_len {
-            let phase = (dist + s).rem_euclid(period);
-            if phase < dash {
-                let take = (dash - phase).min(seg_len - s);
-                out.push((a.lerp(b, s / seg_len), a.lerp(b, (s + take) / seg_len)));
-                s += take;
-            } else {
-                s += (period - phase).min(seg_len - s);
+        // Dash by dash, counted: stepping along by what is left of each can stall on a rounding error.
+        let end = dist + seg_len;
+        for k in (dist / period).floor() as u32..=(end / period).floor() as u32 {
+            let from = (k as f32 * period).max(dist);
+            let to = (k as f32 * period + dash).min(end);
+            if to > from {
+                out.push((a.lerp(b, (from - dist) / seg_len), a.lerp(b, (to - dist) / seg_len)));
             }
         }
-        dist += seg_len;
+        dist = end;
     }
     out
 }
@@ -2532,6 +2530,23 @@ mod tests {
         let l_dense = total_len(&dashed_segments(&dense, 0.45, 0.30));
         assert!((l_coarse - l_dense).abs() < 1e-3, "coarse={l_coarse}, dense={l_dense}");
         assert!((l_coarse - 1.8).abs() < 1e-3, "4 dashes of 0.45 m across 3.0 m = 1.8 m, got {l_coarse}");
+    }
+
+    /// A hitch as a shot leaves puts metres between the first points of its trail. Cutting such a piece
+    /// used to stall a rounding error short of a dash's end, and ran the game out of memory.
+    #[test]
+    fn a_ghost_trail_with_points_far_apart_is_still_cut_into_dashes() {
+        for i in 0..4000 {
+            let step = 0.02 + i as f32 * 0.002_1;
+            let trail: Vec<Vec3> = (0..20).map(|k| Vec3::X * (step * k as f32)).collect();
+            let length = step * 19.0;
+            let dashes = dashed_segments(&trail, 0.45, 0.30);
+            assert!(dashes.len() <= trail.len() + (length / 0.75) as usize + 1, "step {step}: {} dashes", dashes.len());
+            let drawn: f32 = dashes.iter().map(|(a, b)| a.distance(*b)).sum();
+            let whole = (length / 0.75).floor();
+            let expected = whole * 0.45 + (length - whole * 0.75).min(0.45);
+            assert!((drawn - expected).abs() < 0.02, "step {step}: {drawn} m of dashes, {expected} m expected");
+        }
     }
 
     #[test]

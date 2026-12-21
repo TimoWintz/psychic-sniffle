@@ -447,6 +447,9 @@ fn tour(game: &Game, sites: &Sites) -> Vec<Step> {
         UntilWakeAt { stage: 1, at: wakes[0].console_lights() + 0.4, within: 30.0 },
         Shot("06_wake_console_lights"),
         WaitWakeEnd(30.0),
+        // Vernier tells of the road's second branch, chapter 1.2's.
+        Wait(0.5),
+        SkipStory,
         Windows { notebook: false, handbook: true, tutor: false },
         Wait(0.4),
         Shot("06b_first_page_and_a_locked_one"),

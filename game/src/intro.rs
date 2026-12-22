@@ -11,6 +11,7 @@ use crate::cinematic::{self, Event, Frame, GLIDE, LOOP, PLANET_RADIUS, Part, Set
 use crate::island::{SEA_LEVEL, Sites};
 use crate::player::{OrbitCamera, Player};
 use crate::scenery::SkyDome;
+use crate::sky::SkyNow;
 use crate::state::{BuildWorld, Game, Mode, SLOTS, SessionAction, SessionControl, SlotStatus, SlotSummary, delete_slot, inspect_slots, latest_slot, saves_dir};
 use crate::ui::{BAD, DIM, GOOD, WARN};
 use crate::voxel::{VoxelWorld, fbm, hash01, smoothstep};
@@ -197,8 +198,6 @@ pub struct Intro {
     phase: Phase,
     frame: Frame,
     start: bool,
-    /// The clear colour and haze of the sky, kept while the orbit shot replaces them.
-    sky: Option<(Color, DistanceFog)>,
     in_space: Option<bool>,
     puff_clock: f32,
     dice: i32,
@@ -237,6 +236,14 @@ impl Intro {
         (burning as f32 / 2.0).clamp(0.0, 1.0)
     }
 
+    /// How far the picture has come from the intro's shot to the player's own view, from 0 to 1.
+    pub(crate) fn handed_over(&self) -> f32 {
+        match self.phase {
+            Phase::Glide { t, .. } => smoothstep(0.0, GLIDE, t),
+            _ => 0.0,
+        }
+    }
+
     /// Seconds into the loop, while the intro plays.
     pub fn clock(&self) -> Option<f32> {
         matches!(self.phase, Phase::Attract).then_some(self.clock)
@@ -263,14 +270,13 @@ impl Plugin for IntroPlugin {
             let orbit = OrbitCamera::default();
             let focus = sites.spawn + Vec3::Y * 1.5;
             let sets = Sets::new(world, sites.wreck, sites.spawn, Mainland::wreck(), (orbit.eye(focus), focus));
-            let slots = inspect_slots(&game.chapter, &saves_dir());
+            let slots = inspect_slots(&game.curriculum, &saves_dir());
             Intro {
                 frame: cinematic::frame_at(&sets, 0.0),
                 sets,
                 clock: 0.0,
                 phase: Phase::Attract,
                 start: false,
-                sky: None,
                 in_space: None,
                 puff_clock: 0.0,
                 dice: 0,
@@ -286,7 +292,7 @@ impl Plugin for IntroPlugin {
             .add_systems(Startup, setup_permanent)
             .add_systems(BuildWorld, refresh_sets.after(crate::player::reset))
             .add_systems(OnEnter(Mode::Menu), enter_menu)
-            .add_systems(Update, (play, pose_ship, backdrop, drift_puffs).chain().run_if(in_state(Mode::Menu)))
+            .add_systems(Update, (play, pose_ship, backdrop, drift_puffs).chain().after(crate::sky::shine).run_if(in_state(Mode::Menu)))
             .add_systems(EguiPrimaryContextPass, menu.after(crate::ui::style).run_if(in_state(Mode::Menu)))
             .add_systems(OnEnter(Mode::Playing), hand_over);
     }
@@ -413,7 +419,7 @@ fn enter_menu(
     intro.audio_open = false;
     intro.confirm_delete = None;
     intro.menu_error = None;
-    intro.slots = inspect_slots(&game.chapter, &saves_dir());
+    intro.slots = inspect_slots(&game.curriculum, &saves_dir());
 }
 
 /// A planet seen from orbit: sea, teal land with violet patches, ice at the poles and cloud.
@@ -442,7 +448,7 @@ fn planet() -> Mesh {
 }
 
 /// Small squares scattered over a sphere around the camera, facing it.
-fn stars() -> Mesh {
+pub(crate) fn stars() -> Mesh {
     let (mut positions, mut colours, mut indices) = (Vec::new(), Vec::new(), Vec::new());
     for i in 0..700 {
         let r = |k: i32| hash01(IVec3::new(i, 1401 + k, 5));
@@ -634,6 +640,7 @@ fn pose_ship(intro: Res<Intro>, mut parts: Query<(&ShipPart, &mut Transform, &mu
 #[allow(clippy::type_complexity)]
 fn backdrop(
     mut intro: ResMut<Intro>,
+    now: Res<SkyNow>,
     mut clear: ResMut<ClearColor>,
     camera: Single<(&Transform, &mut DistanceFog), With<Camera3d>>,
     mut dome: Single<&mut Visibility, (With<SkyDome>, Without<StarField>, Without<Player>)>,
@@ -643,16 +650,15 @@ fn backdrop(
     let (eye, mut fog) = camera.into_inner();
     let gliding = matches!(intro.phase, Phase::Glide { .. });
     let space = intro.frame.space && !gliding;
-    let (sky_colour, sky_fog) = intro.sky.get_or_insert_with(|| (clear.0, fog.clone())).clone();
     if intro.in_space != Some(space) {
         intro.in_space = Some(space);
         if space {
             clear.0 = Color::srgb(0.01, 0.012, 0.025);
-            fog.color = sky_fog.color.with_alpha(0.0);
+            fog.color = now.0.horizon.with_alpha(0.0);
             fog.directional_light_color = Color::NONE;
         } else {
-            clear.0 = sky_colour;
-            *fog = sky_fog;
+            clear.0 = now.0.horizon;
+            *fog = now.0.haze();
         }
         **dome = if space { Visibility::Hidden } else { Visibility::Inherited };
         *stars.1 = if space { Visibility::Inherited } else { Visibility::Hidden };
@@ -688,17 +694,16 @@ fn drift_puffs(time: Res<Time>, intro: Res<Intro>, mut commands: Commands, mut p
 fn hand_over(
     mut physics: ResMut<Time<Physics>>,
     mut intro: ResMut<Intro>,
+    now: Res<SkyNow>,
     mut clear: ResMut<ClearColor>,
     mut fog: Single<&mut DistanceFog, With<Camera3d>>,
     mut dome: Single<&mut Visibility, (With<SkyDome>, Without<Player>)>,
     mut avatar: Single<&mut Visibility, (With<Player>, Without<SkyDome>)>,
 ) {
     physics.unpause();
-    if intro.in_space == Some(true)
-        && let Some((sky_colour, sky_fog)) = intro.sky.clone()
-    {
-        clear.0 = sky_colour;
-        **fog = sky_fog;
+    if intro.in_space == Some(true) {
+        clear.0 = now.0.horizon;
+        **fog = now.0.haze();
         **dome = Visibility::Inherited;
         intro.in_space = Some(false);
     }
@@ -716,10 +721,10 @@ fn primary_action(game: &Game, slots: &[SlotSummary; SLOTS]) -> SessionAction {
     }
 }
 
-fn slot_progress_text(status: &SlotStatus, chapter_id: &str) -> String {
+fn slot_progress_text(status: &SlotStatus) -> String {
     match status {
         SlotStatus::Empty => "Empty".into(),
-        SlotStatus::Occupied { complete: true, .. } => format!("Chapter {chapter_id} complete"),
+        SlotStatus::Occupied { complete: true, total, .. } => format!("All {total} puzzles solved"),
         SlotStatus::Occupied { solved, total, .. } => format!("{solved} of {total} puzzles solved"),
         SlotStatus::Damaged { .. } => "Unreadable save".into(),
     }
@@ -778,7 +783,7 @@ fn menu(
         let verb = if game.save_path.exists() { "Continue" } else { "Start" };
         (verb, format!("{} · or press Enter", game.slot_label()))
     } else if let Some(idx) = latest {
-        let progress = slot_progress_text(&intro.slots[idx].status, &game.chapter.id);
+        let progress = slot_progress_text(&intro.slots[idx].status);
         ("Continue", format!("Slot {} · {progress} · or press Enter", idx + 1))
     } else {
         ("New game", "Slot 1 · or press Enter".into())
@@ -823,7 +828,7 @@ fn menu(
         intro.menu_error = None;
         if intro.saves_open {
             intro.audio_open = false;
-            intro.slots = inspect_slots(&game.chapter, &saves_dir());
+            intro.slots = inspect_slots(&game.curriculum, &saves_dir());
         }
     }
     if toggle_audio {
@@ -838,7 +843,6 @@ fn menu(
     if intro.saves_open && attract {
         let mut close_panel = false;
         let mut delete_index: Option<usize> = None;
-        let chapter_id = game.chapter.id.clone();
         let slots_snapshot = intro.slots.clone();
         egui::Area::new(egui::Id::new("saves-panel")).anchor(Align2::RIGHT_CENTER, [-56.0, -10.0]).movable(false).show(&ctx, |ui| {
             ui.set_opacity(shown);
@@ -878,7 +882,7 @@ fn menu(
                                 ui.label(RichText::new("Latest").small().color(GOOD));
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                let status_text = slot_progress_text(&slot.status, &chapter_id);
+                                let status_text = slot_progress_text(&slot.status);
                                 match &slot.status {
                                     SlotStatus::Empty => {
                                         ui.label(RichText::new(status_text).color(DIM));
@@ -962,7 +966,7 @@ fn menu(
                     }
                     intro.confirm_delete = None;
                     intro.menu_error = None;
-                    intro.slots = inspect_slots(&game.chapter, &saves_dir());
+                    intro.slots = inspect_slots(&game.curriculum, &saves_dir());
                 }
                 Err(e) => {
                     intro.menu_error = Some(format!("Couldn't delete Slot {}: {e}", idx + 1));

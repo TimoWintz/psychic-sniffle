@@ -19,7 +19,7 @@ use crate::carry::{Carry, Item, Slot, Yard};
 use crate::island::Sites;
 use crate::ruler::Ruler;
 use crate::sim::{Request, Sim};
-use crate::state::{BuildWorld, Game, Mode, PUZZLES, Ui, not_paused};
+use crate::state::{BuildWorld, CHAPTERS, FIRST_LIGHT, Game, HELM, Mode, PER_CHAPTER, PUZZLES, Stages, Ui, not_paused};
 use crate::tutor_bridge::Vernier;
 use bevy::prelude::*;
 use bevy_egui::input::EguiWantsInput;
@@ -71,6 +71,17 @@ impl Landmarks {
         places.push(("The seal".into(), way.seal.centre() + Vec3::Y * 0.5));
         places.push((crate::waking::LIGHT_ON_THE_ROAD.into(), way.machines[0]));
         places.push((BEAM.into(), sites.beam.pivot + Vec3::Y * 1.0));
+        let branch = &sites.branch;
+        let middle = |[a, b]: [Vec3; 2]| (a + b) / 2.0;
+        places.push(("The pile".into(), branch.pile + Vec3::Y * 4.0));
+        places.push(("Sample bar".into(), middle(branch.sample)));
+        places.push(("Long bar".into(), middle(branch.bar)));
+        places.push(("The harbour lamp".into(), branch.lamp_light));
+        places.push((LAMP_CONTACT.into(), branch.lamp_slide.at(0.0) + Vec3::Y * 0.6));
+        places.push(("Cable reel".into(), branch.reel + Vec3::Y * 0.8));
+        places.push(("The cradle".into(), branch.cradle + Vec3::Y * 0.4));
+        places.push(("The lamp stand".into(), branch.stand + Vec3::Y * 1.0));
+        places.push(("The matching lamp".into(), branch.matching.set + Vec3::Y * 2.0));
         Landmarks(places)
     }
 
@@ -120,6 +131,8 @@ const RAIL_CART: &str = "Rail cart";
 const QUARRY_STONES: &str = "Stack of quarry stones";
 /// The beam, the side-machine off the road.
 const BEAM: &str = "The beam";
+/// The contact on the harbour lamp's sliding bar, which moves with each test.
+pub const LAMP_CONTACT: &str = "Sliding bar: contact";
 /// The main hull on the mainland, where the rest of Vernier is, and the island's shore facing it.
 const MAIN_HULL: &str = "The main hull, across the strait";
 const SHORE: &str = "The shore";
@@ -145,6 +158,23 @@ pub enum Mood {
 pub enum Console {
     Station(usize),
     Beam,
+    Matching,
+}
+
+impl Console {
+    /// The side-machine it works, if it isn't a station's.
+    fn side(self) -> Option<&'static str> {
+        match self {
+            Console::Station(_) => None,
+            Console::Beam => Some(crate::beam::BEAM_ID),
+            Console::Matching => Some(crate::fittings::MATCHING_ID),
+        }
+    }
+
+    /// The console the player is at.
+    fn open(ui: &Ui) -> Option<Console> {
+        ui.station.map(Console::Station).or(ui.beam_open.then_some(Console::Beam)).or(ui.matching_open.then_some(Console::Matching))
+    }
 }
 
 /// Hands-on steps of Station 0's action-gated ruler and notebook walkthrough.
@@ -330,8 +360,8 @@ pub struct Companion {
     beckon_left: f32,
     /// Seconds since Vernier last said anything.
     since_spoke: f32,
-    /// Remarks already made this session, by their index in the chapter.
-    remarked: BTreeSet<usize>,
+    /// Remarks already made this session, by chapter and index in it.
+    remarked: BTreeSet<(usize, usize)>,
     /// Frames directed so far, to tell lines said in the same moment.
     frame: u64,
     /// The place the camera has turned to show while the story names it.
@@ -341,6 +371,8 @@ pub struct Companion {
     /// At the beam, this session: the releases that missed since a load last held, and whether
     /// Vernier has suggested looking for a rule.
     beam_misses: u32,
+    /// Closings of the matching lamp's path in a row that didn't match.
+    matching_misses: u32,
     beam_rule: bool,
     /// Last frame's view of the game, stored here so world reloads reset it cleanly.
     last_seen: Option<Seen>,
@@ -680,12 +712,7 @@ fn quiet(q: &Quiet) -> bool {
 /// Whether a remark's condition holds.
 fn remark_due(when: &RemarkWhen, game: &Game) -> bool {
     // A side-machine counts once it has woken.
-    let solved = |id: &str| game.chapter.puzzles.iter().position(|p| p.id == id).is_some_and(|i| game.solved(i)) || game.save.side_woken(id);
-    match when {
-        RemarkWhen::Always => true,
-        RemarkWhen::Before(id) => !solved(id),
-        RemarkWhen::After(id) => solved(id),
-    }
+    when.holds(&|id| game.save.is_solved(id) || game.save.side_woken(id))
 }
 
 /// What the director looks at to decide where Vernier's eye goes. A plain copy, so the decision can
@@ -778,7 +805,8 @@ fn choose_gaze(f: &Facts) -> Option<String> {
 struct Seen {
     results: [bool; PUZZLES],
     refusal: Option<String>,
-    next: Option<usize>,
+    /// How far each chapter's machines have woken.
+    shown: Stages,
     ruler_active: bool,
     ruler_first: bool,
     asking: bool,
@@ -793,6 +821,8 @@ struct Seen {
     recharging: [bool; PUZZLES],
     beam_releases: u32,
     beam_woken: bool,
+    matching_closes: u32,
+    matching_woken: bool,
     low_drops: u32,
     cliff_drops: u32,
 }
@@ -872,7 +902,7 @@ fn direct(
     mut orbit: ResMut<crate::player::OrbitCamera>,
     mut vernier: ResMut<Vernier>,
     mut companion: ResMut<Companion>,
-    beam: Res<crate::beam::Beam>,
+    (beam, matching): (Res<crate::beam::Beam>, Res<crate::match_lamp::MatchLamp>),
 ) {
     let dt = time.delta_secs();
     let companion = &mut *companion;
@@ -880,8 +910,8 @@ fn direct(
     let focus = ui.focus(&game);
     let focus_kind = game.def(focus).kind;
     // The next job as the world shows it: after a pass, Vernier points on once the way has woken the
-    // next machine and its console is in, and closes the chapter once the north gate is lit.
-    let next = (waking.shown < PUZZLES).then_some(waking.shown);
+    // next machine and its console is in, and closes a chapter once its last light has run.
+    let next = next_shown(waking.shown, game.working);
 
     // The tutor pointed somewhere.
     for conversation in &mut vernier.conversations {
@@ -896,18 +926,20 @@ fn direct(
     let now = Seen {
         results: std::array::from_fn(|i| ui.results[i].is_some()),
         refusal: ui.refusal.clone(),
-        next,
+        shown: waking.shown,
         ruler_active: ruler.active,
         ruler_first: ruler.first.is_some(),
         asking,
         watched: std::array::from_fn(|i| game.save.demo_watched(&game.def(i).id)),
         demo_running: sim.demo(),
         found: game.save.found.clone(),
-        quizzes: game.chapter.concepts.iter().filter(|c| game.save.quiz_done(&game.chapter, &c.id)).map(|c| c.id.clone()).collect(),
+        quizzes: game.curriculum.chapters.iter().flat_map(|c| &c.concepts).filter(|c| game.quiz_done(&c.id)).map(|c| c.id.clone()).collect(),
         station: ui.station,
         recharging: std::array::from_fn(|i| ui.recharging[i].is_some()),
         beam_releases: beam.releases,
         beam_woken: crate::beam::woken(&game),
+        matching_closes: matching.closes,
+        matching_woken: crate::match_lamp::woken(&game),
         low_drops: sim.low_drops,
         cliff_drops: sim.cliff_drops,
     };
@@ -923,7 +955,7 @@ fn direct(
             match next {
                 Some(n) if fresh => {
                     // The opening is a story: it is not cut short, and Vernier points the way after it.
-                    for line in &game.chapter.opening {
+                    for line in &game.curriculum.chapters[HELM].opening {
                         companion.say_spoken(line, true);
                     }
                     let first = Spoken {
@@ -937,7 +969,7 @@ fn direct(
                     companion.say_spoken(&first, true);
                 }
                 Some(n) => companion.say(format!("You're back! Next we need to {}", lowercase_first(&game.def(n).task))),
-                None => companion.say("You're back! The skiff's helm is still glowing."),
+                None => companion.say("You're back! The skiff's helm and lamps are still glowing."),
             }
             companion.beckon_left = BECKON_SECONDS + companion.talking_for();
         }
@@ -958,7 +990,7 @@ fn direct(
             }
             if now.refusal.is_some() && now.refusal != before.refusal {
                 companion.feel(Mood::Concerned, 4.0);
-                companion.say("That didn't launch, so no charge used. Check under the button.");
+                companion.say("That didn't run, so no charge used. Check under the button.");
             }
             let mut revealed_pages: BTreeSet<String> = BTreeSet::new();
             for puzzle in 0..PUZZLES {
@@ -969,7 +1001,7 @@ fn direct(
                         let new_pages: Vec<(String, String)> = now
                             .found
                             .difference(&before.found)
-                            .filter_map(|id| game.chapter.concept(id))
+                            .filter_map(|id| game.concept(id))
                             .filter(|c| c.found == Found::Demo(def.id.clone()))
                             .map(|c| {
                                 revealed_pages.insert(c.id.clone());
@@ -992,6 +1024,9 @@ fn direct(
                     open_demo_reveal(companion, &game, puzzle, Vec::new(), awaiting.hide_panel, false);
                 }
             }
+            if now.matching_closes > before.matching_closes {
+                react_to_closing(companion, &game, &matching);
+            }
             if now.beam_releases > before.beam_releases {
                 react_to_release(companion, &game, &beam);
             }
@@ -1013,7 +1048,13 @@ fn direct(
             }
             if now.beam_woken && !before.beam_woken {
                 companion.feel(Mood::Pleased, 6.0);
-                if let Some(side) = game.chapter.side(crate::beam::BEAM_ID) {
+                if let Some(side) = game.side(crate::beam::BEAM_ID) {
+                    companion.say(side.done.clone());
+                }
+            }
+            if now.matching_woken && !before.matching_woken {
+                companion.feel(Mood::Pleased, 6.0);
+                if let Some(side) = game.side(crate::fittings::MATCHING_ID) {
                     companion.say(side.done.clone());
                 }
             }
@@ -1021,7 +1062,7 @@ fn direct(
                 if revealed_pages.contains(id) {
                     continue;
                 }
-                if let Some(page) = game.chapter.concept(id) {
+                if let Some(page) = game.concept(id) {
                     companion.feel(Mood::Pleased, 4.0);
                     if !companion.handbook_opened && companion.handbook_prompt.is_none() {
                         let text = first_page_prompt(&page.title);
@@ -1033,7 +1074,7 @@ fn direct(
                 }
             }
             for id in now.quizzes.difference(&before.quizzes) {
-                if let Some(page) = game.chapter.concept(id) {
+                if let Some(page) = game.concept(id) {
                     companion.feel(Mood::Pleased, 4.0);
                     companion.say(format!("Every question on {} right. Nice work.", page.title));
                 }
@@ -1041,19 +1082,18 @@ fn direct(
             if now.station != before.station && now.station == next {
                 companion.beckon_left = 0.0;
             }
-            if now.next != before.next {
+            for chapter in 0..CHAPTERS {
+                if now.shown[chapter] <= before.shown[chapter] {
+                    continue;
+                }
                 companion.beckon_left = BECKON_SECONDS;
-                match now.next {
-                    Some(_) => companion.say("Another console just woke up. Follow my beam."),
-                    None => {
-                        for line in &game.chapter.closing {
-                            companion.say_spoken(line, true);
-                        }
-                    }
+                match told_by(chapter, now.shown, &game) {
+                    Some(story) => story.iter().for_each(|line| companion.say_spoken(line, true)),
+                    None => companion.say("Another console just woke up. Follow my beam."),
                 }
             }
             let guiding_ruler = companion.dialogue.as_ref().is_some_and(|d| matches!(d.stage, DialogueStage::Guide(_)));
-            if !guiding_ruler && !ui.beam_open && focus_kind == PuzzleKind::Rail && !game.solved(focus) {
+            if !guiding_ruler && !ui.beam_open && !ui.matching_open && focus_kind == PuzzleKind::Rail && !game.solved(focus) {
                 if now.ruler_active && !before.ruler_active {
                     companion.say("Click the yellow pin I'm pointing at.");
                 } else if now.ruler_active && now.ruler_first && !before.ruler_first && ruler.second.is_none() {
@@ -1072,10 +1112,10 @@ fn direct(
     if std::mem::take(&mut ui.request_briefing) {
         if let Some(p) = ui.station {
             companion.open_dialogue(Console::Station(p), &game.def(p).dialogue, false, false, None);
-        } else if ui.beam_open
-            && let Some(side) = game.chapter.side(crate::beam::BEAM_ID)
+        } else if let Some(console) = Console::open(&ui)
+            && let Some(side) = console.side().and_then(|id| game.side(id))
         {
-            companion.open_dialogue(Console::Beam, &side.dialogue, false, false, None);
+            companion.open_dialogue(console, &side.dialogue, false, false, None);
         }
     }
     if std::mem::take(&mut ui.request_experiment)
@@ -1105,7 +1145,7 @@ fn direct(
 
     // Dismiss station dialogue when leaving its console, running a test/experiment, measuring with
     // the ruler (except during Station 0's hands-on ruler guide), or opening the full chat panel.
-    let active_console = ui.station.map(Console::Station).or(ui.beam_open.then_some(Console::Beam));
+    let active_console = Console::open(&ui);
     let guiding_ruler = companion.dialogue.as_ref().is_some_and(|d| matches!(d.stage, DialogueStage::Guide(_)));
     if companion.dialogue.as_ref().is_some_and(|d| Some(d.console) != active_console) || running || (ruler.active && !guiding_ruler) || ui.tutor_open {
         // If the player left mid-guide before finishing their first measurement, let the guide
@@ -1144,12 +1184,13 @@ fn direct(
                 game.def(p).demo.clone().map(|demo| NextBeat::Experiment(p, demo))
             };
             companion.open_dialogue(Console::Station(p), &game.def(p).dialogue, true, true, pending);
-        } else if ui.beam_open
-            && should_auto_present_beam(&game)
-            && let Some(side) = game.chapter.side(crate::beam::BEAM_ID)
-            && companion.presented.insert(Console::Beam)
+        } else if let Some(console) = active_console
+            && let Some(id) = console.side()
+            && should_auto_present_side(&game, id)
+            && let Some(side) = game.side(id)
+            && companion.presented.insert(console)
         {
-            companion.open_dialogue(Console::Beam, &side.dialogue, true, true, None);
+            companion.open_dialogue(console, &side.dialogue, true, true, None);
         }
     }
 
@@ -1205,7 +1246,8 @@ fn direct(
     };
     if quiet(&calm) {
         let here = player.translation.xz();
-        let due = game.chapter.remarks.iter().enumerate().find(|(i, remark)| {
+        let remarks = game.curriculum.chapters.iter().enumerate().flat_map(|(c, chapter)| chapter.remarks.iter().enumerate().map(move |(i, r)| ((c, i), r)));
+        let due = remarks.into_iter().find(|(i, remark)| {
             !companion.remarked.contains(i)
                 && remark_due(&remark.when, &game)
                 && landmarks.position(&remark.near).is_some_and(|at| at.xz().distance(here) <= remark.radius)
@@ -1221,7 +1263,7 @@ fn direct(
         companion.feel(Mood::Thinking, 0.3);
     }
     let facts = Facts {
-        focus_kind: (!ui.beam_open).then_some(focus_kind),
+        focus_kind: (!ui.beam_open && !ui.matching_open).then_some(focus_kind),
         station_open: ui.at_console(),
         focus_solved: game.solved(focus),
         next,
@@ -1259,6 +1301,26 @@ fn direct(
     }
 }
 
+/// The next puzzle whose console the world has awake: in the chapter being worked in, or in the other
+/// once that is finished.
+fn next_shown(shown: Stages, working: usize) -> Option<usize> {
+    let open = |c: usize| (shown[c] < PER_CHAPTER).then(|| c * PER_CHAPTER + shown[c]);
+    // The second branch wakes with the first machine.
+    let awake = |c: usize| c == HELM || shown[HELM] > 0;
+    std::iter::once(working).chain(0..CHAPTERS).filter(|&c| awake(c)).find_map(open)
+}
+
+/// The story told when `chapter` has just got on, with `shown` awake: its ending if it is finished, and
+/// the opening of 1.2 when its first console wakes.
+fn told_by(chapter: usize, shown: Stages, game: &Game) -> Option<&[Spoken]> {
+    let chapters = &game.curriculum.chapters;
+    if shown[chapter] == PER_CHAPTER {
+        let last = shown.iter().all(|&s| s == PER_CHAPTER) && !chapters[chapter].closing_last.is_empty();
+        return Some(if last { &chapters[chapter].closing_last } else { &chapters[chapter].closing });
+    }
+    (chapter == HELM && shown == [1, 0]).then_some(chapters[FIRST_LIGHT].opening.as_slice())
+}
+
 /// After a test: the station's line on a pass; on a miss, where to look, and where to read or ask.
 /// `ask_me`: the tutor is online and the player has not talked to it about this puzzle.
 fn react_to_result(companion: &mut Companion, game: &Game, ui: &Ui, puzzle: usize, ask_me: bool) {
@@ -1273,6 +1335,11 @@ fn react_to_result(companion: &mut Companion, game: &Game, ui: &Ui, puzzle: usiz
         companion.say(match kind {
             PuzzleKind::Gravity => "Not quite. Check whether the shutter opened early or late.",
             PuzzleKind::Chase => "Not quite. Check where they met against the marker.",
+            PuzzleKind::LongBar => "Not quite. Watch how brightly the bar glows.",
+            PuzzleKind::HarbourLamp => "Not quite. Check whether it came up dim or flared.",
+            PuzzleKind::Break => "Not quite. Check what reached the far post.",
+            PuzzleKind::Cells => "Not quite. Check which load they parted at.",
+            PuzzleKind::Stand => "Not quite. Check the lamps first, then the fuse.",
             _ => "Not this time. Check where it landed.",
         });
         let def = game.def(puzzle);
@@ -1288,7 +1355,7 @@ fn react_to_result(companion: &mut Companion, game: &Game, ui: &Ui, puzzle: usiz
         }
         // Point back to the idea the station is about: its page, or the experiment that writes it.
         if def.demo.is_some()
-            && let Some(page) = game.chapter.pages_found_at(&def.id).last()
+            && let Some(page) = game.chapter_of(puzzle).pages_found_at(&def.id).last()
         {
             if game.page_found(&page.id) {
                 companion.say(format!("Try rereading {} in the handbook (H).", page.title));
@@ -1328,6 +1395,31 @@ fn react_to_release(companion: &mut Companion, game: &Game, beam: &crate::beam::
     });
 }
 
+/// After the matching lamp's path is closed: glad of a match, otherwise which way it missed. The last
+/// match is answered by the wake instead, and a run of misses by a word on method.
+fn react_to_closing(companion: &mut Companion, game: &Game, matching: &crate::match_lamp::MatchLamp) {
+    use physics_core::matching::{CASES, Glow};
+    let Some(glow) = matching.last else { return };
+    if glow == Glow::Matched {
+        companion.matching_misses = 0;
+        if crate::match_lamp::woken(game) {
+            companion.feel(Mood::Pleased, 3.0);
+            companion.say("Still a match.");
+        } else if (crate::match_lamp::matched(game) as usize) < CASES {
+            companion.feel(Mood::Pleased, 5.0);
+            companion.say("That's a match! It's set itself a new brightness.");
+        }
+        return;
+    }
+    companion.matching_misses += 1;
+    companion.feel(Mood::Concerned, 3.0);
+    if companion.matching_misses == 4 {
+        companion.say("Try swapping just one stone, then close it again. That way we'll know which stone did it.");
+        return;
+    }
+    companion.say(if glow == Glow::Brighter { "Ours is brighter." } else { "Ours is dimmer." });
+}
+
 /// Whether opening `puzzle`'s station should auto-play Vernier's full briefing (with the console
 /// panel held back): only when the puzzle has not yet been solved, experimented on, or attempted.
 fn should_auto_present_station(game: &Game, puzzle: usize) -> bool {
@@ -1335,9 +1427,10 @@ fn should_auto_present_station(game: &Game, puzzle: usize) -> bool {
     !game.solved(puzzle) && !game.save.demo_watched(&def.id) && game.save.progress(&def.id).attempts.is_empty()
 }
 
-/// Whether opening the beam console should auto-play Vernier's briefing: only before any load has held.
-fn should_auto_present_beam(game: &Game) -> bool {
-    !crate::beam::woken(game) && crate::beam::held(game) == 0
+/// Whether opening a side-machine's console should auto-play Vernier's briefing: only before any of its
+/// cases has been solved.
+fn should_auto_present_side(game: &Game, id: &str) -> bool {
+    !game.save.side_woken(id) && game.save.side(id).held == 0
 }
 
 /// After an experiment finishes at an open station: open Vernier's reveal bubble with mood, verdict,
@@ -1763,9 +1856,9 @@ fn draw(
         let (shown, console, topics, hide_panel, has_more, next_label, stage) = {
             let d = companion.dialogue.as_ref().expect("checked above");
             let next_label = match (&d.stage, &d.pending) {
-                (DialogueStage::Lines(lines), Some(NextBeat::MeasureGuide)) if lines.len() == 1 => "Measure it ▸",
-                (DialogueStage::Lines(lines), Some(NextBeat::Experiment(..))) if lines.len() == 1 => "Try it first ▸",
-                _ => "Next ▸",
+                (DialogueStage::Lines(lines), Some(NextBeat::MeasureGuide)) if lines.len() == 1 => "Measure it ▶",
+                (DialogueStage::Lines(lines), Some(NextBeat::Experiment(..))) if lines.len() == 1 => "Try it first ▶",
+                _ => "Next ▶",
             };
             (d.shown, d.console, d.topics.clone(), d.hide_panel, d.has_more(), next_label, d.stage.clone())
         };
@@ -2116,7 +2209,6 @@ fn paint_eye(painter: &egui::Painter, c: Pos2, colour: [f32; 3], mood: Mood, clo
 mod tests {
     use super::*;
     use crate::island;
-    use physics_core::puzzle::Ch1Layout;
 
     /// Just after the station `next` opened: Vernier is pointing the way.
     fn walking_to(next: usize) -> Facts {
@@ -2160,8 +2252,7 @@ mod tests {
 
     #[test]
     fn every_place_to_carry_to_is_a_landmark() {
-        let layout = Ch1Layout::generate(7);
-        let (_, sites) = island::build(&layout);
+        let (_, sites) = island::build_seed(7);
         let game = Game::for_test(7);
         let landmarks = Landmarks::new(&sites, &game);
         for place in [LEDGE_BLOCKS, JACK_FRAME, CART_BLOCK, RAIL_CART, QUARRY_STONES, "Low quarry step: drop lip", "Cliff rim: drop lip"] {
@@ -2172,7 +2263,7 @@ mod tests {
     #[test]
     fn landmarks_follow_the_launcher_and_the_cart() {
         let game = Game::for_test(9);
-        let (mut world, mut sites) = island::build(&game.layout);
+        let (mut world, mut sites) = island::build(&game.layout, &game.light);
         let mut landmarks = Landmarks::new(&sites, &game);
         let release = "Ledge launcher: release point";
         let bare = landmarks.position(release).unwrap();
@@ -2188,11 +2279,10 @@ mod tests {
     #[test]
     fn every_place_the_story_names_is_a_landmark() {
         for seed in [1, 7, 23] {
-            let layout = Ch1Layout::generate(seed);
-            let (_, sites) = island::build(&layout);
+            let (_, sites) = island::build_seed(seed);
             let game = Game::for_test(seed);
             let landmarks = Landmarks::new(&sites, &game);
-            for place in game.chapter.places_named() {
+            for place in (0..crate::state::CHAPTERS).flat_map(|c| game.chapter_of(c * crate::state::PER_CHAPTER).places_named()) {
                 assert!(landmarks.position(place).is_some(), "seed {seed}: {place}");
             }
             // The shore is on the island, on the side facing the main hull.
@@ -2312,8 +2402,7 @@ mod tests {
 
     #[test]
     fn every_guided_pin_is_on_the_island() {
-        let layout = Ch1Layout::generate(7);
-        let (_, sites) = island::build(&layout);
+        let (_, sites) = island::build_seed(7);
         let labels: Vec<&str> = sites.pins.iter().map(|p| p.label).collect();
         for label in RAIL_MEASURE {
             assert!(labels.contains(&label), "no pin labelled '{label}'");
@@ -2465,7 +2554,7 @@ mod tests {
         let mut game = Game::for_test(7);
         assert!(should_auto_present_station(&game, 0));
         assert!(should_auto_present_station(&game, 1));
-        assert!(should_auto_present_beam(&game));
+        assert!(should_auto_present_side(&game, crate::beam::BEAM_ID) && should_auto_present_side(&game, crate::fittings::MATCHING_ID));
 
         // Watching a station's experiment skips its automatic briefing on reload.
         let chase_id = game.def(1).id.clone();
@@ -2484,7 +2573,7 @@ mod tests {
 
         // Holding a load on the beam skips the beam's automatic briefing.
         game.save.sides.entry(crate::beam::BEAM_ID.into()).or_default().held = 1;
-        assert!(!should_auto_present_beam(&game));
+        assert!(!should_auto_present_side(&game, crate::beam::BEAM_ID) && should_auto_present_side(&game, crate::fittings::MATCHING_ID));
     }
 
     #[test]

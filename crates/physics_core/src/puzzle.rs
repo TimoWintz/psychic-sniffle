@@ -5,6 +5,7 @@
 //! so what the player measures in the world is what the simulator uses.
 
 use crate::ballistics::{Flight, FlightEnd, Profile, Projectile, fall_time, fly, level_speed};
+use crate::first_light::{self, Ch2Layout, LightTest};
 use crate::units::{Dim, Quantity, sig};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -413,6 +414,16 @@ pub enum PuzzleKind {
     Gravity,
     Channel,
     Ridge,
+    /// Chapter 1.2: the voltage that drives a rated current through a long bar of dark stone.
+    LongBar,
+    /// The length of bar that shares a supply's voltage with a lamp: a series circuit.
+    HarbourLamp,
+    /// Cable across a break in the road: the resistance of a wire, and the voltage lost along it.
+    Break,
+    /// What a pack of cells can deliver: its voltage with nothing drawing, and its own resistance.
+    Cells,
+    /// Three lamps, a fuse and a sliding bar: a parallel circuit wired by hand.
+    Stand,
 }
 
 /// Where a committed value comes from.
@@ -491,6 +502,8 @@ pub enum Playback {
         head_start: f64,
         t: f64,
     },
+    /// A test of chapter 1.2's circuits.
+    Light(LightTest),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -518,11 +531,35 @@ pub struct Solution {
     /// One set of values that passes. Where several do (the ridge), `note` says so.
     pub answers: Vec<Answer>,
     pub note: String,
+    /// What has to stand in the world besides the answers, by key (the wiring on the stand).
+    #[serde(skip)]
+    pub placed: Inputs,
 }
 
 impl Solution {
     pub fn inputs(&self) -> Inputs {
-        self.answers.iter().map(|a| (a.key.clone(), a.quantity)).collect()
+        let mut inputs = self.placed.clone();
+        inputs.extend(self.answers.iter().map(|a| (a.key.clone(), a.quantity)));
+        inputs
+    }
+}
+
+/// The numbers a puzzle is built on: those of its chapter.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Numbers {
+    Helm(Ch1Layout),
+    Light(Ch2Layout),
+}
+
+impl From<&Ch1Layout> for Numbers {
+    fn from(layout: &Ch1Layout) -> Self {
+        Numbers::Helm(layout.clone())
+    }
+}
+
+impl From<&Ch2Layout> for Numbers {
+    fn from(layout: &Ch2Layout) -> Self {
+        Numbers::Light(layout.clone())
     }
 }
 
@@ -530,8 +567,10 @@ impl Solution {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Instance {
     pub kind: PuzzleKind,
-    pub layout: Ch1Layout,
+    pub numbers: Numbers,
 }
+
+const NOT_THE_HELM: &str = "chapter 1.2's kinds are judged in `first_light`";
 
 /// Fraction by which the player's `g` may differ from the true value.
 pub const GRAVITY_TOLERANCE: f64 = 0.02;
@@ -539,11 +578,59 @@ pub const GRAVITY_TOLERANCE: f64 = 0.02;
 pub const LAUNCHER_HARD_LIMIT: f64 = 60.0;
 
 impl Instance {
-    pub fn new(kind: PuzzleKind, layout: &Ch1Layout) -> Self {
-        Instance { kind, layout: layout.clone() }
+    pub fn new<'a, L>(kind: PuzzleKind, layout: &'a L) -> Self
+    where
+        &'a L: Into<Numbers>,
+    {
+        let numbers = layout.into();
+        assert_eq!(matches!(numbers, Numbers::Light(_)), first_light::is_light(kind), "{kind:?} needs its own chapter's numbers");
+        Instance { kind, numbers }
+    }
+
+    /// A puzzle of either chapter, with the numbers its kind needs.
+    pub fn of(kind: PuzzleKind, helm: &Ch1Layout, light: &Ch2Layout) -> Self {
+        if first_light::is_light(kind) { Instance::new(kind, light) } else { Instance::new(kind, helm) }
+    }
+
+    /// Chapter 1.1's numbers. Only a puzzle of that chapter has them.
+    pub fn helm(&self) -> &Ch1Layout {
+        match &self.numbers {
+            Numbers::Helm(layout) => layout,
+            Numbers::Light(_) => unreachable!("{NOT_THE_HELM}"),
+        }
+    }
+
+    /// The numbers of a chapter 1.2 puzzle (see `first_light::is_light`).
+    pub fn light(&self) -> &Ch2Layout {
+        match &self.numbers {
+            Numbers::Light(layout) => layout,
+            Numbers::Helm(_) => unreachable!("only chapter 1.2's puzzles have its numbers"),
+        }
+    }
+
+    /// What the player's own passing values teach about this world: the constants a pass pins in the
+    /// notebook, as name, label and value.
+    pub fn learned(&self, inputs: &Inputs) -> Vec<(&'static str, &'static str, Quantity)> {
+        match &self.numbers {
+            Numbers::Light(l) => first_light::learned(self.kind, l, inputs),
+            Numbers::Helm(_) if self.kind == PuzzleKind::Gravity => vec![("g", "gravitational acceleration (your calibration)", inputs["g"])],
+            Numbers::Helm(_) => Vec::new(),
+        }
+    }
+
+    /// What stands at the station in the world (`placed`, as the save keeps it), as committed values:
+    /// one for each [`InputSource::Placed`] input, and any more the judging needs.
+    pub fn placed_inputs(&self, placed: u32) -> Inputs {
+        match self.kind {
+            PuzzleKind::Channel => Inputs::from([("stack".to_string(), Quantity::metres(placed as f64))]),
+            kind => first_light::placed_inputs(kind, placed),
+        }
     }
 
     pub fn inputs(&self) -> Vec<InputSpec> {
+        if first_light::is_light(self.kind) {
+            return first_light::inputs(self.kind);
+        }
         let speed = InputSpec { key: "speed", label: "Launch speed", dim: Dim::SPEED, unit: "m/s", example: "14.2 m/s", source: InputSource::Typed };
         match self.kind {
             PuzzleKind::Rail => {
@@ -566,12 +653,16 @@ impl Instance {
             PuzzleKind::Ridge => {
                 vec![InputSpec { key: "angle", label: "Launch angle", dim: Dim::NONE, unit: "deg", example: "30 deg", source: InputSource::Typed }, speed]
             }
+            _ => unreachable!("{NOT_THE_HELM}"),
         }
     }
 
     /// The measurable facts of this puzzle, with their true values.
     pub fn givens(&self) -> Vec<Given> {
-        let l = &self.layout;
+        if let Numbers::Light(l) = &self.numbers {
+            return first_light::givens(self.kind, l);
+        }
+        let l = self.helm();
         let given = |label: &str, quantity| Given { label: label.to_string(), quantity };
         match self.kind {
             PuzzleKind::Rail => vec![
@@ -611,27 +702,28 @@ impl Instance {
                 given("height of the ridge", Quantity::metres(l.ridge_h as f64)),
                 given("maximum launch speed", Quantity::speed(l.v_max)),
             ],
+            _ => unreachable!("{NOT_THE_HELM}"),
         }
     }
 
     /// Terrain along the launch line, with the release point at `x = 0`. `None` for the drop.
     pub fn profile(&self) -> Option<Profile> {
-        let l = &self.layout;
         match self.kind {
-            PuzzleKind::Rail | PuzzleKind::Chase | PuzzleKind::Gravity => None,
-            PuzzleKind::Channel => Some(l.channel_profile()),
+            PuzzleKind::Channel => Some(self.helm().channel_profile()),
             PuzzleKind::Ridge => {
+                let l = self.helm();
                 let length = (l.pad_centre + l.pad_half) as usize + 40;
                 let mut p = Profile::flat(0.0, length, 0.0);
                 p.set(l.ridge_x as f64, l.ridge_x as f64 + 1.0, l.ridge_h as f64);
                 Some(p)
             }
+            _ => None,
         }
     }
 
     /// The tilting launcher's projectile for a speed and an angle.
     fn projectile(&self, speed: f64, angle: f64) -> Projectile {
-        Projectile::from_angle(0.0, 0.0, speed, angle, self.layout.g)
+        Projectile::from_angle(0.0, 0.0, speed, angle, self.helm().g)
     }
 
     /// What stands at this puzzle's station in the world, given what the save says is placed there
@@ -644,6 +736,7 @@ impl Instance {
             PuzzleKind::Rail => "the block is on the cart".into(),
             PuzzleKind::Channel => format!("{placed} block{} in the jack frame", plural(placed)),
             PuzzleKind::Chase | PuzzleKind::Gravity | PuzzleKind::Ridge => return None,
+            kind => return first_light::built(kind, placed),
         })
     }
 
@@ -653,8 +746,14 @@ impl Instance {
     pub fn unready(&self, placed: u32) -> Option<String> {
         match self.kind {
             PuzzleKind::Rail if placed == 0 => Some("Load the cart first. Pick up the block beside the rail (F), then put it on the cart (F).".into()),
+            kind if first_light::is_light(kind) => first_light::unready(kind, placed),
             _ => None,
         }
+    }
+
+    /// Why the station's demonstration can't run with what stands there, in the same way.
+    pub fn demo_unready(&self, placed: u32) -> Option<String> {
+        first_light::demo_unready(self.kind, placed)
     }
 
     /// Why the station's built-in measuring instrument cannot run yet. Refused for free; nothing is noted.
@@ -674,6 +773,12 @@ impl Instance {
                 return Err(InputError::Dimension { label, expected: spec.dim.describe(), got: q.dim.describe() });
             }
             let out_of_range = |reason: String| Err(InputError::OutOfRange { label: label.clone(), reason });
+            if let Numbers::Light(l) = &self.numbers {
+                match first_light::refused(self.kind, l, spec.key, q.value) {
+                    Some(reason) => return out_of_range(reason),
+                    None => continue,
+                }
+            }
             match spec.key {
                 "distance" => {
                     if q.value <= 0.0 {
@@ -699,7 +804,7 @@ impl Instance {
                 }
                 "speed" => {
                     let (limit, what, verb) = match self.kind {
-                        PuzzleKind::Ridge => (self.layout.v_max, "launcher", "fire"),
+                        PuzzleKind::Ridge => (self.helm().v_max, "launcher", "fire"),
                         PuzzleKind::Chase => (Ch1Layout::CART_TOP_SPEED, "haul cart", "run"),
                         _ => (LAUNCHER_HARD_LIMIT, "launcher", "fire"),
                     };
@@ -707,7 +812,7 @@ impl Instance {
                         return out_of_range("the speed has to be greater than zero.".into());
                     }
                     if self.kind == PuzzleKind::Channel {
-                        let (low, high) = (self.layout.channel_speed_min, self.layout.channel_speed_max);
+                        let (low, high) = (self.helm().channel_speed_min, self.helm().channel_speed_max);
                         if !(low..=high).contains(&q.value) {
                             return out_of_range(format!(
                                 "the launcher's damaged dial only turns from {} to {}, and {} is outside that range.",
@@ -740,7 +845,10 @@ impl Instance {
     /// Judge a committed attempt.
     pub fn evaluate(&self, inputs: &Inputs) -> Result<Outcome, InputError> {
         self.validate(inputs)?;
-        let l = &self.layout;
+        if let Numbers::Light(l) = &self.numbers {
+            return Ok(first_light::evaluate(self.kind, l, inputs));
+        }
+        let l = self.helm();
         let value = |key: &str| inputs[key].value;
         Ok(match self.kind {
             PuzzleKind::Rail => {
@@ -924,11 +1032,15 @@ impl Instance {
                 });
                 Outcome { pass, headline, detail, comparisons, playback: Playback::Flight { projectile, flight } }
             }
+            _ => unreachable!("{NOT_THE_HELM}"),
         })
     }
 
     pub fn solution(&self) -> Solution {
-        let l = &self.layout;
+        if let Numbers::Light(l) = &self.numbers {
+            return first_light::solution(self.kind, l);
+        }
+        let l = self.helm();
         let answer = |key: &str, label: &str, quantity: Quantity, unit: &str| Answer { key: key.into(), label: label.into(), quantity, unit: unit.into() };
         match self.kind {
             PuzzleKind::Rail => {
@@ -942,6 +1054,7 @@ impl Instance {
                         ),
                     ],
                     answers: vec![answer("distance", "Run distance", Quantity::metres(d as f64), "m")],
+                    placed: Inputs::new(),
                     note: format!(
                         "The marker is one block, so anything within {} m of {d} m passes. The point of this puzzle is \
                          the routine: ruler, notebook, units, commit, read the result.",
@@ -980,6 +1093,7 @@ impl Instance {
                         ),
                     ],
                     answers: vec![answer("speed", "Cart speed", Quantity::speed(v), "m/s")],
+                    placed: Inputs::new(),
                     note: format!(
                         "The true crawler speed is {} m/s. The marker is one block, so the cart may reach the \
                          crawler within {} m of {m} m: speeds within about {}% of the one needed pass. The \
@@ -1002,6 +1116,7 @@ impl Instance {
                         ),
                     ],
                     answers: vec![answer("g", "Gravitational acceleration", Quantity::acceleration(l.g), "m/s^2")],
+                    placed: Inputs::new(),
                     note: format!(
                         "The true value is {} m/s^2. The stopwatch reads to 0.01 s, so the player's result differs \
                          slightly; anything within {}% passes. Dropping a quarry stone off the 1 m step beside the \
@@ -1051,6 +1166,7 @@ impl Instance {
                         answer("stack", "Launcher raised by", Quantity::metres(stack as f64), "m"),
                         answer("speed", "Launch speed", Quantity::speed(v), "m/s"),
                     ],
+                    placed: Inputs::new(),
                     note: format!(
                         "Fewer blocks would need more than {high} m/s, more would need less than {low} m/s. {}The \
                          platform is {} m long, so landing within {} m of the centre passes.",
@@ -1091,6 +1207,7 @@ impl Instance {
                         ),
                     ],
                     answers: vec![answer("angle", "Launch angle", Quantity::number(angle), "deg"), answer("speed", "Launch speed", Quantity::speed(v), "m/s")],
+                    placed: Inputs::new(),
                     note: format!(
                         "Any angle between about {} and {} deg works with the matching speed; the values above \
                          are one example. A 45 degree shot hits the ridge.",
@@ -1099,6 +1216,7 @@ impl Instance {
                     ),
                 }
             }
+            _ => unreachable!("{NOT_THE_HELM}"),
         }
     }
 }

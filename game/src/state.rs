@@ -3,10 +3,11 @@
 
 use bevy::ecs::schedule::ScheduleLabel;
 use bevy::prelude::*;
-use physics_core::content::{Chapter, Found, PuzzleDef, Tier, chapter_1_1, tier_1};
+use physics_core::content::{Chapter, Concept, Curriculum, Found, Light, PuzzleDef, SideDef, tier_1_curriculum};
+use physics_core::first_light::Ch2Layout;
 use physics_core::notebook::source;
 use physics_core::progress::{CommittedValue, Save};
-use physics_core::puzzle::{Ch1Layout, Instance, Outcome, PuzzleKind};
+use physics_core::puzzle::{Ch1Layout, Inputs, Instance, Outcome, PuzzleKind};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -34,8 +35,27 @@ pub fn not_paused(ui: Res<Ui>) -> bool {
     !ui.paused
 }
 
-/// Number of puzzles (and stations) in the chapter.
-pub const PUZZLES: usize = 5;
+/// The chapters open side by side, by their place in the curriculum: the helm (1.1), and first light
+/// (1.2).
+pub const CHAPTERS: usize = 2;
+pub const HELM: usize = 0;
+pub const FIRST_LIGHT: usize = 1;
+
+/// Number of puzzles in each chapter.
+pub const PER_CHAPTER: usize = 5;
+
+/// Number of puzzles (and stations) in every open chapter together. A puzzle goes by its place among
+/// them all: 1.1's come first, then 1.2's.
+pub const PUZZLES: usize = CHAPTERS * PER_CHAPTER;
+
+/// The chapter a puzzle belongs to, and the puzzle's place in it.
+pub fn place_of(puzzle: usize) -> (usize, usize) {
+    (puzzle / PER_CHAPTER, puzzle % PER_CHAPTER)
+}
+
+/// How far each chapter has got: how many of its puzzles are solved. They open in order, so that is
+/// also the place of the next one in it.
+pub type Stages = [usize; CHAPTERS];
 
 /// Number of save slots shown in the main menu.
 pub const SLOTS: usize = 3;
@@ -67,7 +87,7 @@ pub struct SlotSummary {
 }
 
 /// Inspect a save file without modifying or backing it up.
-pub fn inspect_slot(chapter: &Chapter, path: &Path) -> SlotStatus {
+pub fn inspect_slot(curriculum: &Curriculum, path: &Path) -> SlotStatus {
     let modified = std::fs::metadata(path).ok().and_then(|m| m.modified().ok());
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
@@ -76,14 +96,15 @@ pub fn inspect_slot(chapter: &Chapter, path: &Path) -> SlotStatus {
     };
     match Save::from_ron(&text) {
         Ok(save) => {
-            let solved = chapter.puzzles.iter().filter(|p| save.is_solved(&p.id)).count();
-            let total = chapter.puzzles.len();
-            let pages = chapter.concepts.iter().filter(|c| save.is_found(chapter, &c.id)).count();
+            let chapters = &curriculum.chapters;
+            let solved = chapters.iter().flat_map(|c| &c.puzzles).filter(|p| save.is_solved(&p.id)).count();
+            let total = chapters.iter().map(|c| c.puzzles.len()).sum();
+            let pages = chapters.iter().map(|chapter| chapter.concepts.iter().filter(|c| save.is_found(chapter, &c.id)).count()).sum();
             let beam_woken = save.side_woken(crate::beam::BEAM_ID);
             SlotStatus::Occupied {
                 solved,
                 total,
-                complete: save.chapter_complete(chapter),
+                complete: chapters.iter().all(|c| save.chapter_complete(c)),
                 readings: save.notebook.entries.len(),
                 pages,
                 beam_woken,
@@ -96,10 +117,10 @@ pub fn inspect_slot(chapter: &Chapter, path: &Path) -> SlotStatus {
 }
 
 /// Inspect all standard save slots in `dir`.
-pub fn inspect_slots(chapter: &Chapter, dir: &Path) -> [SlotSummary; SLOTS] {
+pub fn inspect_slots(curriculum: &Curriculum, dir: &Path) -> [SlotSummary; SLOTS] {
     std::array::from_fn(|index| {
         let path = slot_path(dir, index);
-        let status = inspect_slot(chapter, &path);
+        let status = inspect_slot(curriculum, &path);
         SlotSummary { index, path, status }
     })
 }
@@ -169,10 +190,14 @@ pub struct SessionControl {
 
 #[derive(Resource)]
 pub struct Game {
-    /// The tier the chapter belongs to: what the ship is for.
-    pub tier: Tier,
-    pub chapter: Chapter,
+    /// The tier (what the ship is for) and the chapters open side by side.
+    pub curriculum: Curriculum,
+    /// The seeded numbers of chapter 1.1, and of chapter 1.2.
     pub layout: Ch1Layout,
+    pub light: Ch2Layout,
+    /// The chapter the player last worked in: Vernier points on along it, and along the other once it
+    /// is finished. Not saved; see [`Game::working_from`].
+    pub working: usize,
     pub save: Save,
     pub save_path: PathBuf,
     /// Set if the save could not be read or written; shown in the interface.
@@ -202,9 +227,8 @@ impl Game {
         if let Ok(path) = std::env::var("GAME_SAVE") {
             return Self::from_path(PathBuf::from(path));
         }
-        let chapter = chapter_1_1();
         let dir = saves_dir();
-        let slots = inspect_slots(&chapter, &dir);
+        let slots = inspect_slots(&tier_1_curriculum(), &dir);
         let slot = latest_slot(&slots).unwrap_or(0);
         Self::from_path(slot_path(&dir, slot))
     }
@@ -214,18 +238,25 @@ impl Game {
     pub fn from_path(save_path: PathBuf) -> Self {
         let opened = open_save(&save_path);
         let save = opened.save.unwrap_or_else(|| Save::new(fresh_seed()));
-        let chapter = chapter_1_1();
-        assert_eq!(chapter.puzzles.len(), PUZZLES, "the chapter's puzzles and the island's stations must match");
-        Game {
-            tier: tier_1(),
-            chapter,
-            layout: Ch1Layout::generate(save.seed),
-            save,
-            save_path,
-            save_problem: opened.problem,
-            may_write: opened.may_write,
-            pending: None,
-        }
+        Game::with(save, save_path, opened.problem, opened.may_write)
+    }
+
+    fn with(save: Save, save_path: PathBuf, save_problem: Option<String>, may_write: bool) -> Self {
+        let curriculum = tier_1_curriculum();
+        assert!(
+            curriculum.chapters.len() == CHAPTERS && curriculum.chapters.iter().all(|c| c.puzzles.len() == PER_CHAPTER),
+            "the chapters' puzzles and the island's stations must match"
+        );
+        let (layout, light) = (Ch1Layout::generate(save.seed), Ch2Layout::generate(save.seed));
+        let mut game = Game { curriculum, layout, light, working: HELM, save, save_path, save_problem, may_write, pending: None };
+        game.working = game.working_from();
+        game
+    }
+
+    /// The chapter to go on with when a save is opened: of those not finished, the one further on.
+    fn working_from(&self) -> usize {
+        let stages = self.stages();
+        (0..CHAPTERS).rev().filter(|&c| stages[c] < PER_CHAPTER).max_by_key(|&c| stages[c]).unwrap_or(HELM)
     }
 
     /// Start a brand-new game at `save_path` on `seed` and write it immediately so the slot is
@@ -252,10 +283,7 @@ impl Game {
                 }
             }
         }
-        let chapter = chapter_1_1();
-        assert_eq!(chapter.puzzles.len(), PUZZLES, "the chapter's puzzles and the island's stations must match");
-        let save = Save::new(seed);
-        let mut game = Game { tier: tier_1(), chapter, layout: Ch1Layout::generate(save.seed), save, save_path, save_problem, may_write, pending: None };
+        let mut game = Game::with(Save::new(seed), save_path, save_problem, may_write);
         if game.may_write {
             let previous_problem = game.save_problem.take();
             game.persist();
@@ -287,38 +315,53 @@ impl Game {
     #[cfg(test)]
     pub fn for_test(seed: u64) -> Self {
         let save_path = std::env::temp_dir().join(format!("fp-test-{seed}-{}-{:?}.ron", std::process::id(), std::thread::current().id()));
-        Game {
-            tier: tier_1(),
-            chapter: chapter_1_1(),
-            layout: Ch1Layout::generate(seed),
-            save: Save::new(seed),
-            save_path,
-            save_problem: None,
-            may_write: true,
-            pending: None,
-        }
+        Game::with(Save::new(seed), save_path, None, true)
+    }
+
+    /// Mark a puzzle solved, for tests.
+    #[cfg(test)]
+    pub fn solve_for_test(&mut self, puzzle: usize) {
+        let id = self.def(puzzle).id.clone();
+        self.save.puzzles.entry(id).or_default().solved = true;
+        self.working = place_of(puzzle).0;
     }
 
     pub fn def(&self, puzzle: usize) -> &PuzzleDef {
-        &self.chapter.puzzles[puzzle]
+        let (chapter, i) = place_of(puzzle);
+        &self.curriculum.chapters[chapter].puzzles[i]
     }
 
-    /// The chapter's puzzle of this kind. Every kind has one station.
+    /// The chapter a puzzle belongs to.
+    pub fn chapter_of(&self, puzzle: usize) -> &Chapter {
+        &self.curriculum.chapters[place_of(puzzle).0]
+    }
+
+    /// A handbook page, whichever chapter it is in.
+    pub fn concept(&self, id: &str) -> Option<&Concept> {
+        self.curriculum.concept(id)
+    }
+
+    /// The puzzle with this id.
+    pub fn puzzle_with(&self, id: &str) -> Option<usize> {
+        (0..PUZZLES).find(|&p| self.def(p).id == id)
+    }
+
+    /// The puzzle of this kind. Every kind has one station.
     pub fn puzzle_of(&self, kind: PuzzleKind) -> usize {
-        self.chapter.puzzles.iter().position(|p| p.kind == kind).expect("the chapter has a puzzle of every kind")
+        (0..PUZZLES).find(|&p| self.def(p).kind == kind).expect("there is a puzzle of every kind")
     }
 
-    /// Whether the chapter's puzzle of this kind is solved.
+    /// Whether the puzzle of this kind is solved.
     pub fn kind_solved(&self, kind: PuzzleKind) -> bool {
         self.solved(self.puzzle_of(kind))
     }
 
     pub fn instance(&self, puzzle: usize) -> Instance {
-        Instance::new(self.def(puzzle).kind, &self.layout)
+        Instance::of(self.def(puzzle).kind, &self.layout, &self.light)
     }
 
     pub fn unlocked(&self, puzzle: usize) -> bool {
-        self.save.is_unlocked(&self.chapter, &self.def(puzzle).id)
+        self.save.is_unlocked(self.chapter_of(puzzle), &self.def(puzzle).id)
     }
 
     pub fn solved(&self, puzzle: usize) -> bool {
@@ -326,23 +369,78 @@ impl Game {
     }
 
     pub fn charges_left(&self, puzzle: usize) -> u32 {
-        self.save.charges_left(&self.chapter, &self.def(puzzle).id)
+        self.save.charges_left(self.chapter_of(puzzle), &self.def(puzzle).id)
     }
 
-    /// The first puzzle not yet solved, if any.
+    /// The first puzzle of a chapter not yet solved, if any.
+    pub fn next_in(&self, chapter: usize) -> Option<usize> {
+        (0..PER_CHAPTER).map(|i| chapter * PER_CHAPTER + i).find(|&p| !self.solved(p))
+    }
+
+    /// How far each chapter has got.
+    pub fn stages(&self) -> Stages {
+        std::array::from_fn(|c| self.next_in(c).map_or(PER_CHAPTER, |p| place_of(p).1))
+    }
+
+    /// The puzzle to go on with: the next one in the chapter the player last worked in, or in the
+    /// other once that is finished.
     pub fn next_unsolved(&self) -> Option<usize> {
-        (0..self.chapter.puzzles.len()).find(|&i| !self.solved(i))
+        self.next_in(self.working).or_else(|| (0..CHAPTERS).find_map(|c| self.next_in(c)))
     }
 
-    /// What is placed at a puzzle's station: the cart's block on the cart, or the number of blocks
-    /// under the ledge launcher (see `Save::placed`).
+    /// The pages a side-machine writes when it wakes.
+    pub fn pages_of_side(&self, id: &str) -> Vec<&Concept> {
+        self.curriculum.chapters.iter().flat_map(|c| &c.concepts).filter(|c| matches!(&c.found, Found::Side(side) if side == id)).collect()
+    }
+
+    /// A side-machine has woken: keep it, and write its page.
+    pub fn wake_side(&mut self, ui: &mut Ui, id: &str) {
+        self.save.sides.entry(id.to_string()).or_default().woken = true;
+        let pages: Vec<String> = self.pages_of_side(id).iter().map(|c| c.id.clone()).collect();
+        for page in pages {
+            if self.save.find(&page) {
+                ui.unread_pages.push(page);
+            }
+        }
+        self.persist();
+    }
+
+    /// A side-machine, whichever chapter it is in.
+    pub fn side(&self, id: &str) -> Option<&SideDef> {
+        self.curriculum.chapters.iter().find_map(|c| c.side(id))
+    }
+
+    pub fn chapter_done(&self, chapter: usize) -> bool {
+        self.next_in(chapter).is_none()
+    }
+
+    /// The light the island is in once `stages` are done.
+    pub fn light_at(&self, stages: Stages) -> Light {
+        let day = &self.curriculum.tier.light;
+        let follows = self.curriculum.chapters.iter().position(|c| c.id == day.follows).expect("the light follows an open chapter");
+        day.at(stages[follows])
+    }
+
+    /// What is placed at a puzzle's station, as the save keeps it (see `Save::placed` and
+    /// `Instance::placed_inputs`).
     pub fn placed(&self, puzzle: usize) -> u32 {
         self.save.placed.get(&self.def(puzzle).id).copied().unwrap_or(0)
     }
 
     /// Whether a handbook page can be read.
     pub fn page_found(&self, concept_id: &str) -> bool {
-        self.save.is_found(&self.chapter, concept_id)
+        self.curriculum.chapter_of_page(concept_id).is_some_and(|c| self.save.is_found(c, concept_id))
+    }
+
+    /// Whether every question of a page's quiz has been answered right.
+    pub fn quiz_done(&self, concept_id: &str) -> bool {
+        self.curriculum.chapter_of_page(concept_id).is_some_and(|c| self.save.quiz_done(c, concept_id))
+    }
+
+    /// Note a right answer to a page's quiz question. Returns `true` if it finished the quiz just now.
+    pub fn answer_quiz(&mut self, concept_id: &str, question: usize) -> bool {
+        let Some(chapter) = self.curriculum.chapter_of_page(concept_id) else { return false };
+        self.save.answer_quiz(chapter, concept_id, question)
     }
 
     /// Write the handbook pages that `event` at a puzzle's station reveals, and queue the new ones as
@@ -350,7 +448,7 @@ impl Game {
     pub fn find_pages(&mut self, ui: &mut Ui, puzzle: usize, event: PageEvent) -> usize {
         let id = self.def(puzzle).id.clone();
         let pages: Vec<String> = self
-            .chapter
+            .chapter_of(puzzle)
             .pages_found_at(&id)
             .into_iter()
             .filter(|c| matches!((&c.found, event), (Found::Demo(_), PageEvent::Demo) | (Found::FirstCommit(_), PageEvent::Commit)))
@@ -379,7 +477,8 @@ impl Game {
     pub fn finish_test(&mut self) -> Option<Outcome> {
         let test = self.pending.take()?;
         let outcome = test.outcome.clone();
-        apply_test(&self.chapter, &mut self.save, test);
+        self.working = place_of(test.puzzle).0;
+        apply_test(&self.instance(test.puzzle), &self.def(test.puzzle).id.clone(), &mut self.save, test);
         self.persist();
         Some(outcome)
     }
@@ -390,7 +489,7 @@ impl Game {
         let text = match &self.pending {
             Some(test) => {
                 let mut save = self.save.clone();
-                apply_test(&self.chapter, &mut save, test.clone());
+                apply_test(&self.instance(test.puzzle), &self.def(test.puzzle).id, &mut save, test.clone());
                 save.to_ron()
             }
             None => self.save.to_ron(),
@@ -465,14 +564,17 @@ fn write_replacing(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::rename(&temporary, path)
 }
 
-/// Count a test that has been shown (its charge is already used): the attempt, and on a pass at the
-/// sea-cliff quarry the player's own g, which later puzzles use.
-fn apply_test(chapter: &Chapter, save: &mut Save, test: PendingTest) {
-    let def = &chapter.puzzles[test.puzzle];
-    if test.outcome.pass && def.kind == PuzzleKind::Gravity {
-        save.notebook.set("g", "gravitational acceleration (your calibration)", test.values[0].quantity, source::CALIBRATED);
+/// Count a test that has been shown (its charge is already used): the attempt, and on a pass what the
+/// player's own values say about this world (`g` at the sea-cliff quarry), which later puzzles use.
+fn apply_test(instance: &Instance, id: &str, save: &mut Save, test: PendingTest) {
+    if test.outcome.pass {
+        // The committed values are in the order the instance lists its inputs.
+        let inputs: Inputs = instance.inputs().iter().zip(&test.values).map(|(spec, v)| (spec.key.to_string(), v.quantity)).collect();
+        for (name, label, value) in instance.learned(&inputs) {
+            save.notebook.set(name, label, value, source::CALIBRATED);
+        }
     }
-    save.record_attempt(&def.id, test.values, &test.outcome);
+    save.record_attempt(id, test.values, &test.outcome);
 }
 
 /// What happened at a station that may write handbook pages.
@@ -504,6 +606,9 @@ pub struct Ui {
     /// Whether the beam's console is open, and whether the avatar stands at it (see `beam`).
     pub beam_open: bool,
     pub near_beam: bool,
+    /// The same for the matching lamp's console (see `match_lamp`).
+    pub matching_open: bool,
+    pub near_matching: bool,
     /// Whether the skiff inspection panel is open, and whether the avatar stands beside the skiff.
     pub skiff_open: bool,
     pub near_skiff: bool,
@@ -585,10 +690,10 @@ pub struct Anim {
 }
 
 impl Ui {
-    /// Whether a console or inspection panel is open (a station, the beam, or the skiff): the avatar
+    /// Whether a console or inspection panel is open (a station, a side-machine, or the skiff): the avatar
     /// stays at it.
     pub fn at_console(&self) -> bool {
-        self.station.is_some() || self.beam_open || self.skiff_open
+        self.station.is_some() || self.beam_open || self.matching_open || self.skiff_open
     }
 
     /// Open the handbook at a page.
@@ -599,7 +704,7 @@ impl Ui {
 
     /// The puzzle the player is working on: the open station, else the one they stand at.
     pub fn focus(&self, game: &Game) -> usize {
-        self.station.or(self.near_station).or(game.next_unsolved()).unwrap_or(game.chapter.puzzles.len() - 1)
+        self.station.or(self.near_station).or(game.next_unsolved()).unwrap_or((game.working + 1) * PER_CHAPTER - 1)
     }
 }
 
@@ -662,20 +767,20 @@ mod tests {
     #[test]
     fn slot_inspection_reports_empty_occupied_and_damaged_without_modifying_files() {
         let dir = scratch_dir("slots");
-        let chapter = chapter_1_1();
-        let slots = inspect_slots(&chapter, &dir);
+        let curriculum = tier_1_curriculum();
+        let slots = inspect_slots(&curriculum, &dir);
         assert_eq!(slots.len(), SLOTS);
         assert!(slots.iter().all(|s| s.status == SlotStatus::Empty));
         assert_eq!(latest_slot(&slots), None);
 
         // Write a valid save to slot 2 and a damaged file to slot 3.
         let mut save = Save::new(77);
-        save.puzzles.entry(chapter.puzzles[0].id.clone()).or_default().solved = true;
+        save.puzzles.entry(curriculum.chapters[0].puzzles[0].id.clone()).or_default().solved = true;
         save.notebook.set("d1", "distance", physics_core::units::Quantity::metres(8.0), source::RULER);
         write_replacing(&slot_path(&dir, 1), &save.to_ron()).unwrap();
         std::fs::write(slot_path(&dir, 2), "not valid ron").unwrap();
 
-        let slots = inspect_slots(&chapter, &dir);
+        let slots = inspect_slots(&curriculum, &dir);
         assert_eq!(slots[0].status, SlotStatus::Empty);
         match &slots[1].status {
             SlotStatus::Occupied { solved, total, complete, readings, seed, .. } => {
@@ -695,13 +800,80 @@ mod tests {
         // Deleting a slot removes it and makes it empty again.
         delete_slot(&slot_path(&dir, 1)).unwrap();
         delete_slot(&slot_path(&dir, 1)).unwrap(); // idempotent
-        assert_eq!(inspect_slot(&chapter, &slot_path(&dir, 1)), SlotStatus::Empty);
+        assert_eq!(inspect_slot(&curriculum, &slot_path(&dir, 1)), SlotStatus::Empty);
 
         // Starting a new game over a damaged slot backs up the damaged file first.
         let game = Game::new_at(slot_path(&dir, 2), 99);
         assert_eq!(game.save.seed, 99);
         assert!(dir.join("slot3.ron.bak").exists());
-        assert!(matches!(inspect_slot(&chapter, &slot_path(&dir, 2)), SlotStatus::Occupied { seed: 99, .. }));
+        assert!(matches!(inspect_slot(&curriculum, &slot_path(&dir, 2)), SlotStatus::Occupied { seed: 99, .. }));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_save_from_before_first_light_opens_it_once_the_tutorial_is_done() {
+        // Saves at version 2 know nothing of 1.2: it is open if the tutorial is done, and untouched.
+        let mut game = Game::for_test(5);
+        let first = PER_CHAPTER * FIRST_LIGHT;
+        assert!(!game.unlocked(first) && game.next_unsolved() == Some(0));
+        game.save =
+            Save::from_ron(r#"(version: 2, seed: 5, notebook: (entries: []), puzzles: {"1.1.0": (attempts: [], charges_used: 1, solved: true)})"#).unwrap();
+        assert_eq!(game.stages(), [1, 0]);
+        assert!(game.unlocked(first) && !game.unlocked(first + 1));
+        assert_eq!(game.charges_left(first), game.def(first).charges);
+        assert_eq!(game.next_unsolved(), Some(1), "1.1 goes on until the player works in 1.2");
+    }
+
+    #[test]
+    fn the_player_goes_on_in_the_chapter_they_last_worked_in() {
+        let mut game = Game::for_test(6);
+        game.solve_for_test(0);
+        for p in 5..8 {
+            game.solve_for_test(p);
+            assert_eq!(game.next_unsolved(), Some(p + 1));
+        }
+        assert_eq!(game.stages(), [1, 3]);
+        assert_eq!(game.working_from(), FIRST_LIGHT, "a loaded save goes on in the chapter further on");
+        game.solve_for_test(1);
+        assert_eq!(game.next_unsolved(), Some(2));
+        for p in 2..5 {
+            game.solve_for_test(p);
+        }
+        assert!(game.chapter_done(HELM));
+        assert_eq!(game.next_unsolved(), Some(8), "and in the other once that one is finished");
+        game.solve_for_test(8);
+        game.solve_for_test(9);
+        assert_eq!(game.next_unsolved(), None);
+    }
+
+    #[test]
+    fn the_light_follows_first_light_alone() {
+        use physics_core::content::Light;
+        let game = Game::for_test(7);
+        for helm in 0..=PER_CHAPTER {
+            for (solved, light) in Light::ALL.into_iter().enumerate() {
+                assert_eq!(game.light_at([helm, solved]), light);
+            }
+        }
+    }
+
+    #[test]
+    fn a_pass_pins_what_the_players_own_values_say_about_this_world() {
+        let mut game = Game::for_test(8);
+        for (puzzle, names) in [(2, vec!["g"]), (5, vec!["rm"]), (8, vec!["emf", "rc"]), (6, vec![])] {
+            let instance = game.instance(puzzle);
+            let inputs = instance.solution().inputs();
+            let values =
+                instance.inputs().iter().map(|spec| CommittedValue { label: spec.label.into(), quantity: inputs[spec.key], unit: spec.unit.into() }).collect();
+            let outcome = instance.evaluate(&inputs).unwrap();
+            assert!(outcome.pass);
+            let before = game.save.notebook.entries.len();
+            game.begin_test(puzzle, values, outcome);
+            game.finish_test();
+            assert_eq!(game.save.notebook.entries.len(), before + names.len(), "{names:?}");
+            for name in names {
+                assert!(game.save.notebook.get(name).is_some_and(|e| e.source == source::CALIBRATED), "{name}");
+            }
+        }
     }
 }

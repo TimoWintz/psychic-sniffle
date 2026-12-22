@@ -3,4 +3,9 @@ Tier(
     number: 1,
     ship: "Skiff",
     goal: "Cross the strait to the main hull.",
+    // The day ends as chapter 1.2 is played: one step for each of its puzzles solved, from none.
+    light: DayAndNight(
+        follows: "1.2",
+        steps: [Afternoon, LateAfternoon, Sunset, Dusk, LateDusk, Night],
+    ),
 )

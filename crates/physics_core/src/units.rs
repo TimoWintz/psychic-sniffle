@@ -32,6 +32,10 @@ impl Dim {
     pub const CHARGE: Dim = Dim([0, 0, 2, 2, 0]);
     pub const VOLTAGE: Dim = Dim([4, 2, -6, -2, 0]);
     pub const RESISTANCE: Dim = Dim([4, 2, -6, -4, 0]);
+    /// Ohm per metre: how a bar or a wire of one thickness resists.
+    pub const RESISTANCE_PER_LENGTH: Dim = Dim([2, 2, -6, -4, 0]);
+    /// Ohm metre: how a material resists.
+    pub const RESISTIVITY: Dim = Dim([6, 2, -6, -4, 0]);
     pub const AREA: Dim = Dim([4, 0, 0, 0, 0]);
     pub const VOLUME: Dim = Dim([6, 0, 0, 0, 0]);
     pub const DENSITY: Dim = Dim([-6, 2, 0, 0, 0]);
@@ -148,6 +152,8 @@ const NAMED: &[Named] = &[
     Named { dim: Dim::CHARGE, name: "charge", unit: "C" },
     Named { dim: Dim::VOLTAGE, name: "voltage", unit: "V" },
     Named { dim: Dim::RESISTANCE, name: "resistance", unit: "ohm" },
+    Named { dim: Dim::RESISTANCE_PER_LENGTH, name: "resistance per metre", unit: "ohm/m" },
+    Named { dim: Dim::RESISTIVITY, name: "resistivity", unit: "ohm m" },
     Named { dim: Dim::AREA, name: "area", unit: "m^2" },
     Named { dim: Dim::VOLUME, name: "volume", unit: "m^3" },
     Named { dim: Dim::DENSITY, name: "density", unit: "kg/m^3" },

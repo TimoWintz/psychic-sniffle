@@ -589,7 +589,7 @@ fn orbit_camera(
     ui: Res<Ui>,
     sim: Res<crate::sim::Sim>,
     beam: Res<crate::beam::Beam>,
-    ruler: Res<Ruler>,
+    (ruler, meter): (Res<Ruler>, Res<crate::meter::Meter>),
     (waking, companion): (Res<Waking>, Res<crate::companion::Companion>),
     mut orbit: ResMut<OrbitCamera>,
     window: Single<(&mut Window, &mut CursorOptions), With<PrimaryWindow>>,
@@ -601,8 +601,8 @@ fn orbit_camera(
     let (mut win, mut cursor) = window.into_inner();
     let panel_open = ui.notebook_open || ui.handbook_open || ui.tutor_open || ui.controls_open;
     let hidden = crate::ui::hud_hidden(&waking, &sim, &beam);
-    let want_free_look =
-        !scripted_run() && can_free_look(win.focused, ui.at_console(), panel_open, ruler.in_use(), hidden, ui.paused, companion.waiting_line());
+    let want_free_look = !scripted_run()
+        && can_free_look(win.focused, ui.at_console(), panel_open, ruler.in_use() || meter.in_use(), hidden, ui.paused, companion.waiting_line());
     let entering = want_free_look && !orbit.free_look;
     if entering {
         orbit.lock_settle = 2;
@@ -659,7 +659,7 @@ fn orbit_camera(
             zoomed = true;
         }
     } else if !wants.wants_any_pointer_input() {
-        let left_orbit = !ruler.active && buttons.pressed(MouseButton::Left);
+        let left_orbit = !ruler.active && !meter.active && buttons.pressed(MouseButton::Left);
         if (left_orbit || buttons.pressed(MouseButton::Right) || buttons.pressed(MouseButton::Middle)) && motion.delta != Vec2::ZERO {
             orbit.yaw -= motion.delta.x * 0.005;
             orbit.pitch += motion.delta.y * 0.005;

@@ -9,9 +9,11 @@
 //! What a station reads is a [`Slot`]: the cart on the supply rail (its one block) and the jack
 //! frame under the ledge launcher (a stack of blocks). `F` facing a slot puts in what is carried,
 //! or takes it out again. The beam, the side-machine off the road, takes its own blocks on the
-//! seats of its two arms the same way. What is in each slot and on the beam is kept in the save;
+//! seats of its two arms the same way. What chapter 1.2's machines are fitted with is in `fittings`,
+//! which this module asks first. What is in each slot and on the beam is kept in the save;
 //! loose blocks are not: they are back where they started the next time the game starts.
 
+use crate::fittings::{self, Fitting, Fittings, Move};
 use crate::island::Sites;
 use crate::player::Player;
 use crate::sim::{Request, Sim};
@@ -79,6 +81,8 @@ impl DropLedge {
 pub enum Item {
     Block(Yard),
     QuarryStone,
+    /// Something for chapter 1.2's machines.
+    Fitting(Fitting),
 }
 
 /// How a slot holds what is put in it.
@@ -168,6 +172,8 @@ pub enum Target {
     PutOnBeam(Arm, u32),
     /// Take the top block off a seat of the beam.
     TakeOffBeam(Arm, u32),
+    /// Do something with chapter 1.2's fittings.
+    Fit(Move),
     /// Nothing can be done here, and why.
     Blocked(&'static str),
 }
@@ -185,6 +191,8 @@ pub struct Carry {
     /// Whether the rail cart has carried its block to the marker and gone on up the line, past the stone gate,
     /// to wait for the crawler: its slot can no longer be reached.
     pub cart_gone: bool,
+    /// Where chapter 1.2's fittings are.
+    pub fittings: Fittings,
     /// The player's blocks on the beam's seats.
     pub beam: Placement,
     /// Whether the beam is swinging, released, so nothing can be put on it or taken off.
@@ -425,6 +433,19 @@ pub fn target_for(world: &VoxelWorld, sites: &Sites, carry: &Carry, feet: Vec3, 
     let at = |slot: Slot| faces(slot.foot(sites), SLOT_REACH) && !(slot == Slot::Cart && carry.cart_gone);
     let level = (feet.y + 0.01).floor() as i32;
     let seat = beam_seat(sites, feet, forward);
+    let fitting = match carry.holding {
+        None => Some(None),
+        Some(Item::Fitting(fitting)) => Some(Some(fitting)),
+        Some(_) => None,
+    };
+    if let Some(fitting) = fitting {
+        if let Some(m) = fittings::move_for(world, sites, &carry.fittings, fitting, feet, forward) {
+            return Some(Target::Fit(m));
+        }
+        if let Some(fitting) = fitting {
+            return Some(Target::Blocked(fittings::blocked(fitting)));
+        }
+    }
     if let Some(item) = carry.holding {
         if item == Item::QuarryStone {
             for ledge in [DropLedge::Low, DropLedge::Cliff] {
@@ -453,7 +474,7 @@ pub fn target_for(world: &VoxelWorld, sites: &Sites, carry: &Carry, feet: Vec3, 
                 SlotKind::Single => Target::PutIn(slot, 1),
             });
         }
-        let Item::Block(yard) = item else { unreachable!() };
+        let Item::Block(yard) = item else { unreachable!("stones and fittings are dealt with above") };
         // On the ground in front, or on top of a block there.
         let ahead = (feet + forward * AHEAD).floor().as_ivec3();
         for y in [level, level + 1] {
@@ -558,6 +579,10 @@ fn aim(
     if carry.quarry_open != open {
         carry.quarry_open = open;
     }
+    let now = Fittings::read(&game, carry.fittings.pack_cell);
+    if carry.fittings != now {
+        carry.fittings = now;
+    }
     let busy = ui.at_console() || sim.busy();
     let forward = (player.rotation * Vec3::NEG_Z).with_y(0.0).normalize_or_zero();
     let target = if busy { None } else { target_for(&world, &sites, &carry, player.translation, forward) };
@@ -571,7 +596,7 @@ fn aim(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn act(
+pub(crate) fn act(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
     wants: Res<EguiWantsInput>,
@@ -603,6 +628,7 @@ fn act(
         Target::PutOnBeam(arm, seat) | Target::TakeOffBeam(arm, seat) => sites.beam.seat(arm, seat),
         Target::DropStone(ledge) => ledge.release(&sites),
         Target::TakeStone | Target::StowStone => sites.stone_pile,
+        Target::Fit(m) => fittings::move_at(m, &carry.fittings, &sites),
         Target::Blocked(_) => camera.translation,
     };
     let (_, pan) = crate::audio::spatial_pan(&camera, sound_at, 3.0, 24.0);
@@ -621,6 +647,8 @@ fn act(
         Target::Put(_) | Target::PutIn(Slot::Cart, _) | Target::PutOnBeam(..) => Some(crate::audio::Cue::CarryPlace { small: false, stack_height: None, pan }),
         Target::PutIn(Slot::Frame, holds) => Some(crate::audio::Cue::CarryPlace { small: false, stack_height: Some(holds), pan }),
         Target::StowStone => Some(crate::audio::Cue::CarryPlace { small: true, stack_height: None, pan }),
+        Target::Fit(Move::Fetch(_) | Move::Unfix(..)) => Some(crate::audio::Cue::CarryPick { small: true, pan }),
+        Target::Fit(_) => Some(crate::audio::Cue::CarryPlace { small: true, stack_height: None, pan }),
         Target::Blocked(_) => Some(crate::audio::Cue::CarryBlocked),
     };
     if let Some(cue) = cue {
@@ -672,6 +700,7 @@ pub fn apply(world: &mut VoxelWorld, sites: &mut Sites, carry: &mut Carry, dirty
             game.save.sides.entry(crate::beam::BEAM_ID.to_string()).or_default().placed = carry.beam.to_saved();
             game.persist();
         }
+        Target::Fit(m) => fittings::apply(carry, game, m),
         Target::Blocked(_) => return None,
     }
     carry.target = None;
@@ -749,6 +778,10 @@ fn draw_target(carry: Res<Carry>, sites: Res<Sites>, mut gizmos: Gizmos) {
             let at = sites.beam.seat(arm, seat) + Vec3::Y * (HELD_SIZE * (carry.beam.get(arm, seat) as f32 - 0.5));
             cube(&mut gizmos, at, Vec3::splat(HELD_SIZE + 0.04), take);
         }
+        Target::Fit(m) => {
+            let (centre, size, puts) = fittings::outline(m, &carry.fittings, &sites);
+            cube(&mut gizmos, centre, size, if puts { put } else { take });
+        }
         Target::Blocked(_) => {}
     }
 }
@@ -776,7 +809,12 @@ pub fn hint(carry: &Carry) -> Option<String> {
         Target::TakeOut(Slot::Cart, _) => "F: unload cart".into(),
         Target::PutOnBeam(arm, seat) => format!("F: place on seat {seat} ({})", arm_name(arm)),
         Target::TakeOffBeam(arm, seat) => format!("F: take from seat {seat} ({})", arm_name(arm)),
-        Target::Blocked(why) => format!("{} {why}", if carry.holding == Some(Item::QuarryStone) { "Carrying stone." } else { "Carrying block." }),
+        Target::Fit(m) => fittings::hint(m, &carry.fittings),
+        Target::Blocked(why) => match carry.holding {
+            Some(Item::Fitting(fitting)) => format!("Carrying {}. {why}", fitting.name()),
+            Some(Item::QuarryStone) => format!("Carrying stone. {why}"),
+            _ => format!("Carrying block. {why}"),
+        },
     })
 }
 
@@ -786,7 +824,7 @@ mod tests {
     use crate::island;
 
     fn laid_out(seed: u64) -> (VoxelWorld, Sites, Carry) {
-        let (mut world, sites) = island::build(&Ch1Layout::generate(seed));
+        let (mut world, sites) = island::build_seed(seed);
         let mut loose = sites.block_pile.clone();
         loose.push(sites.cargo_cell);
         for cell in &loose {

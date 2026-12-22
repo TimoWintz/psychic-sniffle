@@ -6,13 +6,16 @@
 //! - Local gravity: calibrated, the sight is fitted beside the ledge launcher.
 //! - The ridge (the chapter's capstone): the tiller lands in the circle on the quay, and once the
 //!   north gate has woken the skiff takes it: it settles into the socket at the stern, and the helm's
-//!   quartz lights. The rest of the skiff stays dark: its power, hull and drive are later chapters'.
+//!   quartz lights.
+//! - The lamp stand (chapter 1.2's capstone): the light runs under the bay to the skiff, and its lamps
+//!   come on, then its power loop, the quartz along the gunwales. The two chapters' parts settle in
+//!   either order. Its hull and drive are later chapters'.
 
 use crate::island::Sites;
 use crate::player::{OrbitCamera, Player};
 use crate::ruler::Ruler;
 use crate::sim::{Sim, TILLER_SIZE};
-use crate::state::{BuildWorld, Game, Mode, Ui, WorldEntity, not_paused};
+use crate::state::{BuildWorld, FIRST_LIGHT, Mode, PER_CHAPTER, Ui, WorldEntity, not_paused};
 use crate::waking::{MachineTrim, Waking, beam_shines};
 use bevy::prelude::*;
 use bevy_egui::input::EguiWantsInput;
@@ -36,6 +39,29 @@ pub struct Delivered;
 /// The skiff, and the quartz of its helm: its socket, and the tiller once it is in.
 #[derive(Component)]
 struct Skiff;
+
+/// One of the skiff's lights: how far its waking has to come before this one is on (its lamps first, then
+/// the power loop from the stern round the bow and back).
+#[derive(Component)]
+struct PowerLight(f32);
+/// The share of the waking after which the lamps are on and the loop starts.
+const LAMPS_ON: f32 = 0.35;
+
+/// The looks of a light that is off, and of one that is on.
+#[derive(Resource)]
+struct PowerLooks([Handle<StandardMaterial>; 2]);
+
+/// What the skiff's lamps throw on the water and the quay, at full.
+#[derive(Component)]
+struct PowerPool;
+const POOL_LUMENS: f32 = 220_000.0;
+
+/// How far round the power loop a plank of a side is, from 0 at the stern on the first side to 1 back at
+/// the stern on the other.
+fn loop_order(plank: usize, planks: usize, second_side: bool) -> f32 {
+    let s = plank as f32 / (planks - 1) as f32;
+    if second_side { 1.0 - s / 2.0 } else { s / 2.0 }
+}
 
 #[derive(Resource)]
 struct HelmQuartz {
@@ -88,6 +114,7 @@ impl Plugin for VesselPlugin {
             (
                 (take_helm, place_sight, inspect_proximity, frame_skiff).chain().run_if(in_state(Mode::Playing)).run_if(not_paused),
                 settle_helm.run_if(not_paused),
+                power_up,
             ),
         );
     }
@@ -123,7 +150,7 @@ fn bottom(x: f32) -> f32 {
 fn spawn_skiff(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>, sites: Res<Sites>) {
     let stone = crate::waking::stone(&mut materials);
     let hull = hull_stone(&mut materials);
-    let dark = materials.add(MachineTrim::look(false));
+    let [dark, lit] = [false, true].map(|on| materials.add(MachineTrim::look(on)));
     let helm = HelmQuartz { material: materials.add(MachineTrim::look(false)), taken: false, landed: false };
     let along_slipway = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     // The sides, in planks along the skiff's line, each leaning outward from the floor.
@@ -140,7 +167,8 @@ fn spawn_skiff(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
             let foot = Vec3::new((a.x + b.x) / 2.0, FLOOR, (a.y + b.y) / 2.0);
             let size = Vec3::new(along.length() + 0.06, height, 0.24);
             let at = Transform::from_translation(foot + turn * Vec3::Y * height / 2.0).with_rotation(turn);
-            planks.push((at, height, meshes.add(Cuboid::from_size(size)), meshes.add(Cuboid::new(size.x * 0.85, 0.07, 0.14))));
+            let order = LAMPS_ON + (1.0 - LAMPS_ON) * loop_order(i as usize, PLANKS as usize, side > 0.0);
+            planks.push((order, at, height, meshes.add(Cuboid::from_size(size)), meshes.add(Cuboid::new(size.x * 0.85, 0.07, 0.14))));
         }
     }
     let mut part = |size: Vec3, at: Vec3, material: &Handle<StandardMaterial>| {
@@ -160,10 +188,15 @@ fn spawn_skiff(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
                 let xm = (xa + xb) / 2.0;
                 skiff.spawn(part(Vec3::new(step + 0.04, 0.3, 2.0 * bottom(xm) + 0.3), Vec3::new(xm, FLOOR - 0.15, 0.0), &hull));
             }
-            for (at, height, plank, quartz) in planks {
+            for (order, at, height, plank, quartz) in planks {
                 // The gunwale's quartz, dark until the skiff has power.
                 let gunwale = Transform::from_xyz(0.0, height / 2.0 + 0.035, 0.0);
-                skiff.spawn((Mesh3d(plank), MeshMaterial3d(hull.clone()), at)).with_child((Mesh3d(quartz), MeshMaterial3d(dark.clone()), gunwale));
+                skiff.spawn((Mesh3d(plank), MeshMaterial3d(hull.clone()), at)).with_child((
+                    PowerLight(order),
+                    Mesh3d(quartz),
+                    MeshMaterial3d(dark.clone()),
+                    gunwale,
+                ));
             }
             // The transom across the stern.
             let stern = -LENGTH / 2.0;
@@ -176,8 +209,23 @@ fn spawn_skiff(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut mat
             // A carved prow post at the bow, standing above the sheer.
             let bow = LENGTH / 2.0;
             skiff.spawn(part(Vec3::new(0.45, sheer(bow) + 0.9 - FLOOR, 0.45), Vec3::new(bow - 0.1, (sheer(bow) + 0.9 + FLOOR) / 2.0, 0.0), &stone));
+            // Its three lamps: one on the prow post, and one on a short post on each side amidships.
+            let prow = Vec3::new(bow - 0.1, sheer(bow) + 0.9, 0.0);
+            let beam = half_beam(0.0);
+            for (i, (foot, size)) in [(prow, 0.42), (Vec3::new(0.0, sheer(0.0), -beam), 0.3), (Vec3::new(0.0, sheer(0.0), beam), 0.3)].into_iter().enumerate() {
+                skiff.spawn(part(Vec3::new(0.16, 0.3, 0.16), foot + Vec3::Y * 0.15, &stone));
+                skiff.spawn((PowerLight(LAMPS_ON * i as f32 / 3.0), part(Vec3::splat(size), foot + Vec3::Y * (0.3 + size / 2.0), &dark)));
+                skiff.spawn(part(Vec3::new(size + 0.12, 0.07, size + 0.12), foot + Vec3::Y * (0.33 + size), &stone));
+                skiff.spawn((
+                    PowerLight(LAMPS_ON * i as f32 / 3.0),
+                    PowerPool,
+                    PointLight { color: Color::srgb(0.75, 0.93, 1.0), intensity: 0.0, range: 18.0, shadow_maps_enabled: false, ..default() },
+                    Transform::from_translation(foot + Vec3::Y * (1.0 + size)),
+                ));
+            }
         },
     );
+    commands.insert_resource(PowerLooks([dark, lit]));
     commands.insert_resource(helm);
     commands.insert_resource(SkiffInspect::default());
 }
@@ -225,6 +273,29 @@ fn take_helm(
             .spawn((Settling(0.0), Mesh3d(shaft), MeshMaterial3d(stone), fitted.with_translation(fitted.translation + Vec3::Y * 2.0)))
             .with_child((Mesh3d(core), MeshMaterial3d(helm.material.clone())));
     });
+}
+
+/// Light the skiff's lamps, then its power loop, as far as its waking has come.
+fn power_up(
+    waking: Res<Waking>,
+    looks: Res<PowerLooks>,
+    mut quartz: Query<(&PowerLight, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut pools: Query<(&PowerLight, &mut PointLight), With<PowerPool>>,
+) {
+    let come = waking.skiff_light();
+    let on = |light: &PowerLight| come > light.0;
+    for (light, mut material) in &mut quartz {
+        let look = &looks.0[on(light) as usize];
+        if material.0 != *look {
+            material.0 = look.clone();
+        }
+    }
+    for (light, mut pool) in &mut pools {
+        let intensity = if on(light) { POOL_LUMENS } else { 0.0 };
+        if pool.intensity != intensity {
+            pool.intensity = intensity;
+        }
+    }
 }
 
 /// The tiller settles into its socket.
@@ -298,14 +369,13 @@ fn inspect_proximity(
     keys: Res<ButtonInput<KeyCode>>,
     wants: Res<EguiWantsInput>,
     sites: Res<Sites>,
-    game: Res<Game>,
     sim: Res<Sim>,
     beam: Res<crate::beam::Beam>,
     waking: Res<Waking>,
     mut ui: ResMut<Ui>,
     player: Single<&Transform, With<Player>>,
 ) {
-    let available = game.save.chapter_complete(&game.chapter) && beam_shines(waking.shown);
+    let available = beam_shines(waking.shown) || waking.shown[FIRST_LIGHT] == PER_CHAPTER;
     let near = available && near_skiff(player.translation, sites.slipway);
     if ui.near_skiff != near {
         ui.near_skiff = near;
@@ -318,6 +388,7 @@ fn inspect_proximity(
         if ui.skiff_open {
             ui.station = None;
             ui.beam_open = false;
+            ui.matching_open = false;
         }
     }
 }

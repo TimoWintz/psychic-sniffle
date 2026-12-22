@@ -58,17 +58,19 @@ fn rebuild_world(world: &mut World, game: Game) {
         let _ = world.despawn(entity);
     }
 
-    let (mut voxel_world, sites) = crate::island::build(&game.layout);
-    let stage = crate::waking::stage(&game);
-    crate::waking::settle(&mut voxel_world, &sites.way, stage);
+    let (mut voxel_world, sites) = crate::island::build(&game.layout, &game.light);
+    let stages = game.stages();
+    crate::waking::settle(&mut voxel_world, &sites.way, stages);
     crate::beam::settle(&mut voxel_world, &sites.beam, crate::beam::woken(&game));
+    crate::match_lamp::settle(&mut voxel_world, &sites, crate::match_lamp::woken(&game));
 
     world.insert_resource(game);
     world.insert_resource(voxel_world);
     world.insert_resource(sites);
-    crate::waking::reset_resources(world, stage);
+    crate::waking::reset_resources(world, stages);
     world.insert_resource(Ui::default());
     world.insert_resource(crate::ruler::Ruler::default());
+    world.insert_resource(crate::meter::Meter::default());
     world.insert_resource(crate::sim::Sim::default());
     world.insert_resource(crate::sim::TerrainReshaped::default());
 

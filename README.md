@@ -6,7 +6,9 @@ physics it depends on.
 Measure the world, work out the values, commit, and see whether the world agrees.
 The ship's computer, Vernier, can explain anything and touch nothing.
 
-This repository holds the design and a playable slice: tier 1, chapter 1 (kinematics: a tutorial and four puzzles).
+This repository holds the design and a playable slice: tier 1's first two chapters, 1.1 The Pale Road
+(kinematics: a tutorial and four puzzles) and 1.2 First Light (circuits: five puzzles). Both are open
+from the start, in any order.
 
 ![A test in progress](docs/screenshots/test.png)
 
@@ -38,7 +40,7 @@ and came down, seen from orbit, over the mainland and on the island. Start (or E
 
 WASD move · Shift run · Space jump · right-drag or arrow keys look · scroll zoom ·
 E use a station (E or Esc leaves) · F pick up, put down or drop · R measure once with the ruler ·
-N notebook and calculator · H handbook · T (or click the eye) Vernier · M mute audio · F1 controls ·
+V measure volts and amperes with the meter · N notebook and calculator · H handbook · T (or click the eye) Vernier · M mute audio · F1 controls ·
 Esc close panel or pause. N, H and T expand and reduce panels that stay on screen.
 
 The road's machines sleep at the start. Each pass wakes the next one: a light runs up the road's
@@ -57,6 +59,25 @@ slow for the bare ledge: work out how high it must stand, carry the builders' st
 under it (one metre each), then set the speed for the height you built.
 
 ![Five blocks in the jack frame raise the ledge launcher five metres](docs/screenshots/crates.png)
+
+### First Light
+
+The road's second branch starts at the old pile near the wreck and brings the skiff its power. Its stone carries a
+current that nobody has a table for: read the voltage and the current of a short sample with the meter,
+measure it with the ruler, and the long bar beside it follows. The harbour lamp, the break
+in the line, the ship's own cells and the lamp stand each build on that. Cable, cells, copper bars and
+a fuse are carried and fitted by hand, and the current shows as motes drifting round whatever loop
+you have closed.
+
+![The lamp stand burning at night, with the cable over the break behind it and the light gone on under the bay to the skiff](docs/screenshots/first_light.png)
+
+The day goes with it. Each of the chapter's five puzzles moves the light a step on, from afternoon
+through sunset to a bright night.
+
+![Three runs of cable laid over the break at sunset](docs/screenshots/sunset.png)
+
+Off the road, two machines wake nothing and ask for no calculation: a beam to balance, and a lamp to
+match by trying stones in its sockets, one change at a time.
 
 Progress is saved across three slots (`saves/slot1.ron` to `slot3.ron`), manageable from the title
 menu. Delete a slot to start over on a new planet (new numbers).
@@ -85,7 +106,7 @@ also adjustable in the title and pause menus).
 cargo test --workspace
 ```
 
-Six scripted runs drive the real game and fail loudly if something is off:
+Seven scripted runs drive the real game and fail loudly if something is off:
 
 ```bash
 GAME_SCRIPT=tour GAME_SEED=7 GAME_SAVE=/tmp/fp-tour.ron cargo run -p game
@@ -111,7 +132,11 @@ GAME_SCRIPT=way GAME_SEED=7 GAME_SAVE=/tmp/fp-way.ron cargo run -p game
 GAME_SCRIPT=beam GAME_SEED=7 GAME_SAVE=/tmp/fp-beam.ron cargo run -p game
 ```
 
-`tour` plays the chapter with the expressions a player would type, loads the rail cart, times the
+```bash
+GAME_SCRIPT=light GAME_SEED=7 GAME_SAVE=/tmp/fp-light.ron cargo run -p game
+```
+
+`tour` plays chapter 1.1 with the expressions a player would type, loads the rail cart, times the
 crawler and catches it (once too soon, once on the marker), drops quarry stones from the low step
 and the sea-cliff rim to time them, photographs each handbook page as it is found and answers the
 Free fall page's quiz (once wrong, then right), carries the ledge's blocks into the jack frame, and writes
@@ -121,8 +146,10 @@ presses Start and checks that the game takes over; `pose` films the avatar's ani
 (standing, walking, running, jumping, carrying a block, at a console, watching a test, a miss and a
 pass); `way` photographs each of the way's machines asleep in a new game, then with every puzzle
 solved; `beam` plays the side-machine off the road, carrying a block onto it, releasing it short and
-then level for each of its loads, and photographs it waking and its handbook page. All but `intro`
-press Start first.
+then level for each of its loads, and photographs it waking and its handbook page; `light` plays chapter 1.2 the same way, with the meter,
+the ruler and everything that is fitted by hand, then the matching lamp. All but `intro` press Start
+first. `GAME_WINDOW=960` draws any of them in a window that many pixels wide with the same layout, which is
+much faster without a graphics card.
 
 `look` is the benchmark for how the game looks and how fast it draws. It photographs the same views
 every time (each of the way's machines asleep and awake, the whole island, the ringed giant, the
@@ -133,6 +160,14 @@ number by number. Build with `--release` for numbers worth comparing.
 
 ```bash
 GAME_SCRIPT=look GAME_SEED=7 GAME_SAVE=/tmp/fp-look.ron cargo run --release -p game
+```
+
+`lights` photographs every station's view in each of the six lights, to check that they all read as
+well at night. To hold one light while you play, set `GAME_LIGHT` to its name (`night`, say); `F8`
+then steps through the rest.
+
+```bash
+GAME_SCRIPT=lights GAME_SEED=7 GAME_SAVE=/tmp/fp-lights.ron cargo run -p game
 ```
 
 To play by hand without the bookkeeping, `prefill` puts the tour's ruler readings in the notebook

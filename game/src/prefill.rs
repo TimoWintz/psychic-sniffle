@@ -240,7 +240,7 @@ mod tests {
     fn the_prefilled_formulas_solve_every_station() {
         for seed in [3, 7, 21] {
             let mut game = Game::for_test(seed);
-            let (_, sites) = crate::island::build(&game.layout);
+            let (_, sites) = crate::island::build(&game.layout, &game.light);
             play_through(&mut game, &sites);
             for (role, ..) in READINGS {
                 assert_eq!(reading(&game.save.notebook, role).as_deref(), Some(role), "seed {seed}: a fresh save names {role} as the tour does");
@@ -252,7 +252,7 @@ mod tests {
     fn a_resumed_save_keeps_its_names_and_its_stack() {
         for seed in [3, 7, 21] {
             let mut game = Game::for_test(seed);
-            let (_, mut sites) = crate::island::build(&game.layout);
+            let (_, mut sites) = crate::island::build(&game.layout, &game.light);
             // The player noted other readings first, so d2 and h2 are taken.
             game.save.notebook.set("d2", "horizontal distance, somewhere else", Quantity::metres(99.0), source::RULER);
             game.save.notebook.set("h2", "height of the low quarry step", Quantity::metres(1.0), source::RULER);
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn typing_is_left_alone_and_clearing_brings_the_formula_back() {
         let mut game = Game::for_test(7);
-        let (_, sites) = crate::island::build(&game.layout);
+        let (_, sites) = crate::island::build(&game.layout, &game.light);
         let (mut ui, mut prefill) = (Ui::default(), Prefill::default());
         write_readings(&mut game, &sites);
         refresh(&game, &mut ui, &mut prefill);

@@ -1,7 +1,8 @@
 //! The whole tutor path against a stand-in server on localhost: snapshot, prompt, request, streamed
 //! reply, leak filter.
 
-use physics_core::content::chapter_1_1;
+use physics_core::content::{Chapter, chapter_1_1, chapter_1_2};
+use physics_core::first_light::{Ch2Layout, FUSES, MOST_RUNS};
 use physics_core::progress::{CommittedValue, Save};
 use physics_core::puzzle::{Ch1Layout, Inputs, Instance, PuzzleKind};
 use physics_core::units::Quantity;
@@ -458,4 +459,106 @@ fn vernier_knows_of_the_beam_and_not_to_solve_it() {
     save.sides.entry("1.1.s1".into()).or_default().woken = true;
     let ctx = TutorContext::build(&chapter, chapter.puzzle("1.1.0").unwrap(), &instance, &save, &[]);
     assert!(tutor::prompt::system_prompt(&ctx, HelpLevel::Probe).contains("- The beam (awake: the player has solved it)"));
+}
+
+/// A 1.2 station on a new save.
+fn light_context(chapter: &Chapter, kind: PuzzleKind, layout: &Ch2Layout) -> TutorContext {
+    let def = chapter.puzzles.iter().find(|p| p.kind == kind).unwrap();
+    TutorContext::build(chapter, def, &Instance::new(kind, layout), &Save::new(0), &[])
+}
+
+#[test]
+fn first_light_guards_every_answer_however_it_is_written() {
+    let chapter = chapter_1_2();
+    for seed in 0..200 {
+        let l = Ch2Layout::generate(seed);
+        let mut lines = Vec::new();
+        let v = l.bar_volts_needed();
+        lines.push((PuzzleKind::LongBar, vec![format!("Set it to {v:.2} V."), format!("One metre is {:.3} ohm.", l.rm)]));
+        if (v.round() - v).abs() < v * tutor::context::SECRET_MARGIN * 0.9 {
+            lines.push((PuzzleKind::LongBar, vec![format!("About {v:.0} volts.")]));
+        }
+        let x = l.lamp_length_needed();
+        lines.push((PuzzleKind::HarbourLamp, vec![format!("Slide it to {x:.1} m."), format!("x = {x:.2}")]));
+        let mut cable = Vec::new();
+        for n in l.fewest_runs()..=MOST_RUNS {
+            cable.push(format!("Then the near post needs {:.2} V.", l.near_volts_needed(n)));
+        }
+        let n = l.fewest_runs();
+        cable.extend([format!("Lay {n} runs."), format!("Lay {n} parallel runs of it."), format!("You'll want {n} cables.")]);
+        lines.push((PuzzleKind::Break, cable));
+        lines.push((
+            PuzzleKind::Cells,
+            vec![format!("They make {:.2} V.", l.emf), format!("rc = {:.3}", l.rc), format!("That's {:.0} milliohms.", l.rc * 1000.0)],
+        ));
+        let x = l.stand_length_needed();
+        let fuse = l.stand_fuse();
+        lines.push((
+            PuzzleKind::Stand,
+            vec![
+                format!("Slide it to {x:.2} m."),
+                format!("Take the {fuse} A fuse."),
+                format!("Take the {fuse} amp one."),
+                format!("The fuse marked {fuse} A."),
+            ],
+        ));
+        for (kind, lines) in lines {
+            let filter = tutor::filter::LeakFilter::for_context(&light_context(&chapter, kind, &l), "");
+            for line in lines {
+                assert!(filter.apply(&line).contains(REDACTION), "seed {seed}, {kind:?}: {line}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_fuses_are_listed_without_giving_the_right_one_away() {
+    let chapter = chapter_1_2();
+    let list = "There are fuses of 5 A, 10 A, 20 A and 40 A.";
+    let filter = |seed| tutor::filter::LeakFilter::for_context(&light_context(&chapter, PuzzleKind::Stand, &Ch2Layout::generate(seed)), "");
+    let first = filter(0).apply(list);
+    assert_eq!(first.matches(REDACTION).count(), FUSES.len(), "{first}");
+    for seed in 1..200 {
+        assert_eq!(filter(seed).apply(list), first, "seed {seed}");
+    }
+}
+
+#[test]
+fn first_lights_plates_can_be_read_out() {
+    let chapter = chapter_1_2();
+    for seed in 0..200 {
+        let l = Ch2Layout::generate(seed);
+        for (kind, line) in [
+            (PuzzleKind::LongBar, format!("The bar takes {} A, and the pile stops at 60 V.", l.bar_amps)),
+            (PuzzleKind::HarbourLamp, format!("The plate says {} V and {} W.", l.lamp_volts, l.lamp_watts)),
+            (PuzzleKind::Break, format!("It wants {} V at {} A, through {} mm^2.", l.far_volts, l.far_amps, l.core)),
+            (PuzzleKind::Cells, "The test draws 4 A, then 18 A, through 1, 2, 3 or 4 blocks.".to_string()),
+            (PuzzleKind::Stand, format!("Rated at {} V. The bow lamp is {} W and the others are {} W.", l.stand_volts, l.bow_watts, l.side_watts)),
+        ] {
+            let filter = tutor::filter::LeakFilter::for_context(&light_context(&chapter, kind, &l), "");
+            assert_eq!(filter.apply(&line), line, "seed {seed}, {kind:?}");
+        }
+    }
+}
+
+#[test]
+fn what_an_earlier_pass_pinned_is_no_secret() {
+    let chapter = chapter_1_2();
+    let l = Ch2Layout::generate(4);
+    let def = chapter.puzzles.iter().find(|p| p.kind == PuzzleKind::LongBar).unwrap();
+    let mut save = Save::new(4);
+    save.notebook.set("rm", "resistance of one metre of dark stone", Quantity::new(l.rm, physics_core::units::Dim::RESISTANCE_PER_LENGTH), "calculated");
+    let ctx = TutorContext::build(&chapter, def, &Instance::new(def.kind, &l), &save, &[]);
+    let line = format!("Your rm is {:.4} ohm/m.", l.rm);
+    assert_eq!(tutor::filter::LeakFilter::for_context(&ctx, "").apply(&line), line);
+}
+
+#[test]
+fn vernier_does_not_tell_which_gaps_to_fill() {
+    let chapter = chapter_1_2();
+    let ctx = light_context(&chapter, PuzzleKind::Stand, &Ch2Layout::generate(5));
+    let prompt = tutor::prompt::system_prompt(&ctx, HelpLevel::Explain);
+    assert!(prompt.contains("or which gaps to fill"), "{prompt}");
+    assert!(prompt.contains("- The matching lamp (asleep)"), "{prompt}");
+    assert!(ctx.asked.iter().filter(|a| a.built.is_some()).count() == 2, "the bars and the fuse are set by building: {:?}", ctx.asked);
 }

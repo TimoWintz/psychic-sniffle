@@ -5,12 +5,14 @@ Every line the player reads or hears follows this guide. That covers:
 - the chapter and tier files in `assets/curriculum`
 - Vernier's lines in `game/src/companion.rs`
 - the tutor's persona in `crates/tutor/src/prompt.rs`
-- the hints and labels in `game/src/ui.rs`, `game/src/handbook.rs` and `game/src/carry.rs`
+- the hints and labels in `game/src/ui.rs`, `game/src/handbook.rs`, `game/src/pictures.rs`,
+  `game/src/carry.rs`, `game/src/fittings.rs`, `game/src/meter.rs` and `game/src/match_lamp.rs`
 - the intro captions in `game/src/cinematic.rs`
-- the station's refusals, results and blueprint lines in `crates/physics_core/src/puzzle.rs`, and the
-  calculator's errors in `crates/physics_core/src/expr.rs`
+- the station's refusals, results and blueprint lines in `crates/physics_core/src/puzzle.rs` and
+  `crates/physics_core/src/first_light.rs`, the matching lamp's in `crates/physics_core/src/matching.rs`,
+  and the calculator's errors in `crates/physics_core/src/expr.rs`
 
-The worked solutions in `puzzle.rs` are only for the tutor's private notes, so they're exempt.
+The worked solutions in `puzzle.rs` and `first_light.rs` are only for the tutor's private notes, so they're exempt.
 
 The game has three voices:
 
@@ -176,5 +178,5 @@ it:
 - "it's worth"
 - dashes
 
-Lines in Rust code (`companion.rs`, `ui.rs`, `puzzle.rs`, `expr.rs`) aren't checked automatically.
+Lines in Rust code (the files listed at the top) aren't checked automatically.
 Hold them to the same rules, and update the tests that match their wording when you change them.

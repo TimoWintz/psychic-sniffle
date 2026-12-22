@@ -395,7 +395,7 @@ fn observe_continuous(
     let cam = *camera;
     let in_menu = *mode.get() == Mode::Menu;
     let (intro_clock, intro_space, intro_leaving) = intro.audio_state();
-    let stage = crate::waking::stage(&game);
+    let stage = game.stages().into_iter().max().unwrap_or(0);
 
     // 1. Update continuous Music & Ambient state.
     let wake_snapshot = waking.play.map(|p| {
@@ -529,7 +529,7 @@ fn observe_cues(
         obs.last_found = game.save.found.clone();
         obs.last_notebook_entries = game.save.notebook.entries.len();
         obs.last_quiz_picks = ui.quiz_picks.clone();
-        obs.last_quiz_done = game.chapter.concepts.iter().filter(|c| game.save.quiz_done(&game.chapter, &c.id)).map(|c| c.id.clone()).collect();
+        obs.last_quiz_done = game.curriculum.chapters.iter().flat_map(|c| &c.concepts).filter(|c| game.quiz_done(&c.id)).map(|c| c.id.clone()).collect();
         obs.last_speech_nonce = companion.speech_nonce();
         obs.last_gaze = companion.gaze.clone();
         obs.last_vernier_waiting = vernier.conversations.iter().any(|c| c.is_waiting());
@@ -659,8 +659,8 @@ fn observe_cues(
 
     for ((concept_id, question), &choice) in &ui.quiz_picks {
         if obs.last_quiz_picks.get(&(concept_id.clone(), *question)).copied() != Some(choice) {
-            let right = game.chapter.concept(concept_id).and_then(|c| c.quiz.get(*question)).is_some_and(|q| q.answer == choice);
-            let completed_page = right && !obs.last_quiz_done.contains(concept_id.as_str()) && game.save.quiz_done(&game.chapter, concept_id);
+            let right = game.concept(concept_id).and_then(|c| c.quiz.get(*question)).is_some_and(|q| q.answer == choice);
+            let completed_page = right && !obs.last_quiz_done.contains(concept_id.as_str()) && game.quiz_done(concept_id);
             if completed_page {
                 obs.last_quiz_done.insert(concept_id.clone());
             }

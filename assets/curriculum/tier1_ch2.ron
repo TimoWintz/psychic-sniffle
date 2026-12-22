@@ -1,0 +1,597 @@
+// Tier 1, chapter 2: electric circuits. Words only; the numbers are generated per save.
+// Every line of text here follows docs/writing.md: Vernier's lines in its own voice, the handbook pages
+// as a textbook, the tasks and prompts as plain instructions. `cargo test` checks the rules it can.
+// This chapter is open beside 1.1 once 1.1's tutorial is passed, so nothing here may count on what 1.1
+// has or hasn't done, except where a line's `when` says so.
+Chapter(
+    id: "1.2",
+    tier: 1,
+    domain: Electromagnetism,
+    title: "First Light",
+    part: "Skiff's lamps",
+    intro: "A second branch of the pale road loops round the landing site. Its machines move electric current, and it ends at the water, straight across from the dark skiff.",
+    goal: "Light the skiff from across the bay.",
+    // Spoken when the chapter opens, after the supply rail has woken.
+    opening: [
+        Spoken(text: "The light's gone two ways. One runs on to that crawler, and the other's heading back past the wreck.", look: Some("The pile")),
+        Spoken(text: "The road north goes to the boat, and this branch carries power. We'll need both, and either can come first."),
+    ],
+    closing: [
+        Spoken(text: "Look at that. Every lamp on the boat's burning, and we haven't even been over there.", look: Some("The boat on the slipway")),
+        Spoken(text: "That old pile's topping up my cells through the road. I hadn't realised how worried I was about them.", look: Some("The cradle")),
+        Spoken(text: "It can be seen now, but it can't be steered. The road north's still waiting for us.", look: Some("Haul cart: front coupler")),
+    ],
+    closing_last: [
+        Spoken(text: "Look at that. Lamps at the bow, lamps on the sides, and the helm glowing behind them.", look: Some("The boat on the slipway")),
+        Spoken(text: "That old pile's topping up my cells through the road. I hadn't realised how worried I was about them.", look: Some("The cradle")),
+        Spoken(text: "It steers and it shines. What it hasn't got yet is a hull I'd trust on that strait.", look: Some("The main hull, across the strait")),
+    ],
+    remarks: [
+        Remark(near: "The pile", radius: 9.0, when: Before("1.2.1"), line: Spoken(text: "I've read about stacks of discs like this. Nobody back home ever built one you could stand a house on.")),
+        Remark(near: "The pile", radius: 9.0, when: After("1.2.1"), line: Spoken(text: "It's still pushing. I'd love to know what's in those pale rounds after all this time.")),
+        Remark(near: "The harbour lamp", radius: 9.0, when: Before("1.2.2"), line: Spoken(text: "A lamp this tall was meant to be seen from the water. I wonder who was out there to see it.", look: Some("The main hull, across the strait"))),
+        Remark(near: "The harbour lamp", radius: 9.0, when: After("1.2.2"), line: Spoken(text: "If anyone's awake in the main hull, they can see this. I keep checking for an answer.", look: Some("The main hull, across the strait"))),
+        Remark(near: "The break: near post", radius: 9.0, when: Before("1.2.3"), line: Spoken(text: "The slope took the road with it. That reel's ours, though, and it came through without a scratch.", look: Some("Cable reel"))),
+        Remark(near: "The break: far post", radius: 9.0, when: After("1.2.3"), line: Spoken(text: "Their light, going through our cable. I'm unreasonably proud of that cable.")),
+        Remark(near: "The cradle", radius: 8.0, when: After("1.2.4"), line: Spoken(text: "So that's what I've got left. My log had me down for a good deal more.")),
+        Remark(near: "The lamp stand", radius: 9.0, when: All([After("1.2.4"), Before("1.2.5")]), line: Spoken(text: "You can see the boat from here. It looks closer now the light's going.", look: Some("The boat on the slipway"))),
+        Remark(near: "The wreck", radius: 7.0, when: After("1.2.5"), line: Spoken(text: "I don't miss it in there. It's better by the water, with everything lit.", look: Some("The cradle"))),
+        Remark(near: "The boat on the slipway", radius: 12.0, when: All([After("1.2.5"), Before("1.1.4")]), line: Spoken(text: "The lamps are on, but there's still an empty socket at the stern where a helm should go.")),
+        Remark(near: "The matching lamp", radius: 9.0, when: Before("1.2.s1"), line: Spoken(text: "Two little lamps, and only one of them's lit. That console's awake.")),
+        Remark(near: "The matching lamp", radius: 9.0, when: After("1.2.s1"), line: Spoken(text: "They could've just told us which socket was idle. They wanted us to find out.")),
+    ],
+    concepts: [
+        Concept(
+            id: "current",
+            title: "Electric current",
+            found: Demo("1.2.1"),
+            hint: "Watch the pile push current through the sample. Try the experiment at The long bar station.",
+            card: "An electric current is a flow of charge. Its size is the charge that passes a point each second:\n\n    I = Q / t\n\nCharge is measured in coulombs (C) and current in amperes (A), so one ampere is one coulomb every second.\n\nCurrent needs a complete loop to flow in. Charge isn't used up on the way round, so in a single loop the current is the same at every point.\n\nThe charges are already everywhere in the conductor, and they all start to drift at once when the loop closes. That's why a lamp lights immediately, even though each charge moves less than a millimetre a second. The drifting lights along the builders' conductors show the direction and the size of a current, and they move far faster than real charges do.",
+            derivation: Some("Suppose a wire holds n moving charges in each cubic metre, each carrying a charge q, and they drift at a speed v. In a time t they move a distance v t. All the charges in a length v t of a wire of cross-section A pass its end in that time, which is this much charge:\n\n    Q = n q A v t\n\nDivide by t to get the current:\n\n    I = n q A v\n\nCopper has about 8.5 × 10^28 moving electrons in each cubic metre. That number is so large that a current of a few amperes needs a drift of only a fraction of a millimetre each second."),
+            illustration: Some(Illustration(
+                scene: Turnstile,
+                caption: "On Earth, people passing through a turnstile, counted each second. The count per second is like a current, and it's the same at the next turnstile along.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "A charge of 12 C passes a point in a wire in 4 s. The current is…",
+                    choices: ["48 A", "3 A", "0.33 A"],
+                    answer: 1,
+                    explain: "I = Q / t = 12 C / 4 s = 3 A. An ampere is a coulomb every second.",
+                ),
+                QuizQuestion(
+                    question: "A single loop holds a battery and a lamp. The current just before the lamp is 2 A. Just after the lamp, it is…",
+                    choices: ["less than 2 A, because the lamp uses some up.", "2 A.", "zero."],
+                    answer: 1,
+                    explain: "Charge isn't used up. The lamp takes energy from it, but as much charge leaves the lamp each second as enters it.",
+                ),
+                QuizQuestion(
+                    question: "Electrons in a wire drift less than a millimetre a second. Why does a lamp across the room light at once?",
+                    choices: ["The charges already in the lamp start moving when the loop closes.", "The first few electrons travel much faster.", "The lamp stores charge from last time."],
+                    answer: 0,
+                    explain: "The wire and the lamp are full of charges before the switch closes. They all start to drift together, so nothing has to travel the length of the wire first.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "voltage",
+            title: "Voltage",
+            found: Demo("1.2.1"),
+            hint: "Watch the pile push current through the sample. Try the experiment at The long bar station.",
+            card: "The voltage between two points is the energy each unit of charge gives up when it moves from one to the other:\n\n    V = E / Q\n\nIt's measured in volts (V), and one volt is one joule for each coulomb.\n\nA supply, such as a battery, raises charge to a higher voltage on one side of itself. The charge gives that energy up again on its way round the circuit. A larger voltage pushes a larger current through the same conductor.\n\nA voltage is always between two points, so a meter needs two contacts to measure one. A single point on its own has no voltage.",
+            derivation: Some("Lifting something raises its energy in the same way. A mass m lifted by a height h gains an energy m g h, so the energy gained for each kilogram is g h. It depends only on the height.\n\nVoltage is the matching quantity for charge. If a charge Q gains an energy E in a supply, the energy for each coulomb is\n\n    V = E / Q\n\nand it depends only on the supply. Once round a complete loop the charge is back where it started, so the voltages it gained and gave up must be equal:\n\n    voltages of the supplies = voltages across everything else"),
+            illustration: Some(Illustration(
+                scene: SkiLift,
+                caption: "On Earth, a ski lift. It gives each skier the same height, and each skier gives that height back on the way down.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "Voltage measures…",
+                    choices: ["how much charge there is.", "how many charges pass each second.", "the energy given to each unit of charge."],
+                    answer: 2,
+                    explain: "V = E / Q. A volt is a joule for each coulomb. The charge that passes each second is the current.",
+                ),
+                QuizQuestion(
+                    question: "A 12 V battery drives a charge of 2 C round a circuit. How much energy does the charge get?",
+                    choices: ["24 J", "6 J", "14 J"],
+                    answer: 0,
+                    explain: "E = V Q = 12 V × 2 C = 24 J.",
+                ),
+                QuizQuestion(
+                    question: "Why does a voltmeter have two contacts?",
+                    choices: ["The second is a spare.", "A voltage is between two points.", "One is for the current."],
+                    answer: 1,
+                    explain: "Voltage compares two points, in the way a height is measured from somewhere. The meter shows the difference between its two contacts.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "ohms_law",
+            title: "Ohm's law",
+            found: Demo("1.2.1"),
+            hint: "Watch the pile push current through the sample. Try the experiment at The long bar station.",
+            card: "For many conductors, the current is proportional to the voltage across them. Twice the voltage drives twice the current. The voltage divided by the current is then a constant of that piece of conductor, called its resistance R:\n\n    V = I R\n\nResistance is measured in ohms, and one ohm is one volt for each ampere. You can turn the relation round to find whichever quantity you need:\n\n    I = V / R\n    R = V / I\n\nA bar twice as long resists twice as much, because the current has to get through both halves in turn. So for a bar of even thickness, resistance grows in proportion to its length.",
+            derivation: Some("Take one metre of an even bar, with a resistance r. A current I through it needs a voltage I r across it. A bar of length L is L such metres end to end. The same current goes through each of them, so the voltages add up:\n\n    V = I r + I r + … = I r L\n\nCompare this with V = I R to see that the whole bar has a resistance\n\n    R = r L\n\nThe law itself comes from experiment. Metals and many stones follow it as long as their temperature stays the same. A lamp's hot filament doesn't follow it exactly, because its resistance rises as it warms up."),
+            illustration: Some(Illustration(
+                scene: Dimmer,
+                caption: "On Earth, a dimmer turned up in even steps. The current through the lamp's circuit rises in even steps as well.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "A current of 0.5 A flows through a resistance of 24 ohm. The voltage across it is…",
+                    choices: ["48 V", "12 V", "0.02 V"],
+                    answer: 1,
+                    explain: "V = I R = 0.5 A × 24 ohm = 12 V.",
+                ),
+                QuizQuestion(
+                    question: "A heater takes 10 A at 230 V. Its resistance is…",
+                    choices: ["23 ohm", "2300 ohm", "0.043 ohm"],
+                    answer: 0,
+                    explain: "R = V / I = 230 V / 10 A = 23 ohm.",
+                ),
+                QuizQuestion(
+                    question: "You halve the resistance and keep the voltage the same. The current…",
+                    choices: ["halves.", "stays the same.", "doubles."],
+                    answer: 2,
+                    explain: "I = V / R. Dividing by half as much gives twice the result.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "series",
+            title: "Series circuits",
+            found: Demo("1.2.2"),
+            hint: "Watch the meter go round the lamp's path. Try the experiment at The harbour lamp station.",
+            card: "Parts joined one after another, so that there's only one path through them, are in series.\n\nThe current is the same through all of them, because charge has nowhere else to go. The voltages across them add up to the voltage of the supply:\n\n    Vs = V1 + V2\n\nThe resistances add up as well:\n\n    R = R1 + R2\n\nThe part with more resistance takes more of the voltage. A resistance placed in series with a lamp can therefore take the voltage that the lamp shouldn't have.",
+            derivation: Some("Two resistances R1 and R2 are in series, with a current I through both. By Ohm's law the voltages across them are:\n\n    V1 = I R1\n    V2 = I R2\n\nTogether they make up the voltage of the supply:\n\n    Vs = I R1 + I R2 = I (R1 + R2)\n\nSo the pair acts like one resistance R1 + R2. If you know the current you want and the voltage V2 that the second part needs, the first has to take the rest:\n\n    R1 = (Vs - V2) / I"),
+            illustration: Some(Illustration(
+                scene: TreeLights,
+                caption: "On Earth, an old string of tree lights. The bulbs are in series, so when one breaks the path is open and they all go out.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "A 3 ohm and a 9 ohm resistor are in series. Together they have…",
+                    choices: ["12 ohm", "6 ohm", "2.25 ohm"],
+                    answer: 0,
+                    explain: "Resistances in series add: 3 ohm + 9 ohm = 12 ohm.",
+                ),
+                QuizQuestion(
+                    question: "The same two resistors are joined to a 24 V supply. What is the voltage across the 9 ohm one?",
+                    choices: ["12 V", "24 V", "18 V"],
+                    answer: 2,
+                    explain: "The current is 24 V / 12 ohm = 2 A through both. Across the 9 ohm resistor that makes 2 A × 9 ohm = 18 V.",
+                ),
+                QuizQuestion(
+                    question: "Two different lamps are in series. The current through them is…",
+                    choices: ["larger in the first.", "larger in the brighter one.", "the same in both."],
+                    answer: 2,
+                    explain: "There's one path, so the same charge goes through both lamps each second. They can still differ in brightness, because their voltages differ.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "power",
+            title: "Electrical power",
+            found: Demo("1.2.2"),
+            hint: "Watch the lamp brighten as the contact slides. Try the experiment at The harbour lamp station.",
+            card: "Power is the energy delivered each second, measured in watts (W). In a circuit it's the voltage times the current:\n\n    P = V I\n\nA lamp's rating gives the power it's made for at a certain voltage. From the two you can find the current it takes when it runs properly:\n\n    I = P / V\n\nWith less current than that the lamp is dim, and with much more it burns out.\n\nFor a resistance, Ohm's law lets you write the power with the current alone:\n\n    P = I^2 R\n\nTwice the current through the same resistance delivers four times the power.",
+            derivation: Some("Voltage is the energy given up by each coulomb, and current is the coulombs that pass each second. Multiply them and the coulombs cancel:\n\n    (J / C) × (C / s) = J / s\n\nA joule each second is a watt, so P = V I.\n\nFor a resistance, replace V with I R, or I with V / R:\n\n    P = (I R) I = I^2 R\n    P = V (V / R) = V^2 / R"),
+            illustration: Some(Illustration(
+                scene: TwoMeters,
+                caption: "On Earth, a kettle and a phone charger plugged into the same kind of socket. The kettle takes a much larger current, so its meter runs much faster.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "A lamp is marked 60 W, 12 V. At its rating it takes…",
+                    choices: ["720 A", "5 A", "0.2 A"],
+                    answer: 1,
+                    explain: "I = P / V = 60 W / 12 V = 5 A.",
+                ),
+                QuizQuestion(
+                    question: "You double the current through the same resistance. The power is…",
+                    choices: ["the same.", "twice as large.", "four times as large."],
+                    answer: 2,
+                    explain: "P = I^2 R. The voltage doubles along with the current, so their product is four times as large.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "wire_resistance",
+            title: "Resistance of a wire",
+            found: Demo("1.2.3"),
+            hint: "Watch a lamp on a short cable and on a long one. Try the experiment at The break station.",
+            card: "The resistance of a wire depends on what it's made of, how long it is and how thick it is:\n\n    R = rho L / A\n\nHere L is the length the current travels, A is the cross-section of the conductor and rho is the resistivity of the material. Resistivity is measured in ohm m, and the materials table lists it.\n\nA longer wire resists more, because the current goes through every metre of it in turn. A thicker one resists less, because the current has more room. Two equal wires side by side act like one wire of twice the thickness, so they have half the resistance.\n\nA cable to a lamp needs a core for the way there and another for the way back. The current goes through both, so the length to use is twice the distance.\n\nPart of the supply's voltage is lost along the cable, which leaves less for whatever is at the far end:\n\n    V lost = I R",
+            derivation: Some("Take a block of the material one metre long with a cross-section of one square metre. Its resistance has the same number as the resistivity rho. A wire of length L is L such lengths in series, so its resistance is L times as large. If its cross-section is A instead of one square metre, the current has only a fraction A of the room, so the resistance is divided by A:\n\n    R = rho L / A\n\nn equal wires side by side have n times the cross-section, so together they have a resistance\n\n    R = rho L / (n A)\n\nCross-sections of cables are usually given in square millimetres. A millimetre is a thousandth of a metre, so a square millimetre is a millionth of a square metre. The calculator converts it for you if you type mm^2."),
+            illustration: Some(Illustration(
+                scene: GardenHose,
+                caption: "On Earth, garden hoses on the same tap. Less water comes out of the long one than the short one, and more comes out of the thick one than the thin one.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "You replace a wire with one of the same kind that's twice as long. Its resistance is…",
+                    choices: ["half as large.", "twice as large.", "the same."],
+                    answer: 1,
+                    explain: "R = rho L / A, so resistance grows in proportion to the length.",
+                ),
+                QuizQuestion(
+                    question: "You replace a wire with one of the same length and twice the cross-section. Its resistance is…",
+                    choices: ["half as large.", "twice as large.", "a quarter as large."],
+                    answer: 0,
+                    explain: "The cross-section divides, so twice the cross-section gives half the resistance. A wire of twice the diameter has four times the cross-section.",
+                ),
+                QuizQuestion(
+                    question: "A long, thin extension lead gets warm when a heater runs on it. Why?",
+                    choices: ["The heater warms it through the plug.", "The current is used up in the lead.", "The lead has a resistance, so some power is lost in it."],
+                    answer: 2,
+                    explain: "The lead's resistance R takes a power I^2 R from the circuit and turns it into heat. A shorter or thicker lead has a smaller resistance and stays cooler.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "internal_resistance",
+            title: "Cells have resistance too",
+            found: Demo("1.2.4"),
+            hint: "Watch the voltage across the pack as lamps are joined to it. Try the experiment at The cradle station.",
+            card: "A battery's voltage drops when current is drawn from it. It behaves like a perfect supply with a small resistance r sealed inside, and the current has to go through that resistance as well.\n\nThe voltage with nothing drawing on it is called its emf. When a current I flows, part of the emf is lost inside, so the voltage at its contacts is\n\n    V = emf - I r\n\nWith nothing connected, I is zero and the meter reads the emf itself. The more current you draw, the lower the voltage at the contacts.\n\nIf you join a resistance R to the battery, both resistances are in series and share one current:\n\n    I = emf / (r + R)\n\nJoined straight across with almost no resistance, a battery still delivers only emf / r. That current is called its short-circuit current, and it can be large enough to start a fire.",
+            derivation: Some("You can find both numbers from two readings, each with a different current drawn. Write V = emf - I r for each:\n\n    V1 = emf - I1 r\n    V2 = emf - I2 r\n\nSubtract the second from the first, and the emf drops out:\n\n    V1 - V2 = (I2 - I1) r\n    r = (V1 - V2) / (I2 - I1)\n\nPut r back into either equation to get the emf:\n\n    emf = V1 + I1 r\n\nIf one of the readings is taken with nothing connected, its current is zero and it gives the emf directly."),
+            illustration: Some(Illustration(
+                scene: Headlights,
+                caption: "On Earth, a car's headlights dim while the starter motor turns. The starter draws a large current, so the battery's voltage drops.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "A battery has an emf of 12 V and an internal resistance of 0.1 ohm. While it delivers 20 A, the voltage at its contacts is…",
+                    choices: ["12 V", "10 V", "2 V"],
+                    answer: 1,
+                    explain: "V = emf - I r = 12 V - 20 A × 0.1 ohm = 12 V - 2 V = 10 V.",
+                ),
+                QuizQuestion(
+                    question: "You put a voltmeter across a battery with nothing else connected. It shows…",
+                    choices: ["the emf.", "zero, because no current flows.", "the voltage lost inside."],
+                    answer: 0,
+                    explain: "No current means nothing is lost inside, so the whole emf appears at the contacts.",
+                ),
+                QuizQuestion(
+                    question: "An old battery reads 1.5 V on a meter, yet it can't run a motor. Why?",
+                    choices: ["The meter is broken.", "Its emf has dropped to zero.", "Its internal resistance has grown, so its voltage collapses under load."],
+                    answer: 2,
+                    explain: "The meter draws almost no current, so it shows the emf. The motor needs a large current, and most of the emf is then lost inside the battery.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "parallel",
+            title: "Parallel circuits",
+            found: Demo("1.2.5"),
+            hint: "Watch two lamps joined in a row and then side by side. Try the experiment at the First light station.",
+            card: "Parts joined side by side, each with its own path between the same two points, are in parallel.\n\nThe voltage across each of them is the same, because they share both ends. The current splits up between the paths, and the parts add up to the whole:\n\n    I = I1 + I2 + I3\n\nEvery path you add lets more current through, so parts in parallel have a smaller resistance together than any one of them alone.\n\nLamps that are made for the same voltage belong in parallel. Each then gets its full voltage, and takes the current it needs. In a row they would have to share the voltage, and none would run at its rating.",
+            derivation: Some("Two resistances R1 and R2 have the same voltage V across them. Ohm's law gives the current through each:\n\n    I1 = V / R1\n    I2 = V / R2\n\nThe supply delivers both:\n\n    I = V / R1 + V / R2 = V (1 / R1 + 1 / R2)\n\nSo the pair acts like one resistance R with\n\n    1 / R = 1 / R1 + 1 / R2\n\nFor lamps it's often quicker to add up their powers, because each has the same voltage V:\n\n    I = (P1 + P2) / V"),
+            illustration: Some(Illustration(
+                scene: HouseLamps,
+                caption: "On Earth, the lamps in a house. They're in parallel, so one can be switched off while the others stay lit.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "Two lamps are in parallel on a 12 V supply. The voltage across each is…",
+                    choices: ["6 V", "12 V", "24 V"],
+                    answer: 1,
+                    explain: "Both lamps are joined to the same two points, so each has the full 12 V across it.",
+                ),
+                QuizQuestion(
+                    question: "One of the lamps takes 2 A and the other 3 A. The supply delivers…",
+                    choices: ["5 A", "2.5 A", "1 A"],
+                    answer: 0,
+                    explain: "The currents in the branches add: 2 A + 3 A = 5 A.",
+                ),
+                QuizQuestion(
+                    question: "You add a third lamp in parallel. The resistance of the whole group…",
+                    choices: ["goes up.", "stays the same.", "goes down."],
+                    answer: 2,
+                    explain: "The new lamp is one more path for the current. More current at the same voltage means a smaller resistance.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "fuses",
+            title: "Fuses",
+            found: Demo("1.2.5"),
+            hint: "Watch what happens when a bar falls across the lamps. Try the experiment at the First light station.",
+            card: "A fuse is a thin piece of wire that melts when the current through it is larger than its rating. It goes in series with the supply, so when it melts the whole circuit is open and the current stops.\n\nIt's there for faults. If something bridges a circuit, the current no longer goes through the lamps. Only the resistance of the supply and of the wires limits it, and it can grow large enough to melt them.\n\nChoose a rating between two currents:\n\n    normal current < rating < fault current\n\nA fuse rated below the normal current blows as soon as you switch on. One rated above the fault current never blows, so it protects nothing.",
+            derivation: Some("Suppose a supply with an emf and a resistance r feeds a circuit through a series resistance R. The load needs a voltage V. Normally the current is\n\n    I = (emf - V) / (r + R)\n\nWith the load bridged, there's no voltage across it any more, and the current grows to\n\n    I fault = emf / (r + R)\n\nThe two differ only by the load's voltage V. If V is a small part of the emf, the currents lie close together and few fuses fit between them."),
+            illustration: Some(Illustration(
+                scene: Toaster,
+                caption: "On Earth, a crumb tray touches the wires inside a toaster. The current jumps, and the fuse in the hall blows before the wires can overheat.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "Where does a fuse go?",
+                    choices: ["In parallel with the lamps.", "In series, so all of the current goes through it.", "Anywhere near the supply, joined at one end."],
+                    answer: 1,
+                    explain: "It can only cut the current off if the current has to go through it.",
+                ),
+                QuizQuestion(
+                    question: "A heater takes 10 A. You fit a 5 A fuse. What happens?",
+                    choices: ["The fuse blows when you switch the heater on.", "The heater runs at half power.", "Nothing, until there's a fault."],
+                    answer: 0,
+                    explain: "The normal current is already above the rating, so the fuse melts even though nothing is wrong.",
+                ),
+                QuizQuestion(
+                    question: "A lamp takes 0.5 A, and a fault would draw 8 A. Why is a 13 A fuse a bad choice?",
+                    choices: ["It would make the lamp too bright.", "It would blow too early.", "The fault wouldn't blow it, so the wires could overheat."],
+                    answer: 2,
+                    explain: "8 A is below the rating, so the fuse would hold and the fault current would keep flowing.",
+                ),
+            ],
+        ),
+        Concept(
+            id: "one_change",
+            title: "Change one thing at a time",
+            found: Side("1.2.s1"),
+            hint: "Wake the matching lamp, by the bay between the beam and the bridge road.",
+            card: "Suppose you change two things and the result changes too. Either of them could be the cause, or both together, and the result can't tell you which.\n\nSo change one thing and keep everything else the same. If the result changes, you know what did it. If it doesn't, you've learned that this thing makes no difference here, which is a result as well.\n\nThe thing you change is called the variable you test. The things you keep the same are the controls.\n\nWhen you already know what each thing does by itself, you can change several at once and predict the outcome. Then you're using what you found out, and the prediction tests it.",
+            illustration: Some(Illustration(
+                scene: Seedlings,
+                caption: "On Earth, seedlings on a windowsill. The first two pots differ only in light, so light explains their difference. The third had less light and less water, so its result could come from either.",
+            )),
+            quiz: [
+                QuizQuestion(
+                    question: "You move a plant to a sunny window and start to water it more. It grows faster. What helped?",
+                    choices: ["The light.", "The water.", "You can't tell from this."],
+                    answer: 2,
+                    explain: "Both changed at once, so either could be the cause. To find out, change only one of them on a second plant.",
+                ),
+                QuizQuestion(
+                    question: "You swap the bulb in a lamp that won't light, and it still doesn't light. What have you learned?",
+                    choices: ["Nothing.", "Swapping the bulb made no difference, so look at something else.", "Both bulbs are broken."],
+                    answer: 1,
+                    explain: "No change is a result too. If you know the new bulb works, the fault is somewhere else.",
+                ),
+            ],
+        ),
+    ],
+    puzzles: [
+        PuzzleDef(
+            id: "1.2.1",
+            kind: LongBar,
+            title: "The long bar",
+            task: "Set the pile to the voltage that drives the rated current through the long bar.",
+            dialogue: Dialogue(
+                present: [
+                    Spoken(text: "I've never met this dark stone, so I can't tell you how it carries a current. That short bar beside it's the same stuff.", look: Some("Sample bar")),
+                    Spoken(text: "The plate on the long one gives the current it wants. This console sets how hard the pile pushes.", look: Some("Long bar")),
+                ],
+                topics: [
+                    Topic(
+                        ask: "How do I use the meter?",
+                        lines: [
+                            Spoken(text: "Press V to bring it out. Click two contacts for the voltage between them, or one bar for the current through it."),
+                        ],
+                    ),
+                    Topic(
+                        ask: "Can it read a resistance?",
+                        lines: [
+                            Spoken(text: "It could, before the crash. That range burned out, so you'll have to work resistances out from the other two."),
+                        ],
+                    ),
+                    Topic(
+                        ask: "What will the pile take?",
+                        lines: [
+                            Spoken(text: "It's got a top voltage, and it'll refuse anything above that for free. Below it, whatever you enter is exactly what it gives.", look: Some("The pile")),
+                        ],
+                    ),
+                ],
+            ),
+            done: "End to end! I've written your number for the stone into my tables, and the light's off up the shore.",
+            concepts: ["current", "voltage", "ohms_law"],
+            requires: ["1.1.0"],
+            charges: 3,
+            demo: Some(DemoDef(
+                question: "The pile pushes twice as hard on the same bar. What happens to the current?",
+                choices: [
+                    "It stays the same.",
+                    "It doubles.",
+                    "It more than doubles.",
+                ],
+                answer: 1,
+                reveal: "Twice the push drove twice the current. Then the same push on a bar twice as long only managed half of it.",
+            )),
+        ),
+        PuzzleDef(
+            id: "1.2.2",
+            kind: HarbourLamp,
+            title: "The harbour lamp",
+            task: "Set how much bar the current goes through so the harbour lamp runs at its rating.",
+            dialogue: Dialogue(
+                present: [
+                    Spoken(text: "The pile's holding steady for this one, at more than the lamp can take. The bar's there to use up the difference.", look: Some("The harbour lamp")),
+                    Spoken(text: "You set where the contact sits, so you choose how much bar's in the way.", look: Some("Sliding bar: contact")),
+                ],
+                topics: [
+                    Topic(
+                        ask: "What does the plate tell me?",
+                        lines: [
+                            Spoken(text: "The voltage the lamp's made for, and the power it gives there. Between them you can get the current it wants.", look: Some("The harbour lamp")),
+                        ],
+                    ),
+                    Topic(
+                        ask: "Where do I read the pile's voltage?",
+                        lines: [
+                            Spoken(text: "There are two contacts at the foot of the lamp, where the pile's line comes in. Put the meter across them."),
+                        ],
+                    ),
+                ],
+            ),
+            done: "It's lit the whole shore! And look, the road beyond it's gone. That slope's taken a bite out of it.",
+            concepts: ["series", "power", "ohms_law"],
+            requires: ["1.2.1"],
+            charges: 3,
+            demo: Some(DemoDef(
+                question: "The current goes through the bar and then the lamp. Where is it largest?",
+                choices: [
+                    "Before the bar.",
+                    "Between the bar and the lamp.",
+                    "After the lamp.",
+                    "It's the same everywhere.",
+                ],
+                answer: 3,
+                reveal: "The same at every point, because there's only one way round. With less bar in the path it grew, and it grew everywhere at once.",
+            )),
+        ),
+        PuzzleDef(
+            id: "1.2.3",
+            kind: Break,
+            title: "The break",
+            task: "Lay cable across the break and set the near post so the far post gets its voltage.",
+            dialogue: Dialogue(
+                present: [
+                    Spoken(text: "Their road's down there somewhere. Ours is on that reel, and it's good copper.", look: Some("Cable reel")),
+                    Spoken(text: "Some voltage always gets lost along a cable. This post only goes so high, so you may want more than one run.", look: Some("The break: far post")),
+                ],
+                topics: [
+                    Topic(
+                        ask: "How do I lay a run?",
+                        lines: [
+                            Spoken(text: "Take the cable's end from the reel with F, walk it over the slip, and press F at the far post.", look: Some("Cable reel")),
+                            Spoken(text: "There's room for several side by side. If you want one back, press F at the far post with empty hands.", look: Some("The break: far post")),
+                        ],
+                    ),
+                    Topic(
+                        ask: "What's in one run?",
+                        lines: [
+                            Spoken(text: "Two copper cores, one for the current going out and one for it coming home. The reel's plate gives the size of each.", look: Some("Cable reel")),
+                        ],
+                    ),
+                    Topic(
+                        ask: "What does copper do?",
+                        lines: [
+                            Spoken(text: "Copper I do know. It's in the handbook, in the table of materials."),
+                        ],
+                    ),
+                ],
+            ),
+            done: "Our cable, carrying their light! It's gone all the way to that machine at the end.",
+            concepts: ["wire_resistance", "ohms_law", "series"],
+            requires: ["1.2.2"],
+            charges: 3,
+            demo: Some(DemoDef(
+                question: "The same lamp on the same supply is joined by a short cable, then by a long one. How does it look on the long one?",
+                choices: [
+                    "Brighter.",
+                    "The same.",
+                    "Dimmer.",
+                ],
+                answer: 2,
+                reveal: "Dimmer, because the long cable keeps some of the voltage for itself. A second cable beside it gave some of that back.",
+            )),
+        ),
+        PuzzleDef(
+            id: "1.2.4",
+            kind: Cells,
+            title: "What the cells can give",
+            task: "Set the pack in the cradle and find out what voltage and resistance its cells have.",
+            dialogue: Dialogue(
+                present: [
+                    Spoken(text: "It's empty, and it wants something that holds a charge. All we've got is the pack I'm running on.", look: Some("The cradle")),
+                    Spoken(text: "Lift it out of the wreck and bring me over. I'd like to know what I've really got left.", look: Some("The wreck")),
+                ],
+                topics: [
+                    Topic(
+                        ask: "How do I load the cells?",
+                        lines: [
+                            Spoken(text: "Take a block of dark stone from the stack with F and set it in the tray. The more blocks, the less current they draw.", look: Some("The cradle")),
+                        ],
+                    ),
+                    Topic(
+                        ask: "What does it want to know?",
+                        lines: [
+                            Spoken(text: "Two things. The voltage with nothing drawing on them, and the resistance they've got inside."),
+                        ],
+                    ),
+                    Topic(
+                        ask: "Does it hurt?",
+                        lines: [
+                            Spoken(text: "When you draw a lot at once, things go a bit dim. I'd call it like standing up too fast."),
+                        ],
+                    ),
+                ],
+            ),
+            done: "So that's what I've got. It's less than my log claims, but at least it's true. Something's rising beside us!",
+            concepts: ["internal_resistance", "ohms_law"],
+            requires: ["1.2.3"],
+            charges: 3,
+            demo: Some(DemoDef(
+                question: "The cells light one lamp, and a second is joined beside it. What happens to the voltage across the cells?",
+                choices: [
+                    "It rises.",
+                    "It stays the same.",
+                    "It drops.",
+                ],
+                answer: 2,
+                reveal: "It dropped, and it dropped again with the second lamp. The more I'm asked for, the less of a push I've got.",
+            )),
+        ),
+        PuzzleDef(
+            id: "1.2.5",
+            kind: Stand,
+            title: "First light",
+            task: "Wire the three lamps to the cells, fit a fuse and set the bar so every lamp runs at its rating.",
+            dialogue: Dialogue(
+                present: [
+                    Spoken(text: "Three lamps on a stand, and three dark ones on that boat. I think this is where we ask it nicely.", look: Some("The boat on the slipway")),
+                    Spoken(text: "The copper bars and the fuses are for you to place. The bar of dark stone you set here.", look: Some("The lamp stand")),
+                ],
+                topics: [
+                    Topic(
+                        ask: "Where do the bars go?",
+                        lines: [
+                            Spoken(text: "Any gap between two contacts takes one. Press F to lay a bar, and F again to lift it.", look: Some("The lamp stand")),
+                            Spoken(text: "The rail nearest the cradle comes from the cells and the other one goes back to them. What you join between them is up to you."),
+                        ],
+                    ),
+                    Topic(
+                        ask: "Why does it want a fuse?",
+                        lines: [
+                            Spoken(text: "It'll bridge the lamps on purpose, to see if we planned for that. The fuse has to go then, and only then.", look: Some("The lamp stand")),
+                        ],
+                    ),
+                ],
+            ),
+            done: "Oh, look at that. It's going out under the bay, all the way to the boat!",
+            concepts: ["parallel", "fuses", "power", "internal_resistance"],
+            requires: ["1.2.4"],
+            charges: 3,
+            demo: Some(DemoDef(
+                question: "Two equal lamps are joined to one supply, first one after the other, then side by side. When are they brighter?",
+                choices: [
+                    "One after the other.",
+                    "Side by side.",
+                    "They're the same.",
+                ],
+                answer: 1,
+                reveal: "Side by side, each one gets the whole voltage. Then that bar fell across them, and the fuse went before anything else could.",
+            )),
+        ),
+    ],
+    sides: [
+        SideDef(
+            id: "1.2.s1",
+            kind: MatchingLamp,
+            title: "The matching lamp",
+            task: "Fill the four sockets so the second lamp matches the first, three times.",
+            dialogue: Dialogue(
+                present: [
+                    Spoken(text: "One lamp's burning, and the other's waiting for something in those sockets. Shall we see if we can match them?", look: Some("The matching lamp")),
+                ],
+                topics: [
+                    Topic(
+                        ask: "How does it work?",
+                        lines: [
+                            Spoken(text: "Each socket takes one block from the pile. Use F to set one or take it out, then close the path here. It's free.", look: Some("The matching lamp")),
+                        ],
+                    ),
+                ],
+            ),
+            done: "Matched, all three times. It's got a path of its own to the road, too.",
+        ),
+    ],
+)

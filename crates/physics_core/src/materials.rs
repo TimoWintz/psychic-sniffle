@@ -30,6 +30,9 @@ pub enum Material {
     Limestone,
     /// The same stone worn into a channel: the groove the builders' cart runs in.
     Groove,
+    /// The builders' conductor: a near-black stone cut in bars. Its resistivity differs from save to save
+    /// (see `first_light::Ch2Layout::rm`), so the table has none until the player has measured it.
+    DarkStone,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -41,7 +44,7 @@ pub struct Properties {
     pub specific_heat: f64,
     /// W/(m K)
     pub thermal_conductivity: f64,
-    /// ohm m; `f64::INFINITY` for insulators
+    /// ohm m; `f64::INFINITY` for insulators, `f64::NAN` for one no table can give
     pub resistivity: f64,
     /// dimensionless refractive index at visible wavelengths; `None` for opaque materials
     pub refractive_index: Option<f64>,
@@ -51,7 +54,7 @@ pub struct Properties {
 }
 
 impl Material {
-    pub const ALL: [Material; 16] = [
+    pub const ALL: [Material; 17] = [
         Material::Air,
         Material::Rock,
         Material::Soil,
@@ -68,6 +71,7 @@ impl Material {
         Material::Quartz,
         Material::Limestone,
         Material::Groove,
+        Material::DarkStone,
     ];
 
     pub fn from_id(id: u8) -> Material {
@@ -116,6 +120,7 @@ impl Material {
             Material::Quartz => p("Quartz", 2650.0, 740.0, 7.7, INSULATOR, Some(1.544), [0.62, 0.96, 0.92], true),
             Material::Limestone => p("Limestone", 2600.0, 910.0, 2.2, INSULATOR, None, [0.86, 0.82, 0.72], true),
             Material::Groove => p("Worn limestone", 2600.0, 910.0, 2.2, INSULATOR, None, [0.52, 0.49, 0.43], true),
+            Material::DarkStone => p("Dark stone", 2200.0, 720.0, 80.0, f64::NAN, None, [0.10, 0.10, 0.13], true),
         }
     }
 }
@@ -136,6 +141,13 @@ mod tests {
     fn only_air_and_water_are_passable() {
         for m in Material::ALL {
             assert_eq!(m.is_solid(), !matches!(m, Material::Air | Material::Water));
+        }
+    }
+
+    #[test]
+    fn only_dark_stone_has_to_be_measured() {
+        for m in Material::ALL {
+            assert_eq!(m.properties().resistivity.is_nan(), m == Material::DarkStone, "{m:?}");
         }
     }
 

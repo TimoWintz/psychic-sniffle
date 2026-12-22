@@ -10,7 +10,8 @@
 //! `assets/curriculum`.
 
 use crate::ballistics::{Flight, Projectile, fall_time, fly};
-use crate::puzzle::{Ch1Layout, Instance, PuzzleKind};
+use crate::first_light::{self, DemoStep};
+use crate::puzzle::{Ch1Layout, Instance, Numbers, PuzzleKind};
 
 /// Number of equal intervals the strobe divides the tower drop into.
 pub const STROBE_INTERVALS: u32 = 7;
@@ -55,6 +56,8 @@ pub enum DemoPlayback {
     DropAndFire { dropped: Shot, fired: Shot },
     /// Two test slugs at the same speed and complementary angles.
     TwoAngles { flat: Shot, steep: Shot },
+    /// Chapter 1.2: a circuit taken through a few arrangements, one after another.
+    Circuit { steps: Vec<DemoStep> },
 }
 
 impl DemoPlayback {
@@ -75,6 +78,7 @@ impl DemoPlayback {
             DemoPlayback::Pace { duration, .. } => *duration,
             DemoPlayback::DropAndFire { dropped, fired } => dropped.flight.t.max(fired.flight.t),
             DemoPlayback::TwoAngles { flat, steep } => flat.flight.t.max(steep.flight.t),
+            DemoPlayback::Circuit { steps } => steps.iter().map(|s| s.seconds).sum(),
         }
     }
 }
@@ -85,10 +89,14 @@ impl Instance {
         self.demo_raised(0)
     }
 
-    /// The demonstration with the launcher raised on `stack` blocks: the channel's test blocks leave
-    /// from wherever the launcher stands. The other stations ignore it.
+    /// The demonstration with what stands at the station (as the save keeps it): the channel's test
+    /// blocks leave from wherever its `stack` of blocks puts the launcher, and the cradle's needs the pack
+    /// in it (see [`Instance::demo_unready`]). The other stations ignore it.
     pub fn demo_raised(&self, stack: u32) -> Option<DemoPlayback> {
-        let l = &self.layout;
+        let l = match &self.numbers {
+            Numbers::Helm(l) => l,
+            Numbers::Light(l) => return first_light::demo(self.kind, l, stack),
+        };
         match self.kind {
             PuzzleKind::Rail => None,
             PuzzleKind::Chase => {
@@ -131,6 +139,7 @@ impl Instance {
                 };
                 Some(DemoPlayback::TwoAngles { flat: shot(flat_deg), steep: shot(steep_deg) })
             }
+            _ => unreachable!("chapter 1.2's demonstrations are in `first_light`"),
         }
     }
 }
